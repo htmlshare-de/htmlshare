@@ -33,7 +33,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
 from app.db import engine
-from app.models import ApiToken, GithubLink, PageShare, ShareReport, ShareResponse, Transfer, User, UserBackup
+from app.models import (
+    ApiToken, GithubLink, PageShare, ShareReport, ShareResponse, Transfer, User, UserBackup, VideoJob,
+)
 from app.services import backups, crypto, link_previews
 from app.services import permissions as perms
 from app.services import settings as settings_repo
@@ -332,8 +334,16 @@ def _fill_a(w: Tenants, db) -> None:
     db.add(GithubLink(page_id=a["page"], repo=f"schule-a/{MARK.lower()}", webhook_secret="geheim"))
     db.add(ShareReport(share_kind="page", share_id=a["share"], owner_id=w.users["teacher_a1"].id,
                        group_id=w.groups["a"], reason="other", text=MARK))
+    # Auftrag der Video-Umwandlung (gescheitert, Original weg): ohne Dienst
+    # direkt in die DB, der Titel trägt den Marker.
+    job = VideoJob(user_id=w.users["teacher_a1"].id, group_id=w.groups["a"], status="failed",
+                   title=f"Video {MARK}", original_name=f"{MARK}.mov", error=MARK,
+                   error_code="ENCODE_FAILED", probe={"duration_s": 10.0, "width": 1280, "height": 720,
+                                                      "video_codec": "h264", "audio_codec": "aac"})
+    db.add(job)
     db.commit()
     a["report"] = db.execute(select(ShareReport.id)).scalar_one()
+    a["video_job"] = str(job.uuid)
 
     invite = _ok(w.sessions["admin_a"].post("/api/v1/admin/signup-invites", json={
         "kind": "batch", "label": f"Kurs {MARK}", "count": 1, "storage_mb": 10,

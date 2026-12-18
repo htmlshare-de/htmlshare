@@ -33,6 +33,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && python app/static/icons/gen.py \
     && mkdir -p /app/uploads \
+    # Arbeitsverzeichnisse der Video-Umwandlung (Volumes video-in/-out,
+    # docs/adr/0013): müssen im Image dem Benutzer app gehören, sonst legt
+    # Docker die Volumes beim ersten Start mit root als Besitzer an.
+    && mkdir -p /app/video/in /app/video/out \
     && chown -R app:app /app
 
 # Build-Stand für /healthz und Admin → Wartung (app/version.py).

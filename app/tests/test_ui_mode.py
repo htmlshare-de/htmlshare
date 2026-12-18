@@ -114,6 +114,9 @@ def test_ui_catalog_is_consistent():
         "ui.folders", "ui.shares", "ui.backups", "ui.ki_prompt", "ui.previews", "ui.feedback",
         # Videos sind nur ein weiterer Dateityp.
         "ui.video_upload",
+        # Umwandeln gehört dazu: Sonst ginge .mov vom iPad im Standardmodus nicht
+        # (ADR 0013).
+        "ui.video_convert",
         "ui.links",
         # KI-Assistent verbinden seit 0.36.0 (ADR 0012).
         "ui.mcp",

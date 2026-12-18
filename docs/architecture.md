@@ -41,7 +41,7 @@ Schüler:innen brauchen **keinen Account** — sie öffnen nur Page-Links.
 | Rate-Limit | `services/throttle.py` (Anmeldung, Freigaben, Eingaben, einstellbar), slowapi für OAuth, Backup-Link und Updates | — |
 | QR | `qrcode[pil]` | — |
 | Tests | pytest + httpx.AsyncClient | — |
-| Containerisierung | Docker + docker-compose (4 Services: app, db, db-backup, renderer) | — |
+| Containerisierung | Docker + docker-compose (5 Services: app, db, db-backup, renderer, transcoder) | — |
 | Vorschaubilder | Playwright + Chromium im Container `renderer`; Pillow, pypdfium2 in der App | ADR 0004 |
 | Reverse Proxy | externer Reverse Proxy (z. B. Nginx Proxy Manager auf separater VM) oder der eingebaute Caddy, siehe `docs/selfhosting/02-tls-und-proxy.md` | Betreiber |
 
@@ -566,6 +566,10 @@ Siehe `docker-compose.yml` im Repo-Root (wird in Ebene 3 erstellt). Skelett:
 - `renderer`: Playwright/Chromium für die Vorschaubilder. Eigenes Netz `render`
   (nur mit `app`), Uploads nur lesend, kein Port nach außen, keine
   App-Geheimnisse — siehe [ADR 0004](adr/0004-vorschau-renderer.md)
+- `transcoder`: selbst gebautes ffmpeg für die Video-Umwandlung. Eigenes Netz
+  `transcode` mit `internal: true` (nur mit `app`), Volumes `video-in` (lesend)
+  und `video-out`, kein Upload-Volume, keine App-Geheimnisse, CPU- und
+  Speichergrenze — siehe [ADR 0013](adr/0013-video-umwandlung.md)
 
 **Container-Start (Entrypoint):**
 1. `alembic upgrade head`

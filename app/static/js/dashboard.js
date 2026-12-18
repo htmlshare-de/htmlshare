@@ -26,6 +26,8 @@ function dashboard() {
   return {
     // Linksammlung (static/js/links.js): Bereich, Zustand und Aktionen `lk…`.
     ...hsLinks(),
+    // Video-Umwandlung (static/js/video_jobs.js): Upload, Dialog, Streifen `vj…`.
+    ...hsVideoJobs(),
     // --- Listen-State ---
     loading: true,
     uploading: false,
@@ -232,6 +234,7 @@ function dashboard() {
       await Promise.all([this.loadFolders(), this.loadTags()]);
       await this.reload();
       this.lkInit();
+      this.vjInit();
     },
 
     async loadFolders() {
@@ -603,6 +606,10 @@ function dashboard() {
     },
 
     async uploadOne(file, kind) {
+      // Videos gehen bei eingeschalteter Umwandlung als Auftrag mit Dialog.
+      if (!kind && this.vjHandles(file)) {
+        return this.vjUpload(file, { folder_id: this.filter.folder_id });
+      }
       this.uploading = true;
       this.uploadStatus = file.name;
       try {
@@ -693,6 +700,12 @@ function dashboard() {
     async confirmUpdate() {
       const m = this.updateModal;
       if (!m.page || !m.file || m.busy) return;
+      // Neue Version eines Videos: ebenfalls als Auftrag mit Dialog.
+      if (m.page.kind === 'video' && this.vjHandles(m.file)) {
+        const page = m.page, file = m.file;
+        this.cancelUpdate();
+        return this.vjUpload(file, { page_id: page.id, title: page.title });
+      }
       m.busy = true;
       m.error = '';
       try {

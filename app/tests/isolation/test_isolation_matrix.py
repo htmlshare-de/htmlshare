@@ -83,7 +83,7 @@ def _params(path: str, w) -> dict:
         "lid": a["link"], "tid": tid, "response_id": a["response"], "version": 1,
         "subpath:path": "index.html", "transfer_id": a["transfer"], "backup_uuid": a["backup"],
         "uid": uid, "invite_id": a["invite"], "code_id": a["code"], "report_id": a["report"],
-        "group_id": w.groups["a"], "kind": "page",
+        "group_id": w.groups["a"], "kind": "page", "job_uuid": a["video_job"],
     }
 
 
@@ -97,7 +97,7 @@ def _url(key: str, w, *, missing: bool = False) -> str:
     path = key.split(" ", 1)[1]
     for name, value in _params(path, w).items():
         if missing and name not in _KEEP:
-            value = MISSING_UUID if name == "backup_uuid" else MISSING_INT
+            value = MISSING_UUID if name in ("backup_uuid", "job_uuid") else MISSING_INT
         path = path.replace("{" + name + "}", str(value))
     assert "{" not in path, path
     return path

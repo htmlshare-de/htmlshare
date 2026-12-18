@@ -6,6 +6,15 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+### Added
+
+- **Videos umwandeln** (ADR 0013): Lehrkräfte laden `.mov`, `.mp4` oder `.m4v` direkt hoch, etwa vom iPhone oder iPad. Der neue Dienst `transcoder` wandelt sie im Hintergrund in eine H.264-MP4 um. Vorher schlägt ein Dialog drei Größen vor und bietet einen Regler. Ein Streifen im Dashboard zeigt den Fortschritt; die Umwandlung läuft auch nach dem Abmelden weiter, auf Wunsch kommt eine Mail. Das Original wird danach gelöscht. Aus, bis ein Superadmin sie unter Einstellungen → Videos einschaltet; dazu braucht die `.env` ein `TRANSCODER_TOKEN`. Je Gruppe abschaltbar, Grenzen für Größe, Länge und Arbeitsplatz einstellbar. Adressen unter `/api/v1/video-jobs`.
+
+### Changed
+
+- Videos als Seiten dürfen jetzt bis 100 MB groß sein (vorher 50 MB).
+- `scripts/deploy.sh` und `release.yml` kennen das dritte Image `…-transcoder`.
+
 ## [0.39.0] — 2026-12-18
 
 Erste öffentliche Version, unter der Lizenz AGPL-3.0-or-later. Der Code

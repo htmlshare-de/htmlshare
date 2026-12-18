@@ -33,3 +33,15 @@ den Paketen (`…/site-packages/<paket>.dist-info/`). Die Images beruhen auf
 `python:3.12-slim` (App), `mcr.microsoft.com/playwright/python` (Renderer,
 mit Chromium), `postgres:16-alpine` (Datenbank) und, bei Variante A und C,
 `caddy` (Reverse Proxy). Für deren Inhalte gelten die Lizenzen dieser Projekte.
+
+## Im Umwandlungsdienst
+
+Das Image `transcoder` beruht auf `python:3.12-slim-trixie` und enthält ein
+selbst gebautes **FFmpeg** (Version und SHA-256 der Quelle in
+`transcoder/Dockerfile`, Quelle von <https://ffmpeg.org/releases/>). Es ist mit
+`--enable-gpl` und **libx264** gebaut und steht damit unter der
+**GPL-2.0-or-later**. Die Bibliotheken `libx264` (GPL-2.0-or-later) und
+`libzimg` (WTFPL) kommen als Debian-Pakete ins Image; ihre Lizenztexte liegen
+unter `/usr/share/doc/<paket>/copyright`. Wer das Image weitergibt, gibt damit
+auch diese Programme weiter und muss ihre Quellen anbieten: die FFmpeg-Quelle
+der eingetragenen Version und die Debian-Quellpakete (`apt-get source`).

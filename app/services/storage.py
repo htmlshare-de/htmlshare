@@ -201,11 +201,14 @@ def check_quota(
     incoming_bytes: int,
     *,
     exclude_backup_id: int | None = None,
+    budget: bool = True,
 ) -> None:
     """Wirft 413, falls Upload das User-Quota übersteigen würde.
 
     Dazu die Speichergrenze der Gruppe des Kontos (``groups.max_storage_mb``):
     413 ``GROUP_QUOTA_EXCEEDED``.
+    ``budget=False``: ohne Budget „Uploads je Konto“ — für das Ergebnis einer
+    Video-Umwandlung, deren Upload schon beim Annehmen des Originals zählte.
     """
     used = storage_used_bytes(db, user_id, exclude_backup_id=exclude_backup_id)
     if used + incoming_bytes > quota_mb * 1024 * 1024:
@@ -215,6 +218,8 @@ def check_quota(
             "Speicherkontingent überschritten. Bitte alte Seiten löschen oder Admin um mehr Platz bitten.",
         )
     check_group_quota(db, user_id, incoming_bytes, exclude_backup_id=exclude_backup_id)
+    if not budget:
+        return
     # Budget „Uploads je Konto“: Hier
     # kommt jeder Upload vorbei — neue Seite, neue Version, Import, Paket,
     # Sicherung einspielen, MCP und Partner-API.
@@ -502,6 +507,8 @@ def write_new_version(
     source: str = "upload",
     note: str | None = None,
     kind: str = "html",
+    source_path: Path | None = None,
+    limit_bytes: int | None = None,
 ) -> WrittenVersion:
     """Schreibt eine neue Version, aktualisiert Page-Felder, prunt alte Versionen.
 
@@ -512,8 +519,13 @@ def write_new_version(
     ``kind="video"``: eine ``.mp4`` mit eigener Größengrenze, abgelegt als
     ``video.mp4``; ältere Versionen werden sofort gelöscht, kein
     Datenschutz-Check, kein Vorschaubild.
+    Nur für Videos: ``source_path`` statt ``content`` verschiebt eine fertige
+    Datei (Ergebnis der Umwandlung, ADR 0013), ohne sie in den Speicher zu
+    lesen; ``limit_bytes`` ersetzt dann die Größengrenze (Toleranz für das Ergebnis).
     Der Caller commitet die Transaktion.
     """
+    if source_path is not None and kind != "video":
+        raise ValueError("source_path gibt es nur für Videos.")
     from . import scorm  # spät: scorm → settings, keine Zyklen beim Import
     from . import video
 
@@ -549,10 +561,16 @@ def write_new_version(
                     field="file",
                 )
             raise video.invalid("Bitte eine .mp4-Datei hochladen.")
-        limit = video.max_upload_bytes(db)
-        if len(content) > limit:
-            raise video.too_large(limit)
-        if not video.looks_like_mp4(content):
+        limit = limit_bytes if limit_bytes is not None else video.max_upload_bytes(db)
+        if source_path is not None:
+            incoming = source_path.stat().st_size
+            with source_path.open("rb") as fh:
+                head = fh.read(12)
+        else:
+            incoming, head = len(content), content
+        if incoming > limit:
+            raise video.too_large(video.max_upload_bytes(db))
+        if not video.looks_like_mp4(head):
             raise video.invalid("Die Datei ist keine MP4-Datei.")
         sanitized, is_zip = video.ENTRY_NAME, False
     else:
@@ -610,7 +628,11 @@ def write_new_version(
             if sanitized.lower().endswith((".html", ".htm"))
             else sanitized
         )
-        (vdir / entry).write_bytes(content)
+        if source_path is not None:
+            # Über Volume-Grenzen hinweg kopiert ``move`` und löscht danach.
+            shutil.move(str(source_path), str(vdir / entry))
+        else:
+            (vdir / entry).write_bytes(content)
 
     size = _directory_size(vdir)
 

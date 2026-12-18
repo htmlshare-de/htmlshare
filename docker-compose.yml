@@ -35,9 +35,12 @@ services:
       PREVIEWS_ENABLED: ${PREVIEWS_ENABLED:-true}
       RENDERER_URL: http://renderer:8000
       RENDERER_TOKEN: ${RENDERER_TOKEN:-}
+      TRANSCODER_URL: http://transcoder:8000
+      TRANSCODER_TOKEN: ${TRANSCODER_TOKEN:-}
     networks:
       - internal
       - render
+      - transcode
     ports:
       - "${APP_PORT:-8000}:8000"
     volumes:
@@ -46,6 +49,9 @@ services:
       # schreibt nur request.json, liest releases.json/status.json. Ohne
       # Dienst bleibt das Verzeichnis leer → „Kein Update-Dienst eingerichtet“.
       - ${UPDATE_QUEUE_HOST_DIR:-./update-queue}:/app/update-queue
+      # Video-Umwandlung (docs/adr/0013): Originale hinein, Ergebnisse heraus.
+      - video-in:/app/video/in
+      - video-out:/app/video/out
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/healthz"]
       interval: 30s
@@ -86,6 +92,44 @@ services:
       - no-new-privileges:true
       # Chromium-Sandbox braucht User-Namespaces (Profil von Playwright).
       - seccomp=./renderer/seccomp_profile.json
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Umwandlungsdienst (ffmpeg) — siehe docs/adr/0013-video-umwandlung.md.
+  # Liest fremde Videodateien, deshalb wie der Renderer abgeschottet: eigenes
+  # Netz ohne Datenbank und ohne Weg nach außen, keine Uploads, keine
+  # App-Geheimnisse außer dem eigenen Token. Originale nur lesend. CPU und
+  # Speicher begrenzt, damit die App bedienbar bleibt (kleine Server haben
+  # oft nur 2 Kerne). Die App läuft auch ohne ihn.
+  transcoder:
+    image: ${HTMLSHARE_TRANSCODER_IMAGE:-${COMPOSE_PROJECT_NAME}-transcoder}:${APP_TAG:-local}
+    build: ./transcoder
+    container_name: ${COMPOSE_PROJECT_NAME}-transcoder
+    restart: unless-stopped
+    environment:
+      TRANSCODER_TOKEN: ${TRANSCODER_TOKEN:-}
+      TRANSCODER_MAX_PARALLEL: ${TRANSCODER_MAX_PARALLEL:-4}
+      IN_DIR: /in
+      OUT_DIR: /out
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    networks:
+      - transcode
+    volumes:
+      - video-in:/in:ro
+      - video-out:/out
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cpus: ${TRANSCODER_CPUS:-1.0}
+    mem_limit: ${TRANSCODER_MEM:-1g}
+    pids_limit: 128
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
       interval: 30s
@@ -142,8 +186,13 @@ networks:
   internal:
   # Nur app <-> renderer. Der Renderer hängt nicht in `internal`.
   render:
+  # Nur app <-> transcoder, ohne Weg nach außen.
+  transcode:
+    internal: true
 
 volumes:
   uploads:
+  video-in:
+  video-out:
   db-data:
   db-backups:

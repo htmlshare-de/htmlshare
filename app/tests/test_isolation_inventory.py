@@ -164,6 +164,15 @@ ROUTES: dict[str, str] = {
     "POST /api/v1/me/2fa/confirm": OWN,
     "POST /api/v1/me/2fa/recovery-codes": OWN,
 
+    # Video-Umwandlung (routers/video_jobs.py): Aufträge des eigenen Kontos
+    "PUT /api/v1/video-jobs/upload": OWN,
+    "GET /api/v1/video-jobs": OWN,
+    "GET /api/v1/video-jobs/{job_uuid}": OWN,
+    "POST /api/v1/video-jobs/{job_uuid}/start": OWN,
+    "POST /api/v1/video-jobs/{job_uuid}/cancel": OWN,
+    "POST /api/v1/video-jobs/{job_uuid}/retry": OWN,
+    "POST /api/v1/video-jobs/{job_uuid}/seen": OWN,
+
     # Sicherungen (routers/backups.py, backup_links.py)
     "GET /api/v1/me/backups": OWN,
     "POST /api/v1/me/backups": OWN,
@@ -386,6 +395,7 @@ MODELS: dict[str, tuple[str, str | None, str | None]] = {
     "user_tokens": (OWNER, "user_id", "users"),
     "user_totp": (OWNER, "user_id", "users"),
     "video_upload_links": (OWNER, "user_id", "users"),
+    "video_jobs": (OWNER, "user_id", "users"),  # group_id nur zur Mail-Grenze, ohne FK
     "transfer_packages": (OWNER, "sender_id", "users"),
     "transfers": (OWNER, "sender_id", "users"),  # und recipient_id → users
     # über ein Elternobjekt

@@ -78,7 +78,8 @@ PINNED=""
 BACKUP_DIR=/var/backups/htmlshare/$INSTANCE
 KEEP_BACKUPS=10
 PULL_IMAGES=0
-# Fertige Images (mit PULL_IMAGES=1): <IMAGE_BASE>:<tag> und <IMAGE_BASE>-renderer:<tag>.
+# Fertige Images (mit PULL_IMAGES=1): <IMAGE_BASE>:<tag>, <IMAGE_BASE>-renderer:<tag>
+# und <IMAGE_BASE>-transcoder:<tag>.
 IMAGE_BASE=ghcr.io/htmlshare-de/htmlshare
 HEALTH_TIMEOUT=180
 # shellcheck disable=SC1090
@@ -199,13 +200,14 @@ start_stack() {
     if [ "$PULL_IMAGES" = 1 ] && [ -n "$tag" ]; then
         HTMLSHARE_APP_IMAGE=$IMAGE_BASE
         HTMLSHARE_RENDERER_IMAGE=$IMAGE_BASE-renderer
-        export HTMLSHARE_APP_IMAGE HTMLSHARE_RENDERER_IMAGE
-        if docker compose pull --quiet app renderer; then
+        HTMLSHARE_TRANSCODER_IMAGE=$IMAGE_BASE-transcoder
+        export HTMLSHARE_APP_IMAGE HTMLSHARE_RENDERER_IMAGE HTMLSHARE_TRANSCODER_IMAGE
+        if docker compose pull --quiet app renderer transcoder; then
             docker compose up -d --no-build
             return
         fi
         log "Images unter $IMAGE_BASE nicht erreichbar — baue lokal aus dem Tag"
-        unset HTMLSHARE_APP_IMAGE HTMLSHARE_RENDERER_IMAGE
+        unset HTMLSHARE_APP_IMAGE HTMLSHARE_RENDERER_IMAGE HTMLSHARE_TRANSCODER_IMAGE
     fi
     docker compose up -d --build
 }

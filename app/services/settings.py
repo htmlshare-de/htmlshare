@@ -103,9 +103,16 @@ DEFAULTS: dict[str, Any] = {
     "scorm_max_upload_mb": 50,
     "scorm_max_scos": 200,
     # Videos als eigene Seiten (services/video.py).
-    # Aus, bis ein Superadmin es einschaltet. Größe je Video in MB (1–50).
+    # Aus, bis ein Superadmin es einschaltet. Größe je Video in MB (1–100).
     "video_enabled": False,
     "video_max_upload_mb": 20,
+    # Video-Umwandlung (services/video_jobs.py, ADR 0013). Aus, bis ein Superadmin es einschaltet; je Gruppe abweichend.
+    "video_convert_enabled": False,
+    "video_convert_max_input_mb": 500,
+    "video_convert_max_minutes": 20,
+    "video_convert_parallel": 1,
+    "video_convert_threads": 1,
+    "video_convert_work_max_mb": 2000,
     # Datenschutz-Check nach jedem Upload (services/privacy_check.py). An:
     # Er ruft nichts ab, speichert nichts Personenbezogenes und blockiert
     # nichts. Zusatz-Hosts gelten wie share_host/pages_host als eigen

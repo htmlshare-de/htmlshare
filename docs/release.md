@@ -59,8 +59,9 @@ oben können sie keine Versions-Tags anlegen.
 
 3. Den Rest erledigt `.github/workflows/release.yml`: Es prüft Tag und
    CHANGELOG-Abschnitt (`sh scripts/changelog-section.sh X.Y.Z`), lässt die
-   Tests laufen, baut `ghcr.io/htmlshare-de/htmlshare:vX.Y.Z` und
-   `ghcr.io/htmlshare-de/htmlshare-renderer:vX.Y.Z` und legt das GitHub-Release
+   Tests laufen, baut `ghcr.io/htmlshare-de/htmlshare:vX.Y.Z`,
+   `ghcr.io/htmlshare-de/htmlshare-renderer:vX.Y.Z` und
+   `ghcr.io/htmlshare-de/htmlshare-transcoder:vX.Y.Z` und legt das GitHub-Release
    mit dem CHANGELOG-Abschnitt als Text an. Scheitert ein Schritt, gibt es kein
    Release; der Tag bleibt trotzdem stehen.
 

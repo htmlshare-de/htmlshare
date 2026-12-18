@@ -10,6 +10,56 @@
       x-init="loadAll().then(() => window.HSTour && HSTour.boot($data))"
       @paste.window="onGlobalPaste($event)">
 
+  <!-- Streifen „Videos in Arbeit“ (Video-Umwandlung, ADR 0013) -->
+  <div class="card border-primary-subtle mb-3" x-show="vjStripVisible()" x-cloak style="display:none;"
+       data-hs="video-jobs">
+    <div class="card-body py-2">
+      <div class="small fw-semibold mb-1"><i class="bi bi-film"></i> Videos in Arbeit</div>
+      <template x-if="vjUploadState">
+        <div class="d-flex flex-wrap align-items-center gap-2 py-1">
+          <div class="flex-grow-1" style="min-width: 12rem;">
+            <div class="small text-break">
+              <span class="fw-semibold" x-text="vjUploadState.name"></span> — Wird hochgeladen,
+              <span x-text="vjUploadState.pct"></span>&nbsp;%. Bitte die Seite offen lassen.
+            </div>
+            <div class="progress mt-1" style="height: .5rem;" role="progressbar" aria-label="Upload"
+                 :aria-valuenow="vjUploadState.pct" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar" :style="`width: ${vjUploadState.pct}%`"></div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary" @click="vjAbortUpload()">Abbrechen</button>
+        </div>
+      </template>
+      <template x-for="j in vjRows()" :key="j.id">
+        <div class="d-flex flex-wrap align-items-center gap-2 py-1 border-top">
+          <div class="flex-grow-1" style="min-width: 12rem;">
+            <div class="small text-break">
+              <span class="fw-semibold" x-text="j.title"></span> —
+              <span :class="{ 'text-danger': j.status === 'failed', 'text-success': j.status === 'done', 'text-warning-emphasis': j.disturbed }"
+                    x-text="vjLabel(j)"></span>
+            </div>
+            <div class="progress mt-1" style="height: .5rem;" role="progressbar" aria-label="Umwandlung"
+                 x-show="j.status === 'running' || j.status === 'queued'"
+                 :aria-valuenow="j.progress" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar" :class="{ 'progress-bar-striped progress-bar-animated': j.status === 'queued' }"
+                   :style="`width: ${j.status === 'queued' ? 100 : j.progress}%`"></div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" x-show="j.status === 'probed'"
+                  @click="vjOpenDialog(j)">Größe wählen</button>
+          <button type="button" class="btn btn-sm btn-primary" x-show="j.status === 'failed' && j.can_retry"
+                  @click="vjOpenDialog(j, 'retry')">Nochmal mit anderer Größe</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary"
+                  x-show="['uploaded', 'probed', 'queued', 'running'].includes(j.status)"
+                  @click="vjCancel(j)">Abbrechen</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary"
+                  x-show="['done', 'failed', 'cancelled'].includes(j.status)"
+                  @click="vjSeen(j)" x-text="j.status === 'failed' ? 'Verwerfen' : 'Ausblenden'"></button>
+        </div>
+      </template>
+    </div>
+  </div>
+
   {% if user.is_credentialless %}
   {# Selbst registriert ohne Zugangsdaten (ADR 0006): dauerhafter Hinweis. #}
   <div class="alert alert-warning d-flex align-items-center gap-2 py-2 mb-3" role="alert">
@@ -494,7 +544,9 @@
             {% if scorm_upload %}
             <div class="small">oder ein SCORM-Paket (ZIP mit imsmanifest.xml, bis {{ scorm_max_mb }} MB) — wird automatisch erkannt</div>
             {% endif %}
-            {% if video_upload %}
+            {% if video_convert %}
+            <div class="small">oder ein Video (.mov, .mp4, .m4v, bis {{ video_convert_config.max_input_mb }} MB) — es wird für deine Seiten umgewandelt, die Größe wählst du danach</div>
+            {% elif video_upload %}
             <div class="small">oder ein Video (.mp4, bis {{ video_max_mb }} MB) zum Einbetten in deine Seiten</div>
             {% endif %}
             <div class="small">Oder HTML-Code direkt einfügen: <kbd>Strg</kbd>+<kbd>V</kbd> bzw.
@@ -1049,7 +1101,7 @@
 
   <!-- Verstecktes Input für "Neue Version" (Weg A: Dropdown, Weg B: Versionen-Modal) -->
   <input type="file" class="d-none" x-ref="updateInput"
-         accept=".html,.htm,.pdf,.png,.jpg,.jpeg,.gif,.svg,.webp{% if video_upload %},.mp4{% endif %}"
+         accept=".html,.htm,.pdf,.png,.jpg,.jpeg,.gif,.svg,.webp{% if video_upload %},.mp4{% endif %}{% if video_convert %},.mov,.m4v{% endif %}"
          @change="onUpdateInputChange($event)">
 
   <!-- ============================================================ -->
@@ -1159,6 +1211,100 @@
                   @click="submitPaste()">
             <span x-show="pasteModal.busy" class="spinner-border spinner-border-sm me-1" x-cloak></span>
             <span x-text="pasteModal.mode === 'version' ? 'Neue Version anlegen' : 'Veröffentlichen'"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- Dialog „Video umwandeln“ (ADR 0013)                      -->
+  <!-- ============================================================ -->
+  <div class="modal" tabindex="-1" x-cloak data-hs="video-convert-dialog"
+       :style="vjDialog.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'"
+       @click.self="vjCloseDialog()">
+    <div class="modal-dialog">
+      <div class="modal-content" x-show="vjDialog.job">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-film"></i> Video umwandeln</h5>
+          <button type="button" class="btn-close" :disabled="vjDialog.busy" @click="vjCloseDialog()"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted mb-2 text-break">
+            <span x-text="vjDialog.job?.original_name"></span> ·
+            <span x-text="vjDuration(vjDialog.job)"></span> ·
+            <span x-text="(vjDialog.job?.probe?.width || '?') + '×' + (vjDialog.job?.probe?.height || '?')"></span> ·
+            <span x-text="formatBytes(vjDialog.job?.original_bytes || 0)"></span>
+          </p>
+          <template x-if="vjDialog.s && vjDialog.s.fits">
+            <div>
+              <div class="fw-semibold small mb-1">Wie groß soll das Video werden?</div>
+              <template x-for="item in vjDialog.s.items" :key="item.preset">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="vjPreset" :id="'vjP_' + item.preset"
+                         :checked="vjDialog.preset === item.preset" @change="vjPick(item)">
+                  <label class="form-check-label" :for="'vjP_' + item.preset">
+                    <strong x-text="item.label"></strong>, etwa <span x-text="item.mb"></span>&nbsp;MB,
+                    <span x-text="item.height + 'p'"></span>
+                    <span class="text-muted small" x-show="item.preset === 'klein'">— für lange Videos und schwaches WLAN</span>
+                  </label>
+                </div>
+              </template>
+              <label class="form-label small mt-2 mb-0" for="vjRange">
+                Zielgröße: etwa <strong x-text="vjDialog.mb"></strong>&nbsp;MB
+                <template x-if="vjHeightFor(vjDialog.mb)"><span>(<span x-text="vjHeightFor(vjDialog.mb) + 'p'"></span>)</span></template>
+              </label>
+              <input type="range" class="form-range" id="vjRange" :min="vjDialog.s.min_mb" :max="vjDialog.s.max_mb" step="1"
+                     x-model.number="vjDialog.mb" @input="vjSlide()">
+              <div class="d-flex justify-content-between small text-muted">
+                <span x-text="vjDialog.s.min_mb + ' MB'"></span>
+                <span x-text="vjDialog.s.max_mb + ' MB'"></span>
+              </div>
+              <div class="alert alert-warning py-2 small mt-2 mb-0" x-show="vjWarning()" x-text="vjWarning()"></div>
+            </div>
+          </template>
+          <template x-if="vjDialog.mode === 'start'">
+            <div class="mt-3">
+              <label class="form-label small mb-0" for="vjTitle">Titel</label>
+              <input type="text" class="form-control form-control-sm" id="vjTitle" maxlength="200" x-model="vjDialog.title">
+              <template x-if="!vjDialog.job?.target_page_id">
+                <div class="mt-2">
+                  <label class="form-label small mb-0" for="vjFolder">Ordner</label>
+                  <select class="form-select form-select-sm" id="vjFolder" x-model="vjDialog.folder_id">
+                    <option value="">(oberste Ebene)</option>
+                    <template x-for="f in folders" :key="f.id">
+                      <option :value="String(f.id)" x-text="folderPaths[f.id] || f.name"></option>
+                    </template>
+                  </select>
+                </div>
+              </template>
+              <div class="small text-muted mt-2" x-show="vjDialog.job?.target_page_id">
+                Das Video wird eine neue Version der bestehenden Video-Seite. Link und Einbettungen bleiben.
+              </div>
+              <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" id="vjNotify" x-model="vjDialog.notify">
+                <label class="form-check-label small" for="vjNotify">Mail an mich, wenn das Video fertig ist</label>
+              </div>
+            </div>
+          </template>
+          <div class="small text-muted mt-2" x-show="vjDialog.job?.probe?.hdr">
+            HDR-Video: Die Farben werden für alle Bildschirme angepasst.
+          </div>
+          <div class="alert alert-info py-2 small mt-3 mb-0">
+            <i class="bi bi-info-circle"></i>
+            Das Original wird nach der Umwandlung gelöscht. Bewahre es selbst auf, wenn du es noch brauchst.
+            Du kannst danach weiterarbeiten oder dich abmelden, die Umwandlung läuft weiter.
+          </div>
+          <div class="alert alert-danger py-2 small mt-2 mb-0" x-show="vjDialog.error" x-text="vjDialog.error"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-danger me-auto" :disabled="vjDialog.busy"
+                  x-show="vjDialog.mode === 'start'" @click="vjCancel(vjDialog.job)">Verwerfen</button>
+          <button type="button" class="btn btn-secondary" :disabled="vjDialog.busy" @click="vjCloseDialog()">Später</button>
+          <button type="button" class="btn btn-primary" :disabled="vjDialog.busy || !(vjDialog.s && vjDialog.s.fits)"
+                  @click="vjSubmit()">
+            <span x-show="vjDialog.busy" class="spinner-border spinner-border-sm me-1" x-cloak></span>
+            Umwandeln
           </button>
         </div>
       </div>
@@ -1711,6 +1857,8 @@
   window.TRASH_DAYS = {{ trash_days | tojson }};
   // Standard- und Expertenmodus: sichtbare Punkte.
   window.UI = {{ ui_config | tojson }};
+  window.VIDEO_CONVERT = {{ video_convert_config | tojson }};
+  window.VIDEO_JOBS = {{ video_jobs_initial | tojson }};
   window.STORAGE = {{ storage_bar | tojson }};
   window.RESPONSES_ENABLED = {{ responses_enabled | tojson }};
   window.PAGES_BASE     = {{ pages_base | tojson }};
@@ -1726,6 +1874,7 @@
 </script>
 <script src="/static/js/tile-motion.js"></script>
 <script src="/static/js/links.js"></script>
+<script src="/static/js/video_jobs.js"></script>
 <script src="/static/js/dashboard.js"></script>
 {# Rundgang: driver.js (Vendor, scripts/fetch-vendor.sh) + Wrapper #}
 <script src="/static/vendor/driver/driver.js.iife.js"></script>
