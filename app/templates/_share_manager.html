@@ -1,0 +1,214 @@
+{# ============================================================
+   Freigaben-Manager — gemeinsame Markup für Seiten- UND Ordner-
+   Eigenschaften-Modal. Bindet ausschließlich an ``shareMgr.*``
+   (siehe dashboard.js). Wird per {% include %} in beide Modals
+   eingebunden; ``shareMgr.kind`` ('page'|'folder') steuert Endpunkte
+   und URL-Präfix.
+
+   WICHTIG: liegt innerhalb des äußeren <form @submit.prevent> der
+   Modals — alle Buttons sind type="button" und Enter wird in den
+   Feldern abgefangen (@keydown.enter.prevent), damit nicht
+   versehentlich die Stammdaten gespeichert werden.
+   ============================================================ #}
+<div>
+  <div class="d-flex align-items-center mb-2">
+    <span class="text-muted small me-auto">
+      <span x-text="shareMgr.list.length"></span> von <span x-text="shareMgr.limit"></span> Freigaben
+    </span>
+    <button type="button" class="btn btn-sm btn-primary"
+            @click="openShareEditor(null)"
+            :disabled="shareMgr.list.length >= shareMgr.limit || shareMgr.editorOpen || shareMgr.loading">
+      <i class="bi bi-plus-lg"></i> Neue Freigabe
+    </button>
+  </div>
+
+  <div class="alert alert-danger py-2 small" x-show="shareMgr.error" x-text="shareMgr.error" x-cloak></div>
+
+  <div class="text-muted small mb-2" x-show="shareMgr.loading">
+    <span class="spinner-border spinner-border-sm"></span> Lade Freigaben &hellip;
+  </div>
+
+  <div class="text-muted small mb-2"
+       x-show="!shareMgr.loading && shareMgr.list.length === 0 && !shareMgr.editorOpen" x-cloak>
+    Noch keine Freigabe. Lege eine an, um
+    <span x-text="shareMgr.kind === 'folder' ? 'diesen Ordner' : 'diese Seite'"></span> zu teilen.
+  </div>
+
+  <ul class="list-group mb-3" x-show="!shareMgr.loading && shareMgr.list.length" x-cloak>
+    <template x-for="s in shareMgr.list" :key="s.id">
+      <li class="list-group-item">
+        <div class="d-flex align-items-center gap-2">
+          <div class="me-auto" style="min-width:0;">
+            <div class="d-flex align-items-center flex-wrap gap-1">
+              <strong class="text-truncate" x-text="s.name"></strong>
+              <span class="badge" :class="s.is_public ? 'text-bg-success' : 'text-bg-secondary'"
+                    x-text="s.is_public ? 'öffentlich' : 'privat'"></span>
+              <i class="bi bi-key-fill text-muted small" x-show="s.has_password" title="Passwort gesetzt"></i>
+              <span class="badge text-bg-danger" x-show="s.blocked_at" data-hs="share-blocked-badge">
+                <i class="bi bi-slash-circle"></i> von der Administration gesperrt
+              </span>
+            </div>
+            <div class="small text-danger" x-show="s.blocked_at" data-hs="share-blocked-reason">
+              <span x-show="s.block_reason" x-text="'Grund: ' + s.block_reason"></span>
+              Die Adresse zeigt zurzeit eine Hinweisseite. Du kannst die Freigabe löschen, aber
+              nicht ändern; neue Freigaben gehen erst wieder, wenn die Sperre aufgehoben ist.
+            </div>
+            <div class="small text-muted font-monospace text-truncate"
+                 x-text="`/${shareMgr.urlPrefix}/${s.custom_slug || s.slug}`"></div>
+            <div class="small text-muted">
+              <template x-if="s.expires_at">
+                <span>läuft ab: <span x-text="formatDate(s.expires_at)"></span></span>
+              </template>
+              <template x-if="!s.expires_at"><span>unbegrenzt</span></template>
+            </div>
+            <div class="small text-muted" x-show="s.responses_mode && s.responses_mode !== 'off'">
+              <i class="bi bi-cloud-check"></i> Eingaben werden gespeichert
+              (<span x-text="s.responses_count"></span>
+              <span x-text="s.responses_count === 1 ? 'Stand' : 'Stände'"></span>)
+              <a x-show="s.responses_mode === 'collect'" :href="`/ergebnisse/${s.id}`"
+                 class="ms-1">Ergebnisse</a>
+            </div>
+          </div>
+          <div class="btn-group btn-group-sm flex-shrink-0">
+            <button type="button" class="btn btn-outline-secondary" @click="openShareEditor(s)" title="Bearbeiten"
+                    x-show="!s.blocked_at">
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button type="button" class="btn btn-outline-secondary" @click="copyShareLink(s)" title="Link kopieren">
+              <i class="bi bi-link-45deg"></i>
+            </button>
+            <button type="button" class="btn btn-outline-secondary" title="QR-Code"
+                    @click="openQr(`${shareMgr.itemTitle} – ${s.name}`, `${shareMgr.itemBase}/${s.id}/qr`)">
+              <i class="bi bi-qr-code"></i>
+            </button>
+            <button type="button" class="btn btn-outline-danger" @click="deleteShare(s)" title="Löschen">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+        </div>
+      </li>
+    </template>
+  </ul>
+
+  <!-- Editor (Anlegen/Bearbeiten) -->
+  <div class="card border-primary" x-show="shareMgr.editorOpen" x-cloak>
+    <div class="card-header py-2 small fw-semibold"
+         x-text="shareMgr.mode === 'create' ? 'Neue Freigabe' : 'Freigabe bearbeiten'"></div>
+    <div class="card-body">
+      <div class="mb-2">
+        <label class="form-label small mb-1">Name der Freigabe</label>
+        <input type="text" class="form-control form-control-sm" x-model="shareMgr.form.name"
+               maxlength="120" placeholder="z.B. Klasse 9a" @keydown.enter.prevent>
+      </div>
+
+      <div class="form-check form-switch mb-2 ms-1">
+        <input class="form-check-input" type="checkbox" x-model="shareMgr.form.is_public" id="sm-public">
+        <label class="form-check-label small" for="sm-public">
+          Öffentlich &mdash; jeder mit dem Link kann öffnen (ohne Login)
+        </label>
+      </div>
+
+      {# Standardmodus: Feld ausgeblendet, eine vorhandene eigene Adresse
+         bleibt sichtbar. x-show statt Jinja, damit der
+         Wert beim Speichern nicht verloren geht. #}
+      <div class="mb-2" x-show="uiShow('ui.custom_slug') || shareMgr.form.custom_slug" x-cloak>
+        <label class="form-label small mb-1">Custom-Slug (URL-Pfad, optional)</label>
+        <input type="text" class="form-control form-control-sm font-monospace" x-model="shareMgr.form.custom_slug"
+               placeholder="optional" pattern="^[a-zA-Z0-9][a-zA-Z0-9_\-]{1,63}$" @keydown.enter.prevent>
+        <small class="form-text text-muted">a-z, 0-9, "-", "_". Leer = Zufalls-Slug.</small>
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small mb-1">Passwort</label>
+        <input type="password" class="form-control form-control-sm" x-model="shareMgr.form.password"
+               :placeholder="shareMgr.form.has_password ? '••• (leer = unverändert)' : 'kein Passwort'"
+               :disabled="shareMgr.form.remove_password" @keydown.enter.prevent>
+        <div class="form-check mt-1" x-show="shareMgr.form.has_password">
+          <input class="form-check-input" type="checkbox" x-model="shareMgr.form.remove_password" id="sm-rmpw">
+          <label class="form-check-label small" for="sm-rmpw">Passwort entfernen</label>
+        </div>
+        {# Videos (services/video.py): Ein eingebettetes Video lädt nur ohne Passwort. #}
+        <div class="form-text text-warning-emphasis"
+             x-show="shareMgr.kind === 'page' && props && props.kind === 'video'">
+          <i class="bi bi-film"></i> Mit Passwort oder ohne öffentliche Freigabe laden eingebettete
+          Videos in deinen Seiten nicht mehr.
+        </div>
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small mb-1">Ablauf</label>
+        <div class="form-check form-switch mb-1 ms-1">
+          <input class="form-check-input" type="checkbox" x-model="shareMgr.form.unlimited" id="sm-unlim">
+          <label class="form-check-label small" for="sm-unlim">unbegrenzt (läuft nie ab)</label>
+        </div>
+        <input type="datetime-local" class="form-control form-control-sm"
+               x-model="shareMgr.form.expires_at_local" :disabled="shareMgr.form.unlimited" @keydown.enter.prevent>
+      </div>
+
+      <!-- Eingaben der Schüler:innen speichern (nur Seiten, nur wenn im System eingeschaltet) -->
+      <div class="mb-2" x-show="shareMgr.kind === 'page' && (responsesEnabled || shareMgr.form.responses_mode !== 'off')" x-cloak>
+        <label class="form-label small mb-1" for="sm-responses">
+          Eingaben der Schüler:innen speichern <span class="badge text-bg-warning">Beta</span>
+        </label>
+        <select class="form-select form-select-sm" id="sm-responses" x-model="shareMgr.form.responses_mode"
+                :disabled="!shareMgr.form.is_public || !responsesEnabled">
+          <option value="off">Aus &mdash; Eingaben bleiben nur auf dem Gerät</option>
+          <option value="resume">Weitermachen &mdash; speichern, du siehst die Eingaben nicht</option>
+          <option value="collect">Weitermachen und Einsammeln &mdash; du siehst die Eingaben</option>
+        </select>
+        <small class="form-text text-muted" x-show="shareMgr.form.is_public && shareMgr.form.responses_mode !== 'collect'">
+          Jedes Kind bekommt beim ersten Eintippen einen Code und kann damit auf einem anderen Gerät
+          weitermachen. Es werden keine Namen gespeichert, und du siehst die Eingaben nicht.
+          Formularfelder werden von selbst gesichert.
+        </small>
+        <small class="form-text text-muted" x-show="shareMgr.form.is_public && shareMgr.form.responses_mode === 'collect'">
+          Wie &bdquo;Weitermachen&ldquo;, zusätzlich siehst du je Code, was eingegeben wurde. Die Seite
+          zeigt den Schüler:innen an, dass du mitlesen kannst. Es werden keine Namen gespeichert &mdash;
+          wer welcher Code ist, sagen dir die Kinder.
+        </small>
+        <small class="form-text text-muted" x-show="!shareMgr.form.is_public">
+          Nur bei öffentlichen Freigaben möglich.
+        </small>
+        <div class="mt-1 small" x-show="shareMgr.mode === 'edit' && shareMgr.form.responses_count > 0">
+          <span x-text="shareMgr.form.responses_count"></span>
+          <span x-text="shareMgr.form.responses_count === 1 ? 'gespeicherter Stand' : 'gespeicherte Stände'"></span>
+          &middot;
+          <button type="button" class="btn btn-link btn-sm p-0 align-baseline text-danger"
+                  @click="deleteShareResponses()" :disabled="shareMgr.saving">Alle löschen</button>
+        </div>
+        <div class="mt-1 small" x-show="shareMgr.mode === 'edit' && shareMgr.form.saved_mode === 'collect'">
+          <a :href="`/ergebnisse/${shareMgr.form.id}`"><i class="bi bi-table"></i> Ergebnisse ansehen</a>
+        </div>
+      </div>
+
+      <div class="alert alert-danger py-1 px-2 small" x-show="shareMgr.editorError" x-text="shareMgr.editorError" x-cloak></div>
+
+      {# Rückfrage, keine Sperre #}
+      <div class="alert alert-danger py-2 px-2 small" x-show="shareMgr.teacherConfirm" x-cloak
+           role="alertdialog" data-hs="teacher-confirm">
+        <p class="mb-2">
+          <i class="bi bi-person-lock"></i>
+          <strong>Diese Seite enthält vermutlich Material für Lehrkräfte.</strong>
+          Mit dieser Freigabe kann jede:r mit dem Link alles lesen, auch über den Quelltext.
+          Setze oben ein Passwort, das die Klasse nicht kennt, oder stelle die Freigabe auf privat.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-sm btn-secondary" @click="shareMgr.teacherConfirm = false">Zurück</button>
+          <button type="button" class="btn btn-sm btn-outline-danger" @click="saveShare(true)"
+                  :disabled="shareMgr.saving">Trotzdem öffentlich freigeben</button>
+        </div>
+      </div>
+
+      {# Eigene Hülle: .d-flex setzt display mit !important, x-show griffe dort nicht. #}
+      <div x-show="!shareMgr.teacherConfirm">
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-primary" @click="saveShare()" :disabled="shareMgr.saving">
+          <span x-show="!shareMgr.saving">Speichern</span>
+          <span x-show="shareMgr.saving"><span class="spinner-border spinner-border-sm"></span> speichern &hellip;</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-secondary" @click="closeShareEditor()" :disabled="shareMgr.saving">Abbrechen</button>
+      </div>
+      </div>
+    </div>
+  </div>
+</div>

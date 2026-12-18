@@ -1,0 +1,114 @@
+# Release aus einem Tag vX.Y.Z bzw. vX.Y.Z-rcN.
+#
+# 1. Tag und CHANGELOG prüfen
+# 2. Tests (ci.yml)
+# 3. Images bauen → ghcr.io/<owner>/<repo>[-renderer]:<tag>
+# 4. GitHub-Release anlegen (Vorabversion bei -rcN), Text aus dem CHANGELOG
+#
+# Tags sind seit 0.14.0 nicht mehr signiert. Wer einen Tag v* anlegen darf,
+# regelt der Tag-Schutz des Repos (docs/release.md) — er ist die einzige
+# Schranke vor den Hosts.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Tag und CHANGELOG
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Tag prüfen
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$'; then
+            echo "::error::Tag $tag hat nicht die Form vX.Y.Z oder vX.Y.Z-rcN"; exit 1
+          fi
+          version="${tag#v}"
+          case "$version" in *-rc*) pre=true ;; *) pre=false ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+      - name: CHANGELOG-Abschnitt
+        run: |
+          if [ "${{ steps.v.outputs.prerelease }}" = true ]; then
+            section=Unreleased
+          else
+            section="${{ steps.v.outputs.version }}"
+          fi
+          if ! sh scripts/changelog-section.sh "$section" > /dev/null; then
+            echo "::error::CHANGELOG.md hat keinen Abschnitt [$section] mit Inhalt"; exit 1
+          fi
+      - name: deploy/upgrade.json
+        run: python3 -c 'import json; d=json.load(open("deploy/upgrade.json")); assert set(d) <= {"min_from","reason"}, d'
+
+  tests:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    name: Images (GHCR)
+    needs: [check, tests]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: App
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
+            APP_VERSION=${{ needs.check.outputs.version }}
+      - name: Renderer
+        uses: docker/build-push-action@v6
+        with:
+          context: ./renderer
+          push: true
+          tags: ghcr.io/${{ github.repository }}-renderer:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.check.outputs.version }}
+
+  release:
+    name: GitHub-Release
+    needs: [check, images]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ needs.check.outputs.prerelease }}" = true ]; then
+            section=Unreleased; flag=--prerelease
+          else
+            section="${{ needs.check.outputs.version }}"; flag=
+          fi
+          sh scripts/changelog-section.sh "$section" > notes.md
+          printf '\n---\nImages: `ghcr.io/%s:%s`, `ghcr.io/%s-renderer:%s`\n' \
+            "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
+          gh release create "$GITHUB_REF_NAME" $flag --verify-tag \
+            --title "HTMLShare ${{ needs.check.outputs.version }}" --notes-file notes.md

@@ -1,0 +1,19 @@
+# Variante C: eingebauter Caddy mit eigenen Zertifikatsdateien, etwa vom
+# Schulträger oder aus einer eigenen ACME-Lösung. Ergänzt Variante A.
+# Anleitung: docs/selfhosting/02-tls-und-proxy.md.
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.caddy.yml:docker-compose.tls-dateien.yml
+#   SHARE_HOST=share.example.org
+#   PAGES_HOST=pages.example.org
+#   TLS_CERT_DIR=/etc/htmlshare/certs   # fullchain.pem und privkey.pem
+#
+# Das Zertifikat muss beide Hostnamen abdecken. Nach einer Verlängerung:
+#   docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+
+services:
+  caddy:
+    volumes: !override
+      - ./deploy/caddy/Caddyfile.dateien:/etc/caddy/Caddyfile:ro
+      - ${TLS_CERT_DIR:?TLS_CERT_DIR fehlt in der .env (Variante C)}:/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config

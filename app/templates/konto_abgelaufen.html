@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Konto abgelaufen — {{ app_name }}{% endblock %}
+{% block head_extra %}<meta name="robots" content="noindex">{% endblock %}
+{% block body %}
+{# Einzige Seite für wegen Ablauf gesperrte Konten (routers/account_expired.py). #}
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 560px; width: 100%;" data-hs="account-expired"
+       x-data="accountExpired()" x-init="load()">
+    <div class="card-body p-4">
+      <div class="text-center">
+        <i class="bi bi-calendar-x text-danger" style="font-size: 2.5rem;"></i>
+        <h1 class="h4 mt-3 mb-2">Dein Konto ist abgelaufen</h1>
+      </div>
+      <p>
+        Hallo {{ account.first_name or account.display_name }},
+        dein Konto in {{ app_name }} galt{% if valid_until_text %} bis <strong>{{ valid_until_text }}</strong>{% endif %}
+        und ist jetzt gesperrt. Deine Seiten und Freigaben sind nicht mehr erreichbar.
+      </p>
+      <div class="alert alert-danger" role="alert" data-testid="expired-purge">
+        <i class="bi bi-trash3"></i>
+        Am <strong>{{ purge_text }}</strong> werden das Konto und alle Seiten endgültig gelöscht.
+        Lade vorher deine Sicherung herunter.
+      </div>
+
+      {% if note %}
+      <div class="alert alert-secondary" role="note" data-testid="expired-note"
+           style="white-space: pre-line;">{{ note }}</div>
+      {% endif %}
+
+      <h2 class="h6 mt-4">Sicherung deiner Seiten</h2>
+      {% if page_count == 0 %}
+      <p class="text-muted" data-testid="expired-empty">
+        Dein Konto enthält keine Seiten. Es gibt nichts zu sichern.
+      </p>
+      {% else %}
+      <p class="small text-muted">
+        Die Sicherung ist eine ZIP-Datei mit allen {{ page_count }} Seite{{ '' if page_count == 1 else 'n' }},
+        deinen Ordnern und Tags. Du kannst sie später in ein anderes Konto einspielen
+        oder die HTML-Dateien daraus anderswo verwenden.
+      </p>
+
+      <div x-show="loading" class="text-muted small">
+        <span class="spinner-border spinner-border-sm"></span> lade …
+      </div>
+
+      <div x-show="!loading" x-cloak>
+        <div class="alert alert-info py-2" x-show="busy">
+          <span class="spinner-border spinner-border-sm"></span>
+          Die Sicherung wird erstellt. Das dauert meist weniger als eine Minute.
+        </div>
+        <div class="alert alert-warning py-2" x-show="backup && backup.status === 'failed'">
+          <i class="bi bi-exclamation-triangle"></i>
+          <span x-text="backup?.error || 'Die Sicherung ist fehlgeschlagen.'"></span>
+        </div>
+        <div class="alert alert-success py-2" x-show="fetched">
+          <i class="bi bi-check-circle"></i>
+          Du hast die Sicherung heruntergeladen. Du bekommst dazu keine Erinnerungen mehr.
+        </div>
+
+        <div class="d-grid gap-2">
+          <a class="btn btn-primary" x-show="backup && backup.status === 'ready'"
+             :href="'/api/v1/account-expired/backup/' + backup?.uuid + '/download'"
+             @click="setTimeout(() => { fetched = true; }, 500)" data-testid="expired-download">
+            <i class="bi bi-download"></i> Sicherung herunterladen
+            <span class="small" x-text="backup?.size_bytes ? '(' + size(backup.size_bytes) + ')' : ''"></span>
+          </a>
+          <button type="button" class="btn"
+                  :class="backup && backup.status === 'ready' ? 'btn-outline-secondary' : 'btn-primary'"
+                  x-show="!busy" @click="create()" :disabled="creating" data-testid="expired-create">
+            <i class="bi bi-arrow-repeat"></i>
+            <span x-text="backup && backup.status === 'ready' ? 'Sicherung neu erstellen' : 'Sicherung erstellen'"></span>
+          </button>
+        </div>
+        <div class="alert alert-danger py-2 mt-3 mb-0" x-show="error" x-text="error"></div>
+      </div>
+      {% endif %}
+
+      <hr class="my-4">
+      <div class="text-center">
+        <button type="button" class="btn btn-link btn-sm" @click="HS.logout()">Abmelden</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+function accountExpired() {
+  return {
+    backup: null, loading: true, creating: false, error: '', timer: null,
+    hasPages: {{ 'true' if page_count else 'false' }},
+    fetched: {{ 'true' if backup_fetched else 'false' }},
+    get busy() { return !!this.backup && (this.backup.status === 'pending' || this.backup.status === 'running'); },
+    async load() {
+      if (!this.hasPages) { this.loading = false; return; }
+      try {
+        const r = await HS.fetch('/api/v1/account-expired/backup');
+        if (r.status === 401) { location.href = '/'; return; }
+        const j = await r.json();
+        this.backup = j.data;
+      } catch (_) { this.error = 'Der Stand der Sicherung ließ sich nicht laden.'; }
+      this.loading = false;
+      clearTimeout(this.timer);
+      if (this.busy) this.timer = setTimeout(() => this.load(), 3000);
+    },
+    async create() {
+      this.creating = true; this.error = '';
+      try {
+        const r = await HS.fetch('/api/v1/account-expired/backup', { method: 'POST' });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { this.error = j.error?.message || 'Die Sicherung ließ sich nicht starten.'; return; }
+        this.backup = j.data;
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.load(), 3000);
+      } finally { this.creating = false; }
+    },
+    size(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; },
+  };
+}
+</script>
+{% endblock %}

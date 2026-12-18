@@ -1,0 +1,266 @@
+[
+  {
+    "datei": "konfiguration-1.png",
+    "route": "/admin/settings",
+    "beschreibung": "Seite „Einstellungen“ von oben: drei Kennzahlen (Benutzer, Seiten, belegter Speicher), Karten „App-Icon“ und „Branding & Subdomains“",
+    "schritte": ["Als Superadmin anmelden", "/admin/settings öffnen", "Warten, bis die Kennzahlen geladen sind", "Oberen Seitenbereich aufnehmen (ohne Scrollen)"],
+    "selektoren": ["main[x-data=\"adminSettings()\"]", "main[x-data=\"adminSettings()\"] .row.g-3.mb-4", "input[x-model=\"form.share_host\"]", "input[x-model=\"form.app_name\"]"],
+    "hervorheben": null
+  },
+  {
+    "datei": "konfiguration-2.png",
+    "route": "/admin/system",
+    "beschreibung": "Karte „Zwei-Faktor-Anmeldung (Admin-Bereich)“ auf der Seite „System“ mit den drei Richtlinien für Admins, der Richtlinie für Superadmins und dem Feld „Bestätigung gilt (Minuten, gleitend)“",
+    "schritte": ["Als Superadmin anmelden", "/admin/system öffnen", "Zur Karte #zwei-faktor scrollen", "Nur die Karte aufnehmen"],
+    "selektoren": ["#zwei-faktor", "[data-hs=\"mfa-settings\"]", "#mfaOff", "#mfaOptional", "#mfaRequired", "#mfaSuperPolicy", "#mfaWindow"],
+    "hervorheben": "#zwei-faktor"
+  },
+  {
+    "datei": "konfiguration-3.png",
+    "route": "/admin/settings",
+    "beschreibung": "Karte „Befristete Konten“ auf der Seite „Einstellungen“ mit den Feldern „Hinweis Tage vorher (1–60)“, „Löschen nach der Sperre (Tage, 14–365)“, „Zusatztext“ und dem Knopf „Speichern“",
+    "schritte": ["Als Superadmin anmelden", "/admin/settings öffnen", "Zur Karte [data-hs=account-expiry-card] scrollen", "Karte aufnehmen"],
+    "selektoren": ["[data-hs=\"account-expiry-card\"]", "#accountExpiryNoticeDays", "#accountExpiryPurgeDays", "#accountExpiryNote"],
+    "hervorheben": "[data-hs=\"account-expiry-card\"]"
+  },
+  {
+    "datei": "konfiguration-4.png",
+    "route": "/admin/settings",
+    "beschreibung": "Karte „Anmeldung über IServ“ auf der Seite „Einstellungen“: Liste „Zugelassene IServ-Rollen und -Gruppen“ (lehrer, teacher, kollegium) mit Feld und Knopf „Hinzufügen“, darunter „Kontakt der Administration“ und die beiden Schalter",
+    "schritte": ["Als Superadmin anmelden", "/admin/settings öffnen", "Zur Liste der zugelassenen Rollen scrollen", "Bereich aufnehmen"],
+    "selektoren": ["[data-testid=\"iserv-markers\"]", "#iservMarkerNeu", "#adminContactName", "#adminContactEmail", "#iservEnabled", "#iservAuto"],
+    "hervorheben": "[data-testid=\"iserv-markers\"]"
+  },
+  {
+    "datei": "rollen-und-rechte-1.png",
+    "route": "/admin/permissions",
+    "beschreibung": "Seite „Berechtigungen“, Reiter „Funktionen“: Tabelle mit den Spalten Recht, Superadmin, Admin, Lehrkraft",
+    "schritte": ["Als Superadmin anmelden", "/admin/permissions öffnen", "Warten, bis die Tabelle Zeilen enthält", "Reiterleiste und Tabelle aufnehmen"],
+    "selektoren": ["main[x-data=\"permMatrix()\"]", "ul.nav.nav-tabs", "ul.nav.nav-tabs button.nav-link.active", "main[x-data=\"permMatrix()\"] table.table-hover"],
+    "hervorheben": "ul.nav.nav-tabs"
+  },
+  {
+    "datei": "rollen-und-rechte-2.png",
+    "route": "/admin/permissions",
+    "beschreibung": "Seite „Berechtigungen“, Reiter „Standardmodus“: Auswahl „Modus neuer Konten“ und Liste der im Standardmodus sichtbaren Funktionen",
+    "schritte": ["Als Superadmin anmelden", "/admin/permissions öffnen", "In der Reiterleiste auf den Knopf mit dem Text „Standardmodus“ klicken", "Warten, bis [data-hs=\"ui-mode-tab\"] sichtbar ist", "Bereich des Reiters aufnehmen"],
+    "selektoren": ["ul.nav.nav-tabs button.nav-link:has-text(\"Standardmodus\")", "[data-hs=\"ui-mode-tab\"]", "#ui-default-mode", "[data-hs=\"ui-mode-tab\"] table"],
+    "hervorheben": "#ui-default-mode"
+  },
+  {
+    "datei": "benutzer-1.png",
+    "route": "/admin/users",
+    "beschreibung": "Benutzerliste mit den Demo-Konten: Spalten Benutzer, E-Mail, Rolle, Status, Speicher, Erstellt, Aktionen; oben Filter und Knopf „Einladen“. Ein Konto trägt das Kennzeichen „abgelaufen“ mit „Löschung am …“, eines „bis TT.MM.JJJJ“.",
+    "schritte": ["Als Superadmin anmelden", "/admin/users öffnen", "Warten, bis die Tabelle Zeilen enthält", "Kopfzeile und Tabelle aufnehmen"],
+    "selektoren": ["main[x-data=\"adminUsers()\"]", "select[x-model=\"status\"]", "button[\\@click=\"openInvite()\"]", "main[x-data=\"adminUsers()\"] table.table-hover"],
+    "hervorheben": "button[\\@click=\"openInvite()\"]"
+  },
+  {
+    "datei": "benutzer-2.png",
+    "route": "/admin/users",
+    "beschreibung": "Geöffnetes Aktionen-Menü (drei Punkte) in der Zeile eines Lehrkraft-Kontos mit den Punkten Bearbeiten, Rechte …, Zum Admin machen, Deaktivieren, Passwort-Reset, Löschen",
+    "schritte": ["Als Superadmin anmelden", "/admin/users öffnen", "Warten, bis die Tabelle Zeilen enthält", "In der Zeile eines Kontos mit der Rolle Lehrkraft auf den Knopf mit den drei Punkten klicken", "Warten, bis das Menü sichtbar ist", "Tabelle mit geöffnetem Menü aufnehmen"],
+    "selektoren": ["main[x-data=\"adminUsers()\"] tbody tr button[data-bs-toggle=\"dropdown\"]", "main[x-data=\"adminUsers()\"] tbody tr .dropdown-menu.show", "[data-hs=\"user-rights\"]"],
+    "hervorheben": "main[x-data=\"adminUsers()\"] tbody tr .dropdown-menu.show"
+  },
+  {
+    "datei": "benutzer-3.png",
+    "route": "/admin/users",
+    "beschreibung": "Dialog „User bearbeiten“ für ein befristetes Lehrkraft-Konto mit Vorname, Nachname, E-Mail (Login), Rolle, Speicherkontingent und dem Feld „Konto gültig bis“",
+    "schritte": ["Als Superadmin anmelden", "/admin/users öffnen", "In der Zeile „Paul Kramer“ das Aktionen-Menü öffnen und „Bearbeiten“ wählen", "Warten, bis #editValidUntil sichtbar ist", "Dialog aufnehmen, nicht speichern"],
+    "selektoren": ["main[x-data=\"adminUsers()\"] tbody tr button[data-bs-toggle=\"dropdown\"]", "#editValidUntil", "[data-hs=\"edit-valid-until\"]"],
+    "hervorheben": "#editValidUntil"
+  },
+  {
+    "datei": "einladungscodes-1.png",
+    "route": "/admin/einladungen",
+    "beschreibung": "Seite „Einladungscodes“ mit einem Stapel und zwei Kontingent-Codes in der Liste (einer mit „Konten bis …“) und dem Knopf „Neue Einladung“",
+    "schritte": ["Als Superadmin anmelden", "Voraussetzung: unter /admin/settings „Selbstregistrierung per Einladungscode erlauben“ (#signupOn) einschalten und speichern", "/admin/einladungen öffnen", "Falls die Liste leer ist: je eine Einladung der Art Stapel und Kontingent-Code anlegen und die dabei geöffneten Druck-Tabs schließen", "Kopfzeile und Tabelle aufnehmen"],
+    "selektoren": ["main[x-data=\"adminInvites()\"]", "button[\\@click=\"openCreate()\"]", "main[x-data=\"adminInvites()\"] table.table-hover"],
+    "hervorheben": "button[\\@click=\"openCreate()\"]"
+  },
+  {
+    "datei": "einladungscodes-2.png",
+    "route": "/admin/einladungen",
+    "beschreibung": "Dialog „Neue Einladung“ mit der Auswahl Stapel/Kontingent-Code und den Feldern Bezeichnung, Anzahl Codes, Speicher je Konto (MB), Code gültig bis, Konten gültig bis",
+    "schritte": ["Als Superadmin anmelden", "/admin/einladungen öffnen", "Auf „Neue Einladung“ klicken", "Bezeichnung „Fortbildung KI-Seiten“ in #invLabel eintragen", "In #invAccountUntil ein Datum in etwa fünf Monaten eintragen", "Dialog aufnehmen, nicht absenden"],
+    "selektoren": ["button[\\@click=\"openCreate()\"]", "label[for=\"kindBatch\"]", "label[for=\"kindPool\"]", "#invLabel", "#invCount", "#invQuota", "#invExpires", "#invAccountUntil"],
+    "hervorheben": "#invAccountUntil"
+  },
+  {
+    "datei": "nutzungsbedingungen-1.png",
+    "route": "/admin/nutzungsbedingungen",
+    "beschreibung": "Seite „Nutzungsbedingungen“: Hinweis „Vorlage — keine Rechtsberatung“, Felder Version, Zuletzt geändert, Re-Acceptance-Intervall, Textfeld, Häkchen „Trivial-Korrektur“ und Knopf „Speichern“",
+    "schritte": ["Als Superadmin anmelden", "/admin/nutzungsbedingungen öffnen", "Warten, bis das Textfeld gefüllt ist", "Ganze Seite aufnehmen"],
+    "selektoren": ["main[x-data=\"termsAdmin()\"]", "textarea[x-model=\"form.text\"]", "input[x-model\\.number=\"form.interval_days\"]", "#trivial"],
+    "hervorheben": "#trivial"
+  },
+  {
+    "datei": "wartung-1.png",
+    "route": "/admin/wartung",
+    "beschreibung": "Karte „In-App-Banner“ mit Start, Ende, Banner-Text, Status und den Knöpfen „Banner speichern“ und „Banner sofort entfernen“; darüber Version, Commit, Datenbank-Revision",
+    "schritte": ["Als Superadmin anmelden", "/admin/wartung öffnen", "Im Feld Banner-Text den Beispieltext „Update am Mittwoch 18:00–18:30, kurze Downtime möglich.“ eintragen, nicht speichern", "Angaben zum Stand und Banner-Karte aufnehmen"],
+    "selektoren": ["[data-hs=\"build-info\"]", "input[x-model=\"banner.text\"]", "input[x-model=\"banner.start_local\"]", "input[x-model=\"banner.end_local\"]", "button[\\@click=\"saveBanner()\"]", "button[\\@click=\"clearBanner()\"]"],
+    "hervorheben": "input[x-model=\"banner.text\"]"
+  },
+  {
+    "datei": "wartung-2.png",
+    "route": "/admin/wartung",
+    "beschreibung": "Karte „Version und Updates“ mit der Zeile „Läuft: …“, Kanal, Instanz und der Liste der verfügbaren Versionen (ohne Update-Dienst: Hinweis „Kein Update-Dienst eingerichtet“)",
+    "schritte": ["Als Superadmin anmelden", "Voraussetzung: unter /admin/system „Updates im Admin-Bereich anzeigen“ (#updatesUiOn) einschalten und speichern", "/admin/wartung öffnen", "Warten, bis in der Karte nicht mehr „Wird geladen …“ steht", "Nur die Karte aufnehmen"],
+    "selektoren": ["#updates", "[data-hs=\"updates-card\"]", "[data-hs=\"updates-missing\"]", "[data-hs=\"updates-history\"]", "[data-hs-target]"],
+    "hervorheben": "[data-hs=\"updates-card\"]"
+  },
+  {
+    "datei": "wartung-3.png",
+    "route": "/admin/wartung",
+    "beschreibung": "Karte „Update-Info an alle aktiven Nutzer:innen“ mit der Auswahl „Inhalt“ (Vorlage 0.36.0 – KI-Assistent verbinden), vorausgefülltem Betreff und der Vorschau der gestalteten Mail",
+    "schritte": ["Als Superadmin anmelden", "/admin/wartung öffnen", "Warten, bis die Vorlage in „Inhalt“ ausgewählt ist", "Auf „Vorschau“ klicken, nicht senden", "Karte aufnehmen"],
+    "selektoren": ["#update-info", "[data-hs=\"changelog-template\"]", "[data-hs=\"changelog-card\"] iframe"],
+    "hervorheben": "[data-hs=\"changelog-template\"]"
+  },
+  {
+    "datei": "audit-log-1.png",
+    "route": "/admin/audit",
+    "beschreibung": "Seite „Audit-Log“ mit den Filtern Action, Actor (User-ID), Ziel-Typ und einigen Einträgen in der Tabelle",
+    "schritte": ["Als Superadmin anmelden", "/admin/audit öffnen", "Warten, bis die Tabelle Zeilen enthält", "Filter und die ersten etwa zehn Zeilen aufnehmen"],
+    "selektoren": ["main[x-data=\"auditLog()\"]", "input[x-model=\"filter.action\"]", "input[x-model\\.number=\"filter.actor\"]", "select[x-model=\"filter.target_type\"]", "main[x-data=\"auditLog()\"] table"],
+    "hervorheben": "input[x-model=\"filter.action\"]"
+  },
+  {
+    "datei": "partner-apps-1.png",
+    "route": "/admin/partner",
+    "beschreibung": "Seite „Partner-Apps“ mit der Karte „Partner-Apps“ (eine Demo-Partner-App) und der Karte „Zuordnungen“ mit den Knöpfen Offen und Bestehend",
+    "schritte": ["Als Superadmin anmelden", "Voraussetzung: unter /admin/system „API-Tokens erlauben“ (#apiTokensOn) und „Partner-Apps erlauben“ (#partnerOn) einschalten und speichern", "/admin/partner öffnen", "Falls die Liste leer ist: über „Neue Partner-App“ eine App mit dem Namen „Scormit“ anlegen und den grünen Kasten mit dem Schlüssel über „Schließen“ ausblenden, bevor aufgenommen wird", "Ganze Seite aufnehmen"],
+    "selektoren": ["[data-hs=\"admin-partner\"]", "button[\\@click=\"openCreate()\"]", "[data-hs=\"partner-links\"]", "[data-hs=\"partner-new-key\"]", "[data-hs=\"partner-disabled\"]"],
+    "hervorheben": "[data-hs=\"partner-links\"]"
+  },
+  {
+    "datei": "backup-und-update-1.png",
+    "route": "/admin/system",
+    "beschreibung": "Karte „Updates aus dem Admin-Bereich“ auf der Seite „System“ mit dem Schalter „Updates im Admin-Bereich anzeigen“",
+    "schritte": ["Als Superadmin anmelden", "/admin/system öffnen", "Zur Karte #updates scrollen", "Nur die Karte aufnehmen"],
+    "selektoren": ["#updates", "[data-hs=\"updates-settings\"]", "#updatesUiOn"],
+    "hervorheben": "#updatesUiOn"
+  },
+  {
+    "datei": "gruppen-1.png",
+    "route": "/admin/gruppen",
+    "beschreibung": "Seite „Gruppen“ eines Superadmins: drei Gruppen mit Kürzel, Zahl der Konten und Einladungen, Spalte „Regeln“, Kennzeichen „Standard“ und „meine Gruppe“; der Knopf „Regeln“ ist hervorgehoben",
+    "schritte": ["Als Superadmin anmelden", "Gruppen einschalten und Demo-Gruppen anlegen", "/admin/gruppen öffnen", "Liste aufnehmen", "Gruppen wieder ausschalten"],
+    "selektoren": ["main[x-data=\"adminGroups()\"]", "[data-hs=\"group-rules\"]", "[data-hs=\"group-new\"]"],
+    "hervorheben": "[data-hs=\"group-rules\"]"
+  },
+  {
+    "datei": "gruppen-2.png",
+    "route": "/admin/gruppen",
+    "beschreibung": "Dialog „Regeln für Fortbildung KI-Seiten“: Felder „Speicher je Konto (MB)“ und „Höchstzahl der Konten“, darunter die Liste der Funktionen mit Schaltern; drei stehen auf „gesperrt“",
+    "schritte": ["Als Superadmin anmelden", "Gruppen einschalten", "/admin/gruppen öffnen", "In der Zeile „Fortbildung KI-Seiten“ auf „Regeln“ klicken", "Dialog aufnehmen", "Gruppen wieder ausschalten"],
+    "selektoren": ["[data-hs=\"group-rules-modal\"]", "#ruleStorage", "#ruleMaxUsers", "[data-hs=\"group-rules-save\"]"],
+    "hervorheben": "#ruleMaxUsers"
+  },
+  {
+    "datei": "benutzer-4.png",
+    "route": "/admin/users",
+    "beschreibung": "Benutzerliste eines Superadmins bei eingeschalteten Gruppen: Auswahl der Gruppe, hervorgehobener Haken „Alle Benutzer anzeigen“, Spalte „Gruppe“",
+    "schritte": ["Als Superadmin anmelden", "Gruppen einschalten", "/admin/users öffnen", "„Alle Benutzer anzeigen“ anhaken", "Liste aufnehmen", "Gruppen wieder ausschalten"],
+    "selektoren": ["[data-hs=\"group-filter\"]", "[data-hs=\"show-all-users\"]", "[data-hs=\"user-group\"]"],
+    "hervorheben": "label[for=\"showAllUsers\"]"
+  },
+  {
+    "datei": "einladungscodes-3.png",
+    "route": "/admin/einladungen",
+    "beschreibung": "Dialog „Neue Einladung“ eines Superadmins bei eingeschalteten Gruppen: im Feld „Gruppe, in der die Konten landen“ ist „Neue Gruppe …“ gewählt, darunter das Feld „Name der neuen Gruppe“",
+    "schritte": ["Als Superadmin anmelden", "Gruppen einschalten", "/admin/einladungen öffnen", "„Neue Einladung“ klicken", "Bei „Gruppe“ „Neue Gruppe …“ wählen und einen Namen eintragen", "Dialog aufnehmen", "Gruppen wieder ausschalten"],
+    "selektoren": ["#invGroup", "#invNewGroup", "#invLabel"],
+    "hervorheben": "#invGroup"
+  },
+  {
+    "datei": "gruppen-3.png",
+    "route": "/admin/gruppen",
+    "beschreibung": "Unterer Teil des Dialogs „IServ für Partnerschule Musterstadt“: Ansprechperson, Haken „Anmeldung über diesen IServ einschalten“ und „In der Auswahl … zeigen“, hervorgehobene Anmeldeadresse der Gruppe mit QR-Code",
+    "schritte": ["Als Superadmin anmelden", "Gruppen einschalten", "/admin/gruppen öffnen", "In der Zeile „Partnerschule Musterstadt“ auf „IServ“ klicken", "Im Dialog bis zur Anmeldeadresse blättern", "Dialog aufnehmen", "Gruppen wieder ausschalten"],
+    "selektoren": ["[data-hs=\"group-iserv-modal\"]", "[data-hs=\"group-iserv-issuer\"]", "[data-hs=\"group-url\"]", "[data-hs=\"group-iserv-save\"]"],
+    "hervorheben": "[data-hs=\"group-url\"]"
+  },
+  {
+    "datei": "gruppen-4.png",
+    "route": "/admin/gruppen",
+    "beschreibung": "Dialog „Einstellungen für Partnerschule Musterstadt“: Abschnitte „Postkorb“ und „Eingaben der Schüler:innen“, drei Zeilen mit eigenem Wert farbig hinterlegt",
+    "schritte": ["Als Superadmin anmelden", "Gruppen einschalten", "/admin/gruppen öffnen", "In der Zeile „Partnerschule Musterstadt“ auf „Einstellungen“ klicken", "Dialog aufnehmen", "Eigene Werte zurücknehmen", "Gruppen wieder ausschalten"],
+    "selektoren": ["[data-hs=\"group-settings\"]", "[data-hs=\"group-settings-modal\"]", "[data-hs=\"gs-responses_enabled\"]", "[data-hs=\"group-settings-save\"]"],
+    "hervorheben": "[data-hs=\"gs-responses_enabled\"]"
+  },
+  {
+    "datei": "konfiguration-6.png",
+    "route": "/admin/system",
+    "beschreibung": "Karte „Zugriffsgrenzen“ auf der Seite „System“: Abschnitt „Budget je Konto“ mit den vier Feldern und dem Schalter „Budgets und Mail-Grenze nur beobachten“, darunter die Tagesgrenze für Mails",
+    "schritte": ["Als Superadmin anmelden", "/admin/system öffnen", "Zum Feld „Änderungen je Konto in 5 Minuten“ scrollen"],
+    "selektoren": ["[data-hs=\"limits-card\"]", "[data-hs=\"limit-budget_writes\"]", "[data-hs=\"limit-budgets_observe_only\"]", "[data-hs=\"limit-mail_max_per_day\"]"],
+    "hervorheben": "[data-hs=\"limit-budgets_observe_only\"]"
+  },
+  {
+    "datei": "gruppen-5.png",
+    "route": "/admin/gruppen",
+    "beschreibung": "Dialog „Gruppe sperren“ für „Partnerschule Musterstadt“: Stufen „Nur lesen“ und „Offline“, Feld für den Grund, Knopf „Jetzt sperren“",
+    "schritte": ["Als Superadmin anmelden", "Gruppen einschalten", "/admin/gruppen öffnen", "In der Zeile „Partnerschule Musterstadt“ auf den roten Knopf mit dem Pause-Symbol klicken", "Grund eintragen", "Dialog aufnehmen, nicht sperren", "Gruppen wieder ausschalten"],
+    "selektoren": ["[data-hs=\"group-lock\"]", "[data-hs=\"group-lock-modal\"]", "[data-hs=\"group-lock-note\"]", "[data-hs=\"group-lock-save\"]"],
+    "hervorheben": "[data-hs=\"group-lock-save\"]"
+  },
+  {
+    "datei": "gruppen-6.png",
+    "route": "/admin/gruppen",
+    "beschreibung": "Seite „Gruppen“: „Partnerschule Musterstadt“ mit rotem Etikett „Nur lesen“, „Kollegium St. Beispiel“ mit Speicher-Balken in der Spalte „Regeln“",
+    "schritte": ["Als Superadmin anmelden", "Gruppen einschalten", "Speichergrenze 5 MB für „Kollegium St. Beispiel“ setzen", "„Partnerschule Musterstadt“ auf „Nur lesen“ sperren", "/admin/gruppen aufnehmen", "Sperre und Speichergrenze zurücknehmen", "Gruppen wieder ausschalten"],
+    "selektoren": ["[data-hs=\"group-lock-badge\"]", "[data-hs=\"group-storage\"]"],
+    "hervorheben": "[data-hs=\"group-lock-badge\"]"
+  },
+  {
+    "datei": "meldungen-1.png",
+    "route": "/melden",
+    "beschreibung": "Öffentliches Formular „Seite melden“ ohne Anmeldung: vorbefüllte Adresse der Seite, Grund, Beschreibung, freiwillige E-Mail-Adresse",
+    "schritte": ["Abgemeldet /melden?seite={slug}&art=p öffnen", "Grund wählen, Beschreibung und E-Mail eintragen", "Formular aufnehmen, nicht absenden"],
+    "selektoren": ["[data-hs=\"report-form\"]", "[data-hs=\"report-address\"]", "[data-hs=\"report-reason\"]", "[data-hs=\"report-submit\"]"],
+    "hervorheben": "[data-hs=\"report-submit\"]"
+  },
+  {
+    "datei": "meldungen-2.png",
+    "route": "/admin/meldungen",
+    "beschreibung": "Seite „Meldungen“, Reiter „Offen“: eine Karte zur Freigabe „Dauerlink“ der Seite „Flüsse in Deutschland“ mit zwei Meldungen und den Knöpfen „Abweisen“ und „Freigabe sperren“",
+    "schritte": ["Zwei Meldungen über das Formular absenden", "Als Superadmin anmelden", "/admin/meldungen öffnen", "Seite aufnehmen", "Meldungen abweisen"],
+    "selektoren": ["[data-hs=\"report-card\"]", "[data-hs=\"report-url\"]", "[data-hs=\"report-dismiss\"]", "[data-hs=\"report-block\"]"],
+    "hervorheben": "[data-hs=\"report-block\"]"
+  },
+  {
+    "datei": "meldungen-3.png",
+    "route": "/admin/meldungen",
+    "beschreibung": "Dialog „Freigabe sperren“ mit dem Grund für die Lehrkraft, der internen Notiz und dem Knopf „Jetzt sperren“",
+    "schritte": ["Zwei Meldungen über das Formular absenden", "Als Superadmin anmelden", "/admin/meldungen öffnen", "Auf „Freigabe sperren“ klicken", "Grund und interne Notiz eintragen", "Dialog aufnehmen, nicht sperren", "Meldungen abweisen"],
+    "selektoren": ["[data-hs=\"report-block-modal\"]", "[data-hs=\"report-block-reason\"]", "[data-hs=\"report-block-note\"]", "[data-hs=\"report-block-save\"]"],
+    "hervorheben": "[data-hs=\"report-block-save\"]"
+  },
+  {
+    "datei": "konfiguration-9.png",
+    "route": "/admin/system",
+    "beschreibung": "Karte „Linksammlung“ unter Admin → System mit dem Schalter „Linksammlung erlauben“ und dem Feld „Links je Konto (höchstens)“",
+    "schritte": ["Als Superadmin anmelden", "/admin/system öffnen", "Zur Karte „Linksammlung“ blättern", "Seite aufnehmen"],
+    "selektoren": ["[data-hs=links-settings]", "#linksOn", "#linksMax"],
+    "hervorheben": "[data-hs=links-settings]"
+  },
+  {
+    "datei": "konfiguration-10.png",
+    "route": "/admin/system",
+    "beschreibung": "Karte „Hilfe öffentlich zeigen“ unter Admin → System: Schalter „Hilfe für Lehrkräfte öffentlich zeigen“ eingeschaltet, darunter die Adresse der öffentlichen Hilfe, die Zahl der Hilfeseiten, die dazugehören, und der Hinweis zur Kontaktadresse",
+    "schritte": ["Als Superadmin anmelden", "Impressum und Datenschutz der Demo-Instanz füllen, Schalter einschalten", "/admin/system öffnen, zur Karte „Hilfe öffentlich zeigen“ blättern", "Seite aufnehmen", "Einstellungen wieder zurückstellen"],
+    "selektoren": ["[data-hs=help-public-settings]", "#helpPublic", "[data-hs=help-public-pages]", "[data-hs=help-public-save]"],
+    "hervorheben": "[data-hs=help-public-settings]"
+  },
+  {
+    "datei": "konfiguration-11.png",
+    "route": "/info/hilfe",
+    "beschreibung": "Öffentliche Hilfe ohne Anmeldung: schmaler Kopf mit „Hilfe“ und „Anmelden“, Einleitung, blauer Hinweis „Du liest die Hilfe ohne Anmeldung“ mit dem Satz zur Kontaktadresse und die Liste der Hilfeseiten. Videos sind für die Aufnahme ausgeblendet.",
+    "schritte": ["Öffentliche Hilfe einschalten, Videos aus, Kontaktadresse kontakt@demo.example.org eintragen", "Ohne Anmeldung /info/hilfe öffnen", "Seite aufnehmen", "Einstellungen wieder zurückstellen"],
+    "selektoren": ["[data-hs=hilfe-oeffentlich-kopf]", "[data-hs=hilfe-oeffentlich-hinweis]", "[data-hs=hilfe-oeffentlich-liste]"],
+    "hervorheben": "[data-hs=hilfe-oeffentlich-hinweis]"
+  }
+]

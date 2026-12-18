@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ subject }}</title>
+</head>
+<body style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; color: #222; line-height: 1.5; max-width: 640px; margin: 0 auto; padding: 1.5em;">
+  <h2 style="color: #0d6efd; margin-top: 0;">{{ subject }}</h2>
+
+  <p>Hallo {{ first_name or "zusammen" }},</p>
+
+  <p>
+    die automatische Sicherung deines Kontos in {{ app_name }} ist fertig
+    ({{ created_local }}, {{ page_count }}&nbsp;Seite{% if page_count != 1 %}n{% endif %}, {{ size }}).
+    {% if expires_local %}Sie liegt bis {{ expires_local }} zum Herunterladen bereit.{% endif %}
+  </p>
+
+  <p>
+    <a href="{{ profile_url }}" style="display: inline-block; background: #0d6efd; color: #fff; padding: 0.5em 1em; border-radius: 4px; text-decoration: none;">Im Profil herunterladen</a>
+    <br><span style="color: #666; font-size: 0.9em;">(nach der Anmeldung)</span>
+  </p>
+
+  {% if token_url %}
+  <p>
+    Oder direkt ohne Anmeldung:<br>
+    <a href="{{ token_url }}" rel="noreferrer">{{ token_url }}</a>
+  </p>
+  <p style="background: #fff3cd; border: 1px solid #ffe69c; padding: 0.75em; border-radius: 4px;">
+    <strong>Der Link gilt aus Sicherheitsgründen nur 24 Stunden (bis {{ token_until }}) und nur für einen Download. Danach findest du die Sicherung weiterhin im Profil nach der Anmeldung.</strong><br>
+    Wer diesen Link hat, bekommt dein ganzes Konto — bitte leite diese Mail nicht weiter.
+  </p>
+  {% endif %}
+
+  <p>
+    Bewahre die Datei sorgfältig auf: Sie enthält alle deine Seiten und die
+    Passwort-Prüfwerte deiner Freigaben.
+  </p>
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 2em 0 1em;">
+  <p style="color: #888; font-size: 0.85em;">
+    Die nächste automatische Sicherung entsteht in {{ interval_days }}&nbsp;Tag{% if interval_days != 1 %}en{% endif %}.
+    Abschalten kannst du sie im Profil unter „Sicherung“:
+    <a href="{{ profile_url }}" style="color: #888;">{{ profile_url }}</a>
+  </p>
+</body>
+</html>

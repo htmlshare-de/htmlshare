@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+{% block title %}Einladungscodes — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" style="max-width: 1000px;" x-data="adminInvites()" x-init="load()">
+  <div class="d-flex align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 mb-0 me-auto"><i class="bi bi-qr-code"></i> Einladungscodes</h1>
+    {% if groups_can_all %}
+    <div class="form-check mb-0">
+      <input class="form-check-input" type="checkbox" id="showAllInvites" x-model="showAll" @change="load()" data-hs="show-all-invites">
+      <label class="form-check-label small" for="showAllInvites">Alle Gruppen anzeigen</label>
+    </div>
+    {% elif groups_enabled %}
+    <span class="badge text-bg-light border" data-hs="own-group">Gruppe: {{ own_group_name or "—" }}</span>
+    {% endif %}
+    <button class="btn btn-primary" @click="openCreate()" {% if not signup_enabled %}disabled{% endif %}>
+      <i class="bi bi-plus-lg"></i> Neue Einladung
+    </button>
+  </div>
+
+  {% if not signup_enabled %}
+  <div class="alert alert-info">
+    <i class="bi bi-info-circle"></i>
+    Die Selbstregistrierung ist ausgeschaltet. Einschalten unter
+    <a href="/admin/settings">Einstellungen → Registrierung &amp; Startseite</a>.
+  </div>
+  {% endif %}
+
+  <p class="small text-muted">
+    <strong>Stapel:</strong> mehrere Codes, jeder legt genau ein Konto an — als Druckbogen
+    zum Verteilen. <strong>Kontingent-Code:</strong> ein Code für mehrere Personen, z.&nbsp;B.
+    fürs Beamerbild in einer Fortbildung; gilt nur bis zum Ablaufdatum.
+  </p>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Bezeichnung</th>
+            <th class="d-mobile-hide">Art</th>
+            {% if groups_can_all %}<th class="d-mobile-hide">Gruppe</th>{% endif %}
+            <th>Genutzt</th>
+            <th class="d-mobile-hide">Gültig bis</th>
+            <th>Status</th>
+            <th class="text-end">Aktionen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="i in invites" :key="i.id">
+            <tr>
+              <td><a href="#" @click.prevent="openDetail(i)" x-text="i.label"></a>
+                <div class="small text-muted" x-text="i.storage_mb + ' MB je Konto'"></div>
+                <div class="small text-muted" x-show="i.account_valid_until" x-text="'Konten bis ' + fmtDate(i.account_valid_until)"></div>
+                <div class="small text-muted d-sm-none" x-text="i.kind === 'batch' ? 'Stapel' : 'Kontingent-Code'"></div></td>
+              <td class="d-mobile-hide" x-text="i.kind === 'batch' ? 'Stapel' : 'Kontingent-Code'"></td>
+              {% if groups_can_all %}<td class="d-mobile-hide" x-text="i.group_name || '—'" data-hs="invite-group-name"></td>{% endif %}
+              <td x-text="i.used + ' / ' + i.capacity"></td>
+              <td class="d-mobile-hide" x-text="fmt(i.expires_at)"></td>
+              <td><span class="badge" :class="badge(i.status)" x-text="statusText(i.status)"></span></td>
+              <td class="text-end text-nowrap">
+                <a class="btn btn-sm btn-outline-primary" :href="'/admin/einladungen/' + i.id + '/druck'"
+                   target="_blank" x-show="i.status === 'active'" title="QR-Codes anzeigen/drucken">
+                  <i class="bi bi-printer"></i><span class="d-none d-md-inline" x-text="i.kind === 'batch' ? ' Druckbogen' : ' Beamerbild'"></span>
+                </a>
+                <button class="btn btn-sm btn-outline-danger" @click="revoke(i)" x-show="i.status === 'active'" title="Zurückziehen">
+                  <i class="bi bi-x-circle"></i>
+                </button>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="invites.length === 0">
+            <td colspan="{{ 7 if groups_can_all else 6 }}" class="text-center text-muted py-3">Noch keine Einladungen.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Anlegen -->
+  <div class="modal" tabindex="-1" x-cloak
+       :style="createOpen ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Neue Einladung</h5>
+          <button type="button" class="btn-close" @click="createOpen = false"></button>
+        </div>
+        <form @submit.prevent="create()">
+          <div class="modal-body">
+            <div class="btn-group w-100 mb-3" role="group">
+              <input type="radio" class="btn-check" id="kindBatch" value="batch" x-model="form.kind" @change="kindChanged()">
+              <label class="btn btn-outline-primary" for="kindBatch"><i class="bi bi-grid-3x3"></i> Stapel</label>
+              <input type="radio" class="btn-check" id="kindPool" value="pool" x-model="form.kind" @change="kindChanged()">
+              <label class="btn btn-outline-primary" for="kindPool"><i class="bi bi-display"></i> Kontingent-Code</label>
+            </div>
+            {% if groups_can_all %}
+            <div class="form-floating mb-3">
+              <select class="form-select" id="invGroup" x-model="form.group" data-hs="invite-group">
+                {% for g in groups_list %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+                <option value="__new__">Neue Gruppe …</option>
+              </select>
+              <label for="invGroup">Gruppe, in der die Konten landen</label>
+            </div>
+            <div class="form-floating mb-3" x-show="form.group === '__new__'" x-cloak>
+              <input type="text" class="form-control" id="invNewGroup" x-model="form.new_group_name" maxlength="80"
+                     placeholder="Name" :required="form.group === '__new__'" data-hs="invite-new-group">
+              <label for="invNewGroup">Name der neuen Gruppe</label>
+            </div>
+            {% elif groups_enabled %}
+            <p class="small mb-3" data-hs="invite-own-group">
+              Gruppe: <strong>{{ own_group_name or "—" }}</strong>. Wer einen Code einlöst, kommt in diese Gruppe.
+            </p>
+            {% endif %}
+            <div class="form-floating mb-3">
+              <input type="text" class="form-control" id="invLabel" x-model="form.label" required maxlength="120"
+                     placeholder="Bezeichnung">
+              <label for="invLabel">Bezeichnung (z. B. „Fortbildung KI-Seiten 12.11.“)</label>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <div class="form-floating">
+                  <input type="number" class="form-control" id="invCount" min="1"
+                         :max="form.kind === 'batch' ? 100 : 200" x-model.number="form.count" required>
+                  <label for="invCount" x-text="form.kind === 'batch' ? 'Anzahl Codes' : 'Max. Registrierungen'"></label>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="form-floating">
+                  <input type="number" class="form-control" id="invQuota" min="1" max="10000"
+                         x-model.number="form.storage_mb" required>
+                  <label for="invQuota">Speicher je Konto (MB)</label>
+                </div>
+              </div>
+            </div>
+            <div class="form-floating mb-2">
+              <input type="datetime-local" class="form-control" id="invExpires" x-model="form.expires_local"
+                     :required="form.kind === 'pool'">
+              <label for="invExpires" x-text="form.kind === 'pool' ? 'Code gültig bis (Pflicht, höchstens 30 Tage)' : 'Code gültig bis (leer = unbegrenzt)'"></label>
+            </div>
+            <div class="form-text mb-3">Bis dahin lässt sich der Code einlösen.</div>
+            <div class="form-floating mb-2">
+              <input type="date" class="form-control" id="invAccountUntil" x-model="form.account_valid_until">
+              <label for="invAccountUntil">Konten gültig bis (leer = unbefristet)</label>
+            </div>
+            <div class="form-text">
+              Konten aus dieser Einladung werden nach diesem Tag gesperrt und später gelöscht.
+              Die Person kann vorher und danach noch eine Sicherung herunterladen.
+            </div>
+            <div class="alert alert-danger py-2 mt-3 mb-0" x-show="error" x-text="error"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" @click="createOpen = false">Abbrechen</button>
+            <button type="submit" class="btn btn-primary" :disabled="saving">
+              <span x-show="!saving">Anlegen</span>
+              <span x-show="saving"><span class="spinner-border spinner-border-sm"></span> lege an …</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Details -->
+  <div class="modal" tabindex="-1" x-cloak
+       :style="detail ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content" x-show="detail">
+        <div class="modal-header">
+          <h5 class="modal-title" x-text="detail?.label"></h5>
+          <button type="button" class="btn-close" @click="detail = null"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted mb-3">
+            <span x-text="detail?.kind === 'batch' ? 'Stapel' : 'Kontingent-Code'"></span> ·
+            <span x-show="detail?.group_name">Gruppe <span x-text="detail?.group_name"></span> ·</span>
+            <span x-text="detail?.storage_mb + ' MB je Konto'"></span> ·
+            Code gültig bis <span x-text="fmt(detail?.expires_at)"></span> ·
+            Konten <span x-text="detail?.account_valid_until ? 'gültig bis ' + fmtDate(detail.account_valid_until) : 'unbefristet'"></span> ·
+            angelegt <span x-text="fmt(detail?.created_at)"></span>
+          </p>
+          <h6>Codes</h6>
+          <div class="table-responsive mb-3">
+            <table class="table table-sm align-middle">
+              <thead><tr><th>Code</th><th>Genutzt</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+                <template x-for="c in detail?.codes || []" :key="c.id">
+                  <tr>
+                    <td class="font-monospace small" x-text="c.prefix + '…'"></td>
+                    <td x-text="c.used_count + ' / ' + c.max_uses"></td>
+                    <td><span class="badge" :class="badge(c.status)" x-text="statusText(c.status)"></span></td>
+                    <td class="text-end text-nowrap">
+                      <button class="btn btn-sm btn-outline-secondary" x-show="c.status === 'active'"
+                              @click="navigator.clipboard.writeText(c.url)" title="Link kopieren"><i class="bi bi-clipboard"></i></button>
+                      <button class="btn btn-sm btn-outline-danger" x-show="c.status === 'active'"
+                              @click="revokeCode(c)" title="Diesen Code zurückziehen"><i class="bi bi-x-circle"></i></button>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <h6>Registrierte Konten (<span x-text="detail?.accounts.length || 0"></span>)</h6>
+          <ul class="list-group">
+            <template x-for="a in detail?.accounts || []" :key="a.id">
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <span x-text="a.display_name"></span>
+                <span>
+                  <span class="badge text-bg-warning" x-show="!a.has_credentials">ohne Zugangsdaten</span>
+                  <span class="badge text-bg-danger" x-show="a.expired_at">abgelaufen</span>
+                  <span class="badge text-bg-secondary" x-show="!a.is_active && !a.expired_at">inaktiv</span>
+                  <span class="small text-muted ms-2" x-show="a.valid_until && !a.expired_at" x-text="'bis ' + fmtDate(a.valid_until)"></span>
+                  <span class="small text-muted ms-2" x-text="fmt(a.created_at)"></span>
+                </span>
+              </li>
+            </template>
+            <li class="list-group-item text-muted small" x-show="!(detail?.accounts.length)">Noch niemand.</li>
+          </ul>
+          <p class="small mt-2 mb-0" x-show="detail?.accounts.length">
+            <a :href="'/admin/users'">Zur Benutzerverwaltung</a> (Filter „Ohne Zugangsdaten“ zeigt Konten, die einen Anmelde-Link brauchen).
+          </p>
+        </div>
+        <div class="modal-footer">
+          <a class="btn btn-outline-primary" :href="'/admin/einladungen/' + detail?.id + '/druck'" target="_blank"
+             x-show="detail?.status === 'active'"><i class="bi bi-printer"></i> QR-Codes</a>
+          <button type="button" class="btn btn-secondary" @click="detail = null">Schließen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+function adminInvites() {
+  const pad = n => String(n).padStart(2, '0');
+  const local = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return {
+    invites: [], detail: null, createOpen: false, saving: false, error: '',
+    // Gruppen (ADR 0010)
+    canAllGroups: {{ 'true' if groups_can_all else 'false' }},
+    ownGroup: {{ (own_group_id or (groups_list[0].id if groups_list else '')) | string | tojson }},
+    showAll: false,
+    form: {},
+
+    async load() {
+      const r = await HS.fetch('/api/v1/admin/signup-invites' + (this.showAll ? '?group=all' : ''));
+      const j = await r.json();
+      this.invites = j.data || [];
+    },
+
+    defaultExpiry(kind) {
+      const d = new Date();
+      if (kind === 'pool') { d.setHours(23, 59, 0, 0); }   // Ende des Tages
+      else { d.setDate(d.getDate() + 90); d.setHours(23, 59, 0, 0); }
+      return local(d);
+    },
+    openCreate() {
+      this.error = '';
+      this.form = { kind: 'batch', label: '', count: 20, storage_mb: {{ default_quota_mb }},
+                    expires_local: this.defaultExpiry('batch'), account_valid_until: '',
+                    group: this.ownGroup, new_group_name: '' };
+      this.createOpen = true;
+    },
+    kindChanged() { this.form.expires_local = this.defaultExpiry(this.form.kind); },
+
+    async create() {
+      this.saving = true; this.error = '';
+      try {
+        const body = {
+          kind: this.form.kind, label: this.form.label.trim(),
+          count: this.form.count, storage_mb: this.form.storage_mb,
+          expires_at: this.form.expires_local ? new Date(this.form.expires_local).toISOString() : null,
+          account_valid_until: this.form.account_valid_until || null,
+        };
+        const newGroup = this.canAllGroups && this.form.group === '__new__';
+        if (newGroup) body.new_group_name = (this.form.new_group_name || '').trim();
+        else if (this.canAllGroups && this.form.group) body.group_id = parseInt(this.form.group, 10);
+        const r = await HS.fetch('/api/v1/admin/signup-invites', { method: 'POST', json: body });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          this.error = j.error?.message || j.detail?.[0]?.msg || 'Anlegen fehlgeschlagen.';
+          return;
+        }
+        this.createOpen = false;
+        await this.load();
+        window.open('/admin/einladungen/' + j.data.id + '/druck', '_blank');
+        // Eine neu angelegte Gruppe steht erst nach dem Neuladen in der Auswahl.
+        if (newGroup) location.reload();
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    async openDetail(i) {
+      const r = await HS.fetch('/api/v1/admin/signup-invites/' + i.id);
+      const j = await r.json();
+      this.detail = j.data;
+    },
+
+    async revoke(i) {
+      if (!confirm(`Einladung „${i.label}“ zurückziehen? Alle ihre Codes werden ungültig; bestehende Konten bleiben.`)) return;
+      const r = await HS.fetch(`/api/v1/admin/signup-invites/${i.id}/revoke`, { method: 'POST' });
+      if (!r.ok) return alert('Zurückziehen fehlgeschlagen.');
+      await this.load();
+    },
+    async revokeCode(c) {
+      if (!confirm('Diesen Code zurückziehen?')) return;
+      const r = await HS.fetch(`/api/v1/admin/signup-codes/${c.id}/revoke`, { method: 'POST' });
+      if (!r.ok) return alert('Zurückziehen fehlgeschlagen.');
+      await this.openDetail(this.detail);
+      await this.load();
+    },
+
+    statusText(s) { return { active: 'gültig', revoked: 'zurückgezogen', expired: 'abgelaufen', used_up: 'aufgebraucht' }[s] || s; },
+    badge(s) { return { active: 'text-bg-success', revoked: 'text-bg-secondary', expired: 'text-bg-secondary', used_up: 'text-bg-info' }[s] || 'text-bg-light'; },
+    fmtDate(d) { if (!d) return ''; const [y, m, t] = d.split('-'); return `${t}.${m}.${y}`; },
+    fmt(iso) { if (!iso) return 'unbegrenzt'; try { return new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }); } catch { return iso; } },
+  };
+}
+</script>
+{% endblock %}

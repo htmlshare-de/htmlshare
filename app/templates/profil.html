@@ -1,0 +1,1448 @@
+{% extends "base.html" %}
+{% block title %}Profil — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" style="max-width: 720px;"
+      x-data="profil()" x-init="initFromUser()">
+
+  <h1 class="h3 mb-4"><i class="bi bi-person-circle"></i> Profil</h1>
+
+  {% if iserv_ok %}
+  <div class="alert alert-success" role="alert">
+    <i class="bi bi-check-circle"></i> IServ-Konto verknüpft. Ab jetzt genügt
+    für die Anmeldung der IServ-Knopf auf der Startseite.
+  </div>
+  {% endif %}
+  {% include "_iserv_hinweise.html" %}
+
+  <!-- Stammdaten + Edit-Form -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Stammdaten</h2>
+      {% if user.valid_until %}
+      <p class="small mb-3" data-hs="profile-valid-until">
+        <i class="bi bi-calendar-event"></i>
+        Konto gültig bis <strong>{{ user.valid_until.strftime('%d.%m.%Y') }}</strong>.
+        Danach wird es gesperrt; eine Sicherung deiner Seiten kannst du dann noch herunterladen.
+      </p>
+      {% endif %}
+      <form @submit.prevent="saveProfile()">
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <div class="form-floating">
+              <input type="text" class="form-control" id="pf-first" x-model="form.first_name"
+                     required maxlength="80" placeholder="Vorname">
+              <label for="pf-first">Vorname</label>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-floating">
+              <input type="text" class="form-control" id="pf-last" x-model="form.last_name"
+                     required maxlength="80" placeholder="Nachname">
+              <label for="pf-last">Nachname</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-2 small">
+          <div class="col-sm-4 text-muted">E-Mail</div>
+          <div class="col-sm-8">
+            {% if user.email %}
+            {{ user.email }}
+            <span class="text-muted">(Login — Änderung nur durch Admin)</span>
+            {% else %}
+            <span class="text-warning">keine hinterlegt</span>
+            {% endif %}
+          </div>
+
+          <div class="col-sm-4 text-muted">Rolle</div>
+          <div class="col-sm-8"><span class="badge text-bg-secondary">{{ role_labels.get(user.role, user.role) }}</span></div>
+
+          {% if groups_enabled and own_group_name %}
+          <div class="col-sm-4 text-muted">Gruppe</div>
+          <div class="col-sm-8" data-hs="profile-group">{{ own_group_name }}</div>
+          {% endif %}
+
+          <div class="col-sm-4 text-muted">Speicherkontingent</div>
+          <div class="col-sm-8">
+            {{ quota_used_mb }} von {{ quota_mb }} MB belegt
+            {% if quota_is_default %}<span class="text-muted small">(Vorgabe)</span>{% endif %}
+            {# Balken: ab 80 % gelb, ab 95 % rot.
+               Die Zahl steht immer als Text daneben. #}
+            <div class="d-flex align-items-center gap-2 mt-1" data-hs="quota-bar"
+                 data-level="{{ quota_bar.level }}">
+              <div class="progress flex-grow-1" role="progressbar" style="height: .5rem; max-width: 20rem;"
+                   aria-label="Belegung des Speicherkontingents"
+                   aria-valuenow="{{ quota_bar.width }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar{{ ' bg-danger' if quota_bar.level == 'full' else ' bg-warning' if quota_bar.level == 'warn' }}"
+                     style="width: {{ quota_bar.width }}%"></div>
+              </div>
+              <span class="small text-body-secondary text-nowrap">{{ quota_bar.percent }} %</span>
+            </div>
+            {% if quota_bar.level == 'full' %}
+            <div class="small text-danger" data-hs="quota-bar-hint">Dein Kontingent ist fast voll.</div>
+            {% endif %}
+            {% if old_versions.versions or old_versions.responses.count %}
+            {# Ältere Versionen, Eingaben und Ausnahmen #}
+            <div class="text-body-secondary mt-1" data-hs="old-versions"
+                 x-data="versionsCleanup({{ old_versions|tojson|forceescape }})">
+              <span x-show="summary.versions > 0" data-hs="old-versions-line">
+                Ältere Versionen:
+                <span x-text="summary.versions + (summary.versions === 1 ? ' Version' : ' Versionen')"></span>
+                in <span x-text="pagesText(summary.pages)"></span>,
+                <span x-text="fmtBytes(summary.bytes)"></span> auf dem Server.
+                Sie zählen nicht zu deinem Kontingent.
+              </span>
+              <div x-show="summary.responses.count > 0" x-cloak data-hs="stored-responses-line">
+                Gespeicherte Eingaben der Schüler:innen:
+                <span x-text="responsesText(summary.responses.count)"></span>
+                in <span x-text="pagesText(summary.responses.pages)"></span>.
+              </div>
+              <div x-show="summary.versions > 0 || summary.responses.count > 0">
+                <button type="button" class="btn btn-sm btn-outline-secondary mt-1"
+                        data-hs="old-versions-open" @click="open()">
+                  <i class="bi bi-trash3"></i> Aufräumen …
+                </button>
+              </div>
+              <div class="text-success mt-1" x-show="done" x-cloak data-hs="old-versions-done"
+                   x-text="done" role="status"></div>
+
+              <div class="modal fade" tabindex="-1" x-ref="modal" data-hs="old-versions-modal"
+                   aria-labelledby="oldVersionsTitle" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                  <div class="modal-content text-body">
+                    <div class="modal-header">
+                      <h2 class="modal-title h5" id="oldVersionsTitle">Aufräumen</h2>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+                    </div>
+                    <div class="modal-body">
+                      <p class="small">
+                        Gelöscht werden die älteren Versionen deiner Seiten. Die aktive Version
+                        jeder Seite bleibt immer, Seiten im Papierkorb bleiben unberührt.
+                        Ältere Versionen zählen nicht zu deinem Kontingent: Aufräumen schafft
+                        Platz auf dem Server, nicht in deinem Kontingent.
+                      </p>
+                      <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="oldVersionsKeep"
+                               data-hs="old-versions-keep" x-model="keepPrevious" @change="loadPreview()">
+                        <label class="form-check-label" for="oldVersionsKeep">
+                          Je Seite die letzte Vorversion behalten
+                        </label>
+                      </div>
+                      <div class="form-check form-switch mb-3" x-show="summary.responses.count > 0" x-cloak>
+                        <input class="form-check-input" type="checkbox" role="switch" id="cleanupResponses"
+                               data-hs="cleanup-responses" x-model="includeResponses" @change="loadPreview()">
+                        <label class="form-check-label" for="cleanupResponses">
+                          Gespeicherte Eingaben der Schüler:innen mit löschen
+                        </label>
+                      </div>
+
+                      {# Ausnahmen: ohne Angaben wird alles gelöscht. #}
+                      <button type="button" class="btn btn-link btn-sm p-0 mb-2 text-decoration-none"
+                              data-hs="cleanup-exceptions-toggle"
+                              @click="exceptionsOpen = !exceptionsOpen" :aria-expanded="exceptionsOpen ? 'true' : 'false'"
+                              aria-controls="cleanupExceptions">
+                        <i class="bi" :class="exceptionsOpen ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
+                        Ausnahmen
+                        <span class="text-body-secondary" x-show="exceptionCount() > 0" x-cloak
+                              x-text="'(' + exceptionCount() + ')'"></span>
+                      </button>
+                      <div id="cleanupExceptions" class="border rounded p-2 mb-3" x-show="exceptionsOpen" x-cloak
+                           data-hs="cleanup-exceptions">
+                        <label class="form-label small mb-1" for="cleanupOlderThan">
+                          Nur löschen, was älter ist als
+                        </label>
+                        <div class="d-flex gap-2 mb-1">
+                          <input type="date" class="form-control form-control-sm" id="cleanupOlderThan"
+                                 data-hs="cleanup-older-than" x-model="olderThan" @change="loadPreview()"
+                                 style="max-width: 12rem;">
+                          <button type="button" class="btn btn-sm btn-outline-secondary" x-show="olderThan" x-cloak
+                                  @click="olderThan = ''; loadPreview()">Leeren</button>
+                        </div>
+                        <div class="form-text mt-0 mb-2">
+                          Bei Versionen zählt das Hochladedatum, bei Eingaben die letzte Änderung.
+                          Ohne Datum gilt keine Zeitgrenze.
+                        </div>
+
+                        <label class="form-label small mb-1" for="cleanupExcludeSearch">
+                          Diese Seiten ausnehmen
+                        </label>
+                        <input type="search" class="form-control form-control-sm" id="cleanupExcludeSearch"
+                               data-hs="cleanup-exclude-search" placeholder="Seite suchen …" autocomplete="off"
+                               x-model="search" @input.debounce.300ms="searchPages()">
+                        <div class="list-group list-group-flush small mt-1" x-show="results.length" x-cloak
+                             data-hs="cleanup-exclude-results" style="max-height: 11rem; overflow-y: auto;">
+                          <template x-for="p in results" :key="p.id">
+                            <button type="button" class="list-group-item list-group-item-action py-1 px-2"
+                                    @click="exclude(p)" :disabled="isExcluded(p.id)">
+                              <span x-text="p.title"></span>
+                              <span class="text-body-secondary" x-show="folderPath(p.folder_id)"
+                                    x-text="' · ' + folderPath(p.folder_id)"></span>
+                              <i class="bi bi-check2 float-end" x-show="isExcluded(p.id)"></i>
+                            </button>
+                          </template>
+                        </div>
+                        <div class="form-text" x-show="searched && !results.length" x-cloak>Keine Seite gefunden.</div>
+                        <div class="mt-2" x-show="excluded.length" x-cloak
+                             data-hs="cleanup-excluded">
+                          <template x-for="p in excluded" :key="p.id">
+                            <span class="badge text-bg-secondary fw-normal d-inline-flex align-items-center gap-1 me-1 mb-1">
+                              <span x-text="p.title"></span>
+                              <button type="button" class="btn-close btn-close-white" style="font-size: .6em;"
+                                      :aria-label="'Ausnahme entfernen: ' + p.title" @click="include(p.id)"></button>
+                            </span>
+                          </template>
+                        </div>
+                        <div class="form-text" x-show="excluded.length" x-cloak>
+                          Diese Seiten behalten ihre älteren Versionen und ihre Eingaben.
+                        </div>
+                      </div>
+
+                      <div class="alert alert-secondary small py-2" data-hs="old-versions-preview" aria-live="polite">
+                        <span x-show="loading"><span class="spinner-border spinner-border-sm"></span> Wird berechnet …</span>
+                        <span x-show="!loading && preview && preview.versions > 0">
+                          Spart <strong x-text="fmtBytes(preview && preview.bytes)"></strong>,
+                          löscht <span x-text="preview && preview.versions"></span>
+                          <span x-text="preview && preview.versions === 1 ? 'Version' : 'Versionen'"></span>
+                          in <span x-text="preview && preview.pages"></span>
+                          <span x-text="preview && preview.pages === 1 ? 'Seite' : 'Seiten'"></span>.
+                        </span>
+                        <div data-hs="cleanup-responses-preview"
+                             x-show="!loading && preview && includeResponses && preview.responses.count > 0">
+                          Löscht <strong x-text="preview && responsesText(preview.responses.count)"></strong>
+                          in <span x-text="preview && pagesText(preview.responses.pages)"></span>.
+                        </div>
+                        <span x-show="!loading && preview && nothingToDelete()">
+                          Es gibt nichts zu löschen.
+                        </span>
+                      </div>
+                      <div class="alert alert-danger small py-2" x-show="includeResponses" x-cloak
+                           data-hs="cleanup-responses-warning">
+                        <strong>Eingaben sind danach weg.</strong>
+                        Zwischenstände und Abgaben der Schüler:innen werden gelöscht, ihre Codes
+                        gelten nicht mehr. Die Freigaben und ihre Adressen bleiben.
+                      </div>
+                      <div class="alert alert-warning small py-2 mb-0" data-hs="old-versions-warning">
+                        <strong>Endgültig.</strong>
+                        {% if backups_enabled %}
+                        Vorher eine <a href="#sicherung" data-bs-dismiss="modal">Sicherung mit älteren
+                        Versionen{% if backup_responses_allowed %}<span x-show="includeResponses" x-cloak> und Eingaben</span>{% endif %} anlegen</a>.
+                        {% else %}
+                        Gelöschtes lässt sich nicht zurückholen.
+                        {% endif %}
+                      </div>
+                      <div class="alert alert-danger small py-2 mt-2 mb-0" x-show="error" x-cloak x-text="error"></div>
+                    </div>
+                    <div class="modal-footer">
+                      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                      <button type="button" class="btn btn-danger" data-hs="old-versions-purge"
+                              @click="purge()" :disabled="busy || loading || !preview || nothingToDelete()">
+                        <span class="spinner-border spinner-border-sm" x-show="busy" x-cloak></span>
+                        Endgültig löschen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            {% endif %}
+          </div>
+
+          <div class="col-sm-4 text-muted">Konto seit</div>
+          <div class="col-sm-8">{{ user.created_at.strftime("%d.%m.%Y") }}</div>
+        </div>
+
+        <div class="alert alert-danger mt-3 py-2" x-show="profileError" x-text="profileError" x-cloak></div>
+        <div class="alert alert-success mt-3 py-2" x-show="profileSaved" x-cloak>
+          Profil aktualisiert.
+        </div>
+        <div class="d-flex justify-content-end mt-3">
+          <button class="btn btn-primary" type="submit" :disabled="profileSaving">
+            <span x-show="!profileSaving">Speichern</span>
+            <span x-show="profileSaving">
+              <span class="spinner-border spinner-border-sm"></span> Speichern …
+            </span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% if user.is_credentialless %}
+  <!-- Zugangsdaten nachtragen (ADR 0006) -->
+  <div class="card mb-3 border-warning" id="zugangsdaten" x-data="credentialsForm()">
+    <div class="card-body">
+      <h2 class="h5"><i class="bi bi-key"></i> Zugangsdaten nachtragen</h2>
+      <p class="small text-muted">
+        Dein Konto hat noch keine E-Mail und kein Passwort. Ohne sie kannst du
+        dich nicht wieder anmelden, sobald diese Sitzung endet (spätestens 30
+        Tage nach der letzten Nutzung) oder du einen anderen Browser nimmst.
+      </p>
+      <form @submit.prevent="save()" x-show="!done">
+        <div class="form-floating mb-3">
+          <input type="email" class="form-control" x-model="email" placeholder="E-Mail" required autocomplete="email">
+          <label>E-Mail (künftig dein Anmeldename)</label>
+        </div>
+        <div class="form-floating mb-3">
+          <input type="password" class="form-control" x-model="password" placeholder="Passwort" required minlength="10" autocomplete="new-password">
+          <label>Passwort (mind. 10 Zeichen)</label>
+        </div>
+        <div class="form-floating mb-3">
+          <input type="password" class="form-control" x-model="repeat" placeholder="Wiederholen" required autocomplete="new-password">
+          <label>Passwort wiederholen</label>
+        </div>
+        <div class="alert alert-danger py-2" x-show="error" x-text="error"></div>
+        <button class="btn btn-primary" type="submit" :disabled="loading">
+          <span x-show="!loading">Zugangsdaten speichern</span>
+          <span x-show="loading"><span class="spinner-border spinner-border-sm"></span> Speichern …</span>
+        </button>
+      </form>
+      <div class="alert alert-success py-2 mb-0" x-show="done" x-cloak>
+        <i class="bi bi-check-circle"></i> Gespeichert. Ab jetzt meldest du dich mit
+        E-Mail und Passwort an — auch auf anderen Geräten.
+      </div>
+    </div>
+  </div>
+  <script>
+  function credentialsForm() {
+    return {
+      email: '', password: '', repeat: '', error: '', loading: false, done: false,
+      async save() {
+        this.error = '';
+        if (this.password !== this.repeat) { this.error = 'Die beiden Passwörter stimmen nicht überein.'; return; }
+        this.loading = true;
+        try {
+          const r = await HS.fetch('/api/v1/me/credentials', {
+            method: 'POST',
+            json: { email: this.email.trim(), password: this.password, password_repeat: this.repeat },
+          });
+          if (!r.ok) {
+            const j = await r.json().catch(() => ({}));
+            const d = j.error?.message || j.detail?.[0]?.msg;
+            this.error = d || 'Speichern fehlgeschlagen.';
+            return;
+          }
+          this.done = true;
+          setTimeout(() => location.reload(), 1500);
+        } finally {
+          this.loading = false;
+        }
+      },
+    };
+  }
+  </script>
+  {% else %}
+  <!-- Passwort wechseln -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Passwort wechseln</h2>
+      <form @submit.prevent="changePassword()">
+        <div class="form-floating mb-3">
+          <input type="password" class="form-control" x-model="pw.current" placeholder="Aktuelles Passwort" required autocomplete="current-password">
+          <label>Aktuelles Passwort</label>
+        </div>
+        <div class="form-floating mb-3">
+          <input type="password" class="form-control" x-model="pw.next" placeholder="Neues Passwort" required minlength="10" autocomplete="new-password">
+          <label>Neues Passwort (min. 10 Zeichen)</label>
+        </div>
+        <div class="form-floating mb-3">
+          <input type="password" class="form-control" x-model="pw.confirm" placeholder="Wiederholen" required minlength="10" autocomplete="new-password">
+          <label>Neues Passwort wiederholen</label>
+        </div>
+        <div class="alert alert-danger py-2" x-show="error" x-text="error"></div>
+        <div class="alert alert-success py-2" x-show="success">Passwort wurde aktualisiert.</div>
+        <button class="btn btn-primary" type="submit" :disabled="loading">
+          <span x-show="!loading">Speichern</span>
+          <span x-show="loading"><span class="spinner-border spinner-border-sm"></span> Speichern …</span>
+        </button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if mfa_card %}
+  {% include "_zwei_faktor_card.html" %}
+  {% endif %}
+
+  <!-- IServ-Verknüpfung (ADR 0003) -->
+  {% if iserv_available or user.is_iserv_linked %}
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">IServ-Konto</h2>
+      {% if user.is_iserv_linked %}
+        <p class="small mb-3">
+          <span class="badge text-bg-success"><i class="bi bi-link-45deg"></i> verknüpft</span>
+          {% if user.iserv_linked_at %}
+          <span class="text-muted ms-1">seit {{ user.iserv_linked_at.strftime("%d.%m.%Y") }}</span>
+          {% endif %}
+        </p>
+        <p class="small text-muted">
+          Die Anmeldung ist über IServ möglich. Das Passwort dieses Kontos
+          bleibt daneben gültig.
+        </p>
+        <div class="alert alert-danger py-2" x-show="iservError" x-text="iservError" x-cloak></div>
+        <button class="btn btn-outline-danger btn-sm" @click="unlinkIserv()" :disabled="iservBusy">
+          <span x-show="!iservBusy">Verknüpfung lösen</span>
+          <span x-show="iservBusy"><span class="spinner-border spinner-border-sm"></span> löse …</span>
+        </button>
+      {% else %}
+        <p class="small text-muted">
+          Verbinde dein IServ-Konto mit diesem Konto — danach genügt für die
+          Anmeldung ein Klick, ohne zweites Passwort.
+        </p>
+        <a class="btn btn-outline-primary btn-sm" href="/auth/iserv/start?flow=link">
+          <i class="bi bi-link-45deg"></i> Mit IServ verknüpfen
+        </a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if transfers_enabled or expiry_reminders_enabled %}
+  <!-- Benachrichtigungen (Postkorb, Ablauf-Erinnerungen) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Benachrichtigungen</h2>
+      {% if transfers_enabled %}
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="notify-transfers"
+               {% if user.notify_transfers %}checked{% endif %}
+               @change="setNotify('notify_transfers', $event.target.checked)">
+        <label class="form-check-label" for="notify-transfers">
+          E-Mail, wenn mir Kolleg:innen etwas in den <a href="/postkorb">Postkorb</a> schicken
+        </label>
+      </div>
+      {% endif %}
+      {% if expiry_reminders_enabled %}
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="notify-expiry"
+               {% if user.notify_expiry %}checked{% endif %}
+               @change="setNotify('notify_expiry', $event.target.checked)">
+        <label class="form-check-label" for="notify-expiry">
+          E-Mail, bevor meine <a href="/freigaben">Freigaben</a> oder API-Tokens ablaufen
+        </label>
+      </div>
+      {% endif %}
+      <div class="small text-success mt-1" x-show="notifySaved" x-cloak>Gespeichert.</div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if backups_enabled %}
+  <!-- Sicherung je Konto (Etappe 2: Export) -->
+  <div class="card mb-3" id="sicherung" data-hs="backup-card"
+       x-data="backupCard()" x-init="init()">
+    <div class="card-body">
+      <h2 class="h5"><i class="bi bi-archive"></i> Sicherung</h2>
+      <p class="small text-body-secondary mb-2">
+        Eine Sicherung enthält alle deine Seiten (jeweils die aktive Version), Ordner,
+        Tags, Freigaben und Profil-Einstellungen als eine ZIP-Datei. Ältere Versionen
+        {% if backup_responses_allowed %}und Eingaben der Schüler:innen {% endif %}kannst du
+        unten dazunehmen. Nicht enthalten sind {% if not backup_responses_allowed %}Eingaben
+        der Schüler:innen, {% endif %}Statistiken und API-Tokens.
+        Die Datei liegt {{ backup_retention_days }}&nbsp;Tag{% if backup_retention_days != 1 %}e{% endif %}
+        zum Herunterladen bereit und wird danach automatisch gelöscht.
+      </p>
+
+      {% if backup_unfetched %}
+      {# Rote Markierung: automatische Sicherung fertig, noch nicht abgeholt. #}
+      <div class="mb-3">
+        <a class="btn btn-danger" data-hs="backup-pickup"
+           href="/api/v1/me/backups/{{ backup_unfetched.uuid }}/download"
+           @click="setTimeout(() => { $el.parentElement.remove(); load(); }, 800)">
+          <i class="bi bi-exclamation-circle-fill"></i> Neue Sicherung bereit — noch nicht heruntergeladen
+        </a>
+      </div>
+      {% endif %}
+
+      <!-- Extras (Etappe 5): Häkchen mit Größenhinweis -->
+      <fieldset class="mb-3" data-hs="backup-extras">
+        <legend class="small fw-semibold mb-1">Zusätzlich sichern</legend>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="backupIncludeVersions"
+                 data-hs="backup-include-versions" x-model="includeVersions">
+          <label class="form-check-label small" for="backupIncludeVersions">
+            Ältere Versionen
+            <span class="text-body-secondary" x-show="estimate" x-cloak>
+              (etwa <span x-text="fmtBytes(estimate && estimate.versions_bytes)"></span>)</span>
+          </label>
+        </div>
+        {% if backup_responses_allowed %}
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="backupIncludeResponses"
+                 data-hs="backup-include-responses" x-model="includeResponses">
+          <label class="form-check-label small" for="backupIncludeResponses">
+            Eingaben der Schüler:innen
+            <span class="text-body-secondary" x-show="estimate" x-cloak>
+              (etwa <span x-text="fmtBytes(estimate && estimate.responses_bytes)"></span>)</span>
+          </label>
+          <div class="form-text text-danger-emphasis" data-hs="backup-responses-warning">
+            <i class="bi bi-shield-exclamation"></i>
+            Enthält personenbezogene Daten der Schüler:innen. Datei nicht weitergeben.
+          </div>
+        </div>
+        {% endif %}
+        <div class="small text-body-secondary mt-1" x-show="estimate" x-cloak data-hs="backup-estimate">
+          Geschätzte Größe: <span x-text="fmtBytes(estimatedBytes())"></span>
+          von höchstens <span x-text="fmtBytes(estimate && estimate.limit_bytes)"></span>
+        </div>
+        <div class="small text-danger mt-1" x-show="estimate && estimatedBytes() > estimate.limit_bytes" x-cloak
+             data-hs="backup-estimate-too-large">
+          So wird die Sicherung voraussichtlich zu groß. Lass ein Häkchen weg.
+        </div>
+      </fieldset>
+
+      <button type="button" class="btn btn-primary" data-hs="backup-create"
+              @click="create()" :disabled="busy || isOpen()">
+        <span class="spinner-border spinner-border-sm" x-show="busy" x-cloak></span>
+        <i class="bi bi-archive" x-show="!busy"></i> Sicherung erstellen
+      </button>
+
+      <div class="alert alert-danger small mt-3 mb-0" role="alert"
+           x-show="error" x-cloak x-text="error"></div>
+      <div class="small text-body-secondary mt-3" x-show="loaded && !visible().length" x-cloak>
+        Noch keine Sicherung vorhanden.
+      </div>
+
+      <ul class="list-group mt-3" x-show="visible().length" x-cloak aria-live="polite">
+        <template x-for="b in visible()" :key="b.uuid">
+          <li class="list-group-item">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <span class="badge" :class="badgeClass(b.status)" x-text="statusLabel(b.status)"></span>
+              <span class="badge text-bg-light border" x-show="b.include_versions"
+                    data-hs="backup-flag-versions">mit Versionen</span>
+              <span class="badge text-bg-warning" x-show="b.include_responses"
+                    data-hs="backup-flag-responses">mit Eingaben</span>
+              <span class="small text-body-secondary">
+                angefordert <span x-text="fmtDateTime(b.created_at)"></span>
+              </span>
+            </div>
+            <template x-if="b.status === 'pending' || b.status === 'running'">
+              <div class="small mt-2">
+                <span class="spinner-border spinner-border-sm"></span>
+                Die Sicherung entsteht im Hintergrund. Du kannst die Seite verlassen
+                und später wiederkommen.
+              </div>
+            </template>
+            <template x-if="b.status === 'failed'">
+              <div class="small text-danger mt-2"
+                   x-text="b.error || 'Die Sicherung ist fehlgeschlagen. Bitte erneut versuchen.'"></div>
+            </template>
+            <template x-if="b.status === 'ready'">
+              <div class="mt-2">
+                <div class="small text-body-secondary">
+                  <span x-text="fmtBytes(b.size_bytes)"></span>
+                  <span x-show="b.page_count != null">
+                    · <span x-text="b.page_count"></span>&nbsp;Seite<span x-show="b.page_count !== 1">n</span></span>
+                  <span x-show="b.expires_at">
+                    · verfügbar bis <span x-text="fmtDateTime(b.expires_at)"></span></span>
+                </div>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                  <a class="btn btn-sm btn-outline-primary" data-hs="backup-download"
+                     :href="'/api/v1/me/backups/' + encodeURIComponent(b.uuid) + '/download'"
+                     @click="markDownloaded(b)">
+                    <i class="bi bi-download"></i> Herunterladen
+                  </a>
+                  <button type="button" class="btn btn-sm btn-outline-danger" data-hs="backup-delete"
+                          @click="remove(b)" :disabled="busy">
+                    <i class="bi bi-trash"></i> Löschen
+                  </button>
+                </div>
+                <div class="small text-body-secondary mt-1" x-show="b.downloaded_at">
+                  Zuletzt heruntergeladen <span x-text="fmtDateTime(b.downloaded_at)"></span>
+                </div>
+              </div>
+            </template>
+          </li>
+        </template>
+      </ul>
+
+      {% if autobackup_active %}
+      <!-- Automatische Sicherung (Etappe 4) -->
+      <hr class="my-4">
+      <div data-hs="autobackup"
+           x-data="autobackupSwitch({{ 'true' if user.backup_mode == 'create' else 'false' }})">
+        <h3 class="h6"><i class="bi bi-clock-history"></i> Automatische Sicherung</h3>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="autobackupSwitch"
+                 data-hs="autobackup-switch" :checked="on"
+                 {% if user.backup_mode == 'create' %}checked{% endif %}
+                 @change="set($event.target)">
+          <label class="form-check-label" for="autobackupSwitch">
+            {% if autobackup_interval_days == 1 %}Jeden Tag{% else %}Alle {{ autobackup_interval_days }}&nbsp;Tage{% endif %}
+            automatisch eine Sicherung erstellen
+          </label>
+        </div>
+        <p class="small text-body-secondary mt-1 mb-0" x-show="on" x-cloak data-hs="autobackup-next">
+          {% if user.backup_mode == 'create' and autobackup_next_due %}
+          Nächste automatische Sicherung am {{ autobackup_next_due }} (morgens).
+          {% else %}
+          Die nächste automatische Sicherung entsteht beim nächsten Lauf am Morgen.
+          {% endif %}
+          {% if autobackup_mail %}Wenn sie fertig ist, bekommst du eine E-Mail.{% endif %}
+          Bis du sie heruntergeladen hast, ist sie im Konto-Menü und hier rot markiert.
+        </p>
+        <p class="small text-body-secondary mt-1 mb-0" x-show="!on">
+          Die Häufigkeit legt die Administration für alle fest. Eine neue Sicherung ersetzt die
+          vorige; sie wird erst erstellt, wenn die letzte älter als
+          {{ autobackup_interval_days }}&nbsp;Tag{% if autobackup_interval_days != 1 %}e{% endif %} ist.
+        </p>
+        <div class="form-check mt-2" x-show="on" x-cloak data-hs="autobackup-versions-row">
+          <input class="form-check-input" type="checkbox" id="autobackupVersions"
+                 data-hs="autobackup-versions"
+                 {% if user.backup_auto_versions %}checked{% endif %}
+                 @change="setVersions($event.target)">
+          <label class="form-check-label small" for="autobackupVersions">
+            Ältere Versionen mitsichern
+          </label>
+          <div class="form-text">Eingaben der Schüler:innen sind in automatischen Sicherungen nie enthalten.</div>
+        </div>
+        <div class="small text-success mt-1" x-show="saved" x-cloak>Gespeichert.</div>
+        <div class="small text-danger mt-1" x-show="autoError" x-cloak x-text="autoError"></div>
+      </div>
+      {% endif %}
+
+      <!-- Sicherung einspielen (Etappe 3) -->
+      <hr class="my-4">
+      <div data-hs="backup-import" x-data="backupImport()">
+        <h3 class="h6"><i class="bi bi-box-arrow-in-down"></i> Sicherung einspielen</h3>
+        <p class="small text-body-secondary mb-2">
+          Spielt eine Sicherung aus dieser oder einer anderen Instanz in dein Konto ein.
+          Vorhandene Seiten werden nie überschrieben. Vor dem Einspielen siehst du, was
+          entsteht. Freigaben behalten ihre Adresse, wenn sie hier noch frei ist; sonst
+          bekommen sie eine neue. Danach gibt es eine Liste „alter Link → neuer Link“.
+        </p>
+        <label class="form-label small" for="backupImportFile">Sicherungsdatei (.zip)</label>
+        <input type="file" class="form-control" id="backupImportFile" style="max-width: 32rem"
+               accept=".zip,application/zip" data-hs="backup-import-file" x-ref="file"
+               @change="pick($event)" :disabled="uploading || applying">
+
+        <div class="progress mt-2" style="max-width: 32rem" x-show="uploading" x-cloak
+             role="progressbar" aria-label="Hochladen" :aria-valuenow="progress"
+             aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar" :style="'width: ' + progress + '%'" x-text="progress + ' %'"></div>
+        </div>
+        <div class="small text-body-secondary mt-2" x-show="checking" x-cloak>
+          <span class="spinner-border spinner-border-sm"></span> Die Sicherung wird geprüft …
+        </div>
+        <div class="alert alert-danger small mt-3 mb-0" role="alert" data-hs="backup-import-error"
+             x-show="error" x-cloak x-text="error"></div>
+
+        <!-- Probelauf -->
+        <template x-if="preview && !result">
+          <div class="border rounded p-3 mt-3" data-hs="backup-import-preview" aria-live="polite">
+            <h4 class="h6">Vorschau — noch ist nichts eingespielt</h4>
+            <ul class="small mb-2 ps-3">
+              <li>
+                <span x-text="preview.page_count"></span>&nbsp;Seite<span x-show="preview.page_count !== 1">n</span>,
+                <span x-text="preview.folder_count"></span>&nbsp;Ordner,
+                <span x-text="fmtBytes(preview.unpacked_bytes)"></span>
+              </li>
+              <li>
+                Erstellt <span x-text="fmtDateTime(preview.source.created_at)"></span>
+                <span x-show="preview.source.share_host">
+                  auf <span x-text="preview.source.share_host"></span></span>
+                <span x-show="preview.source.app_version">
+                  (Version <span x-text="preview.source.app_version"></span>)</span>
+              </li>
+              <li>
+                Speicher: <span x-text="fmtBytes(preview.quota.used_bytes)"></span> belegt,
+                danach <strong x-text="fmtBytes(preview.quota.after_bytes)"></strong>
+                von <span x-text="fmtBytes(preview.quota.quota_bytes)"></span>
+              </li>
+              <li>
+                <span x-text="preview.share_count"></span>&nbsp;Freigabe<span x-show="preview.share_count !== 1">n</span>,
+                davon <span x-text="preview.slug_changes"></span> mit neuer Adresse
+                <span x-show="preview.custom_slugs_dropped">
+                  · <span x-text="preview.custom_slugs_dropped"></span> eigene Adresse(n) entfallen</span>
+              </li>
+              <li x-show="preview.tags.total">
+                <span x-text="preview.tags.total"></span>&nbsp;Tag<span x-show="preview.tags.total !== 1">s</span>,
+                davon <span x-text="preview.tags.merged"></span> mit vorhandenen zusammengeführt
+              </li>
+              <li x-show="preview.bookmark_count" data-hs="backup-import-bookmarks">
+                <span x-text="preview.bookmark_count"></span>&nbsp;Link<span x-show="preview.bookmark_count !== 1">s</span>
+                für die Linksammlung (Vorschaubilder entstehen neu)
+              </li>
+              <li x-show="preview.versions" data-hs="backup-import-versions">
+                Ältere Versionen: <span x-text="preview.versions && preview.versions.count"></span>
+                in <span x-text="preview.versions && preview.versions.pages"></span>&nbsp;Seite(n)
+                <span x-show="preview.versions && preview.versions.dropped_limit">
+                  · <span x-text="preview.versions && preview.versions.dropped_limit"></span> entfallen (zu viele Versionen)</span>
+              </li>
+              <li x-show="preview.relink && preview.relink.repairable" data-hs="backup-import-relink-estimate">
+                Etwa <span x-text="preview.relink && preview.relink.repairable"></span> Link(s) zwischen
+                deinen Seiten zeigen danach noch auf die alte Adresse; du kannst sie nach dem
+                Einspielen reparieren lassen.
+              </li>
+              <li x-show="preview.responses" data-hs="backup-import-responses">
+                Eingaben der Schüler:innen: <span x-text="preview.responses && preview.responses.count"></span>
+                <span x-show="preview.responses && (preview.responses.dropped_disabled || preview.responses.dropped_expired)">
+                  · <span x-text="preview.responses && (preview.responses.dropped_disabled + preview.responses.dropped_expired)"></span>
+                  werden nicht übernommen</span>
+              </li>
+            </ul>
+            <template x-if="preview.versions && preview.versions.dropped_limit">
+              <details class="small mb-2" data-hs="backup-import-versions-dropped">
+                <summary>Entfallende Versionen</summary>
+                <ul class="mb-0 mt-1">
+                  <template x-for="(d, i) in preview.versions.dropped" :key="i">
+                    <li class="text-break"><span x-text="d.path"></span> · v<span x-text="d.version"></span></li>
+                  </template>
+                </ul>
+              </details>
+            </template>
+            <div class="alert alert-danger small py-2" x-show="!preview.quota.fits" data-hs="backup-import-quota">
+              Dein Speicherkontingent reicht für diese Sicherung nicht. Lösche zuerst Seiten
+              oder bitte den Admin um mehr Platz.
+            </div>
+            <div class="alert alert-warning small py-2" x-show="preview.responses_forced_off">
+              Bei <span x-text="preview.responses_forced_off"></span> Freigabe(n) wird das Speichern
+              von Eingaben ausgeschaltet, weil es auf diesem System aus ist.
+            </div>
+            <template x-for="(h, i) in preview.hints" :key="i">
+              <div class="small py-2 alert" :class="h.level === 'warning' ? 'alert-warning' : 'alert-info'"
+                   x-text="h.text"></div>
+            </template>
+
+            <details class="small mb-3" x-show="preview.shares.length">
+              <summary>Freigaben im Einzelnen</summary>
+              <ul class="list-unstyled mt-2 mb-0" style="max-height: 16rem; overflow-y: auto">
+                <template x-for="(s, i) in preview.shares" :key="i">
+                  <li class="py-1 border-bottom text-break">
+                    <span x-text="s.path"></span> · <em x-text="s.name"></em><br>
+                    <span class="text-body-secondary" x-text="s.old_url"></span>
+                    <span class="badge text-bg-success" x-show="s.slug_kept">Adresse bleibt</span>
+                    <span class="badge text-bg-warning" x-show="!s.slug_kept">neue Adresse</span>
+                    <span class="badge text-bg-warning" x-show="s.custom_slug_dropped">eigene Adresse entfällt</span>
+                    <span class="badge text-bg-secondary" x-show="s.expired">abgelaufen</span>
+                  </li>
+                </template>
+              </ul>
+            </details>
+
+            <fieldset class="mb-2">
+              <legend class="small fw-semibold mb-1">Wohin?</legend>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" id="backupModeFolder" value="folder"
+                       data-hs="backup-import-mode-folder" x-model="mode">
+                <label class="form-check-label small" for="backupModeFolder">
+                  In einen neuen Ordner „Wiederhergestellt am …“ (empfohlen)
+                </label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" id="backupModeRoot" value="root"
+                       data-hs="backup-import-mode-root" x-model="mode" :disabled="!preview.root_allowed">
+                <label class="form-check-label small" for="backupModeRoot">
+                  Direkt ins Konto, wie in der Sicherung
+                  <span class="text-body-secondary" x-show="!preview.root_allowed">
+                    — nur möglich, solange dein Konto noch keine Seiten hat</span>
+                </label>
+              </div>
+            </fieldset>
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" id="backupApplyProfile"
+                     data-hs="backup-import-profile" x-model="applyProfile">
+              <label class="form-check-label small" for="backupApplyProfile">
+                Profil-Einstellungen übernehmen (Farbschema, Sortierung, Benachrichtigungen)
+              </label>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary" data-hs="backup-import-apply"
+                      @click="apply()" :disabled="applying || !preview.quota.fits">
+                <span class="spinner-border spinner-border-sm" x-show="applying" x-cloak></span>
+                Jetzt einspielen
+              </button>
+              <button type="button" class="btn btn-outline-secondary" @click="reset()" :disabled="applying">
+                Abbrechen
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <!-- Ergebnis -->
+        <template x-if="result">
+          <div class="border rounded p-3 mt-3" data-hs="backup-import-result" aria-live="polite">
+            <div class="alert alert-success small py-2">
+              Eingespielt: <span x-text="result.pages_created"></span>&nbsp;Seite<span x-show="result.pages_created !== 1">n</span>,
+              <span x-text="result.folders_created"></span>&nbsp;Ordner,
+              <span x-text="result.shares_created"></span>&nbsp;Freigabe<span x-show="result.shares_created !== 1">n</span>.
+              <span x-show="result.slug_changes">
+                <span x-text="result.slug_changes"></span> Freigabe(n) haben eine neue Adresse.</span>
+              <span x-show="result.bookmarks_created" data-hs="backup-import-result-bookmarks">
+                Linksammlung: <span x-text="result.bookmarks_created"></span>&nbsp;Link(s).</span>
+            </div>
+            <!-- Links reparieren nach dem Einspielen: nur per Knopf -->
+            <div class="alert alert-warning small py-2" data-hs="backup-import-relink"
+                 x-show="result.relink && result.relink.repairable > 0 && !relinkDone">
+              <span x-text="result.relink && result.relink.repairable"></span>
+              Link<span x-show="result.relink && result.relink.repairable !== 1">s</span>
+              <span x-text="result.relink && result.relink.repairable === 1 ? 'zeigt' : 'zeigen'"></span>
+              noch auf die alte Instanz –
+              <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+                      data-hs="backup-import-relink-run" @click="relinkRun()" :disabled="relinking">
+                Links reparieren …
+              </button>
+              <div class="text-body-secondary mt-1">
+                Je betroffener Seite entsteht eine neue Version; das Original bleibt unter „Versionen“.
+              </div>
+            </div>
+            <div class="alert alert-success small py-2" x-show="relinkDone" x-cloak
+                 data-hs="backup-import-relink-done" x-text="relinkDone"></div>
+            <p class="small mb-2">
+              Verteile die neuen Links, bevor du Seiten an der alten Stelle löschst — gedruckte
+              QR-Codes zeigen weiter auf die alte Adresse.
+            </p>
+            <a class="btn btn-sm btn-outline-primary mb-2" data-hs="backup-import-csv"
+               :href="'/api/v1/me/backups/import/' + encodeURIComponent(result.uuid) + '/links.csv'">
+              <i class="bi bi-filetype-csv"></i> Linkliste als CSV
+            </a>
+            <ul class="list-unstyled small mb-2" style="max-height: 16rem; overflow-y: auto"
+                x-show="result.links.length">
+              <template x-for="(l, i) in result.links" :key="i">
+                <li class="py-1 border-bottom text-break">
+                  <em x-text="l.name"></em> (<span x-text="l.path"></span>)<br>
+                  <span class="text-body-secondary" x-text="l.old_url"></span>
+                  → <a :href="l.new_url" target="_blank" rel="noopener" x-text="l.new_url"></a>
+                </li>
+              </template>
+            </ul>
+            <div class="d-flex flex-wrap gap-2">
+              <a class="btn btn-sm btn-primary" href="/dashboard">Zum Dashboard</a>
+              <button type="button" class="btn btn-sm btn-outline-secondary" @click="reset()">
+                Weitere Sicherung einspielen
+              </button>
+            </div>
+          </div>
+        </template>
+      </div>
+
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Theme-Präferenz -->
+  <div class="card">
+    <div class="card-body">
+      <h2 class="h5">Darstellung</h2>
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn btn-outline-secondary" @click="setTheme('light')"><i class="bi bi-sun"></i> Hell</button>
+        <button class="btn btn-outline-secondary" @click="setTheme('dark')"><i class="bi bi-moon-stars"></i> Dunkel</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+function profil() {
+  return {
+    form: { first_name: '', last_name: '' },
+    profileSaving: false, profileError: '', profileSaved: false,
+    pw: { current: '', next: '', confirm: '' },
+    loading: false, error: '', success: false,
+    iservBusy: false, iservError: '',
+    notifySaved: false,
+
+    async setNotify(field, on) {
+      const fd = new FormData();
+      fd.append(field, on ? 'true' : 'false');
+      const r = await HS.fetch('/api/v1/me/notifications', { method: 'POST', body: fd });
+      if (r.ok) {
+        this.notifySaved = true;
+        setTimeout(() => { this.notifySaved = false; }, 2000);
+      }
+    },
+
+    initFromUser() {
+      this.form.first_name = "{{ user.first_name|e }}";
+      this.form.last_name  = "{{ user.last_name|e }}";
+    },
+
+    async saveProfile() {
+      this.profileError = ''; this.profileSaved = false; this.profileSaving = true;
+      try {
+        const r = await HS.fetch('/api/v1/me', {
+          method: 'PUT',
+          json: { first_name: this.form.first_name.trim(), last_name: this.form.last_name.trim() },
+        });
+        if (!r.ok) {
+          const j = await r.json().catch(() => ({}));
+          this.profileError = j.error?.message || 'Speichern fehlgeschlagen.';
+          return;
+        }
+        this.profileSaved = true;
+        setTimeout(() => { this.profileSaved = false; }, 2500);
+      } finally {
+        this.profileSaving = false;
+      }
+    },
+
+    async changePassword() {
+      this.error = ''; this.success = false;
+      if (this.pw.next !== this.pw.confirm) {
+        this.error = 'Die Passwoerter stimmen nicht überein.';
+        return;
+      }
+      this.loading = true;
+      try {
+        const r = await HS.fetch('/api/v1/auth/password-change', {
+          method: 'POST',
+          json: { current_password: this.pw.current, new_password: this.pw.next },
+        });
+        if (!r.ok) {
+          const j = await r.json().catch(() => ({}));
+          this.error = j.error?.message || 'Speichern fehlgeschlagen.';
+        } else {
+          this.success = true;
+          this.pw = { current: '', next: '', confirm: '' };
+        }
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async unlinkIserv() {
+      if (!confirm('Verknüpfung zum IServ-Konto lösen? Die Anmeldung läuft danach wieder über E-Mail und Passwort.')) return;
+      this.iservError = ''; this.iservBusy = true;
+      try {
+        const r = await HS.fetch('/api/v1/me/iserv/unlink', { method: 'POST' });
+        if (!r.ok) {
+          const j = await r.json().catch(() => ({}));
+          this.iservError = j.error?.message || 'Lösen fehlgeschlagen.';
+          return;
+        }
+        location.reload();
+      } finally {
+        this.iservBusy = false;
+      }
+    },
+
+    async setTheme(pref) {
+      document.documentElement.setAttribute('data-bs-theme', pref);
+      try { localStorage.setItem('hl-theme', pref); } catch (e) {}
+      const fd = new FormData();
+      fd.append('pref', pref);
+      HS.fetch('/api/v1/me/theme', { method: 'POST', body: fd }).catch(() => {});
+    },
+  };
+}
+</script>
+{% if old_versions.versions or old_versions.responses.count %}
+<script>
+// „Ältere Versionen aufräumen“.
+// Die Vorschau lädt bei jeder Änderung neu; gelöscht wird erst nach
+// „Endgültig löschen“, und die Auswahl gilt dann neu.
+function versionsCleanup(initial) {
+  const BASE = '/api/v1/me/versions';
+  return {
+    summary: initial, keepPrevious: true, preview: null,
+    loading: false, busy: false, error: '', done: '', modal: null,
+    // Eingaben mit löschen: beim Öffnen immer aus. Ausnahmen: ohne Angaben alles.
+    includeResponses: false, exceptionsOpen: false, olderThan: '',
+    excluded: [], search: '', results: [], searched: false,
+    folderPaths: null, seq: 0,
+
+    open() {
+      this.error = '';
+      this.includeResponses = false;
+      this.modal = bootstrap.Modal.getOrCreateInstance(this.$refs.modal);
+      this.modal.show();
+      this.loadPreview();
+      this.loadFolders();
+    },
+
+    // Derselbe Body für Vorschau und Löschen.
+    body() {
+      return {
+        keep_previous: !!this.keepPrevious,
+        include_responses: !!this.includeResponses && this.summary.responses.count > 0,
+        older_than: this.olderThan || null,
+        exclude_page_ids: this.excluded.map(p => p.id),
+      };
+    },
+
+    exceptionCount() { return (this.olderThan ? 1 : 0) + this.excluded.length; },
+
+    nothingToDelete() {
+      const p = this.preview;
+      if (!p) return true;
+      return p.versions === 0 && !(this.includeResponses && p.responses.count > 0);
+    },
+
+    pagesText(n) { return n + (n === 1 ? ' Seite' : ' Seiten'); },
+    responsesText(n) { return n + (n === 1 ? ' Eingabe' : ' Eingaben'); },
+
+    async loadPreview() {
+      // Nur die Antwort auf die jüngste Anfrage zählt (schnelles Umschalten).
+      const seq = ++this.seq;
+      this.loading = true; this.error = '';
+      try {
+        const r = await HS.fetch(BASE + '/cleanup-preview', { method: 'POST', json: this.body() });
+        const j = await r.json().catch(() => ({}));
+        if (seq !== this.seq) return;
+        if (r.ok) this.preview = j.data;
+        else {
+          this.preview = null;
+          this.error = (j.error && j.error.message) || 'Die Vorschau konnte nicht geladen werden.';
+        }
+      } catch (e) {
+        if (seq !== this.seq) return;
+        this.preview = null;
+        this.error = 'Keine Verbindung zum Server. Bitte später erneut versuchen.';
+      } finally {
+        if (seq === this.seq) this.loading = false;
+      }
+    },
+
+    // --- Ausnahmen: Seiten suchen und ausnehmen ---
+    async loadFolders() {
+      if (this.folderPaths) return;
+      this.folderPaths = {};
+      try {
+        const r = await HS.fetch('/api/v1/folders');
+        if (!r.ok) return;
+        const walk = (nodes, prefix) => {
+          for (const n of (nodes || [])) {
+            const path = prefix ? prefix + ' / ' + n.name : n.name;
+            this.folderPaths[n.id] = path;
+            walk(n.children, path);
+          }
+        };
+        walk((await r.json()).data, '');
+      } catch (e) { /* Pfad ist nur eine Hilfe */ }
+    },
+
+    folderPath(id) { return (id != null && this.folderPaths && this.folderPaths[id]) || ''; },
+
+    async searchPages() {
+      const q = this.search.trim();
+      if (!q) { this.results = []; this.searched = false; return; }
+      try {
+        const r = await HS.fetch('/api/v1/pages?limit=20&search=' + encodeURIComponent(q));
+        const j = await r.json().catch(() => ({}));
+        if (q !== this.search.trim()) return;
+        this.results = r.ok ? (j.data || []) : [];
+        this.searched = true;
+      } catch (e) { this.results = []; }
+    },
+
+    isExcluded(id) { return this.excluded.some(p => p.id === id); },
+
+    exclude(p) {
+      if (this.isExcluded(p.id)) return;
+      this.excluded.push({ id: p.id, title: p.title });
+      this.loadPreview();
+    },
+
+    include(id) {
+      this.excluded = this.excluded.filter(p => p.id !== id);
+      this.loadPreview();
+    },
+
+    async purge() {
+      this.busy = true; this.error = '';
+      try {
+        const r = await HS.fetch(BASE + '/cleanup', { method: 'POST', json: this.body() });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          this.error = (j.error && j.error.message) || 'Das Aufräumen ist fehlgeschlagen.';
+          return;
+        }
+        const d = j.data;
+        const parts = [];
+        if (d.versions > 0) {
+          parts.push(d.versions + (d.versions === 1 ? ' Version' : ' Versionen')
+            + ' in ' + this.pagesText(d.pages) + ' gelöscht, '
+            + this.fmtBytes(d.bytes) + ' Platz auf dem Server frei');
+        }
+        if (d.responses && d.responses.count > 0) {
+          parts.push(this.responsesText(d.responses.count) + ' in '
+            + this.pagesText(d.responses.pages) + ' gelöscht');
+        }
+        this.done = parts.length ? 'Aufgeräumt: ' + parts.join('; ') + '.' : 'Es gab nichts zu löschen.';
+        if (this.modal) this.modal.hide();
+        // Die Schätzung der Sicherungs-Karte rechnet mit den älteren Versionen.
+        window.dispatchEvent(new CustomEvent('hs-versions-purged'));
+        const s = await HS.fetch(BASE + '/summary');
+        if (s.ok) this.summary = (await s.json()).data;
+      } catch (e) {
+        this.error = 'Keine Verbindung zum Server. Bitte später erneut versuchen.';
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    fmtBytes(n) {
+      if (n == null) return '—';
+      if (n < 1024) return n + ' B';
+      if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+      return (n / (1024 * 1024)).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB';
+    },
+  };
+}
+</script>
+{% endif %}
+{% if backups_enabled %}
+<script>
+// Schalter „Automatische Sicherung“: speichert backup_mode sofort.
+function autobackupSwitch(initial) {
+  return {
+    on: initial, saved: false, autoError: '',
+    async set(input) {
+      const want = input.checked;
+      this.autoError = '';
+      const fd = new FormData();
+      fd.append('backup_mode', want ? 'create' : 'off');
+      let ok = false;
+      try {
+        const r = await HS.fetch('/api/v1/me/notifications', { method: 'POST', body: fd });
+        ok = r.ok;
+      } catch (e) { ok = false; }
+      if (ok) {
+        this.on = want;
+        this.saved = true;
+        setTimeout(() => { this.saved = false; }, 2000);
+      } else {
+        input.checked = this.on;
+        this.autoError = 'Die Einstellung konnte nicht gespeichert werden.';
+      }
+    },
+    // Häkchen „Ältere Versionen mitsichern“: speichert sofort.
+    async setVersions(input) {
+      const want = input.checked;
+      this.autoError = '';
+      const fd = new FormData();
+      fd.append('backup_auto_versions', want ? 'true' : 'false');
+      let ok = false;
+      try {
+        const r = await HS.fetch('/api/v1/me/notifications', { method: 'POST', body: fd });
+        ok = r.ok;
+      } catch (e) { ok = false; }
+      if (ok) {
+        this.saved = true;
+        setTimeout(() => { this.saved = false; }, 2000);
+      } else {
+        input.checked = !want;
+        this.autoError = 'Die Einstellung konnte nicht gespeichert werden.';
+      }
+    },
+  };
+}
+</script>
+<script>
+// Karte „Sicherung“: Liste laden, alle 5 s nachfragen, solange eine
+// Sicherung entsteht und die Seite sichtbar ist. Texte vom Server nur per x-text.
+function backupCard() {
+  const BASE = '/api/v1/me/backups';
+  const MESSAGES = {
+    BACKUP_PENDING: 'Es wird bereits eine Sicherung erstellt. Bitte warte, bis sie fertig ist.',
+    BACKUP_RUNNING: 'Die Sicherung wird gerade erstellt. Bitte kurz warten.',
+    BACKUP_NOT_READY: 'Diese Sicherung ist nicht (mehr) verfügbar.',
+    BACKUPS_DISABLED: 'Sicherungen sind auf diesem System gerade ausgeschaltet.',
+    BACKUP_RESPONSES_FORBIDDEN: 'Eingaben der Schüler:innen dürfen in deiner Sicherung nicht enthalten sein.',
+  };
+  return {
+    rows: [], loaded: false, busy: false, error: '', timer: null,
+    includeVersions: false, includeResponses: false, estimate: null,
+
+    init() {
+      this.load();
+      this.loadEstimate();
+      window.addEventListener('hs-versions-purged', () => this.loadEstimate());
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this.stopPolling();
+        else this.load();
+      });
+    },
+
+    isOpen() {
+      return this.rows.some((b) => b.status === 'pending' || b.status === 'running');
+    },
+
+    // Offene und fertige Sicherungen; ein Fehlschlag nur, wenn er der neueste ist.
+    visible() {
+      return this.rows.filter((b, i) =>
+        b.status === 'pending' || b.status === 'running' || b.status === 'ready'
+        || (i === 0 && b.status === 'failed'));
+    },
+
+    stopPolling() {
+      if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    },
+
+    schedule() {
+      this.stopPolling();
+      if (this.isOpen() && !document.hidden) {
+        this.timer = setTimeout(() => this.load(), 5000);
+      }
+    },
+
+    async errorText(r, fallback) {
+      const j = await r.json().catch(() => ({}));
+      const code = j.error && j.error.code;
+      if (code && MESSAGES[code]) return MESSAGES[code];
+      if (r.status === 507 || r.status === 413) {
+        return 'Auf dem Server ist gerade zu wenig Platz. Bitte später erneut versuchen.';
+      }
+      if (r.status >= 500) {
+        return 'Der Server hat einen Fehler gemeldet. Bitte später erneut versuchen.';
+      }
+      // 422 (leeres Konto), 429 (Tageslimit) u. a.: Text des Servers, sonst Rückfall.
+      return (j.error && j.error.message) || fallback;
+    },
+
+    async load() {
+      try {
+        const r = await HS.fetch(BASE);
+        if (r.ok) {
+          this.rows = (await r.json()).data || [];
+          this.loaded = true;
+        } else {
+          this.error = await this.errorText(r, 'Die Sicherungen konnten nicht geladen werden.');
+        }
+      } catch (e) {
+        // Netzwerkfehler: beim nächsten Laden erneut versuchen.
+      }
+      this.schedule();
+    },
+
+    // Schätzung für die Häkchen (entpackte Größen).
+    async loadEstimate() {
+      try {
+        const r = await HS.fetch(BASE + '/estimate');
+        if (r.ok) this.estimate = (await r.json()).data;
+      } catch (e) { /* ohne Schätzung geht es auch */ }
+    },
+
+    estimatedBytes() {
+      if (!this.estimate) return 0;
+      return this.estimate.base_bytes
+        + (this.includeVersions ? this.estimate.versions_bytes : 0)
+        + (this.includeResponses ? this.estimate.responses_bytes : 0);
+    },
+
+    async create() {
+      this.error = ''; this.busy = true;
+      try {
+        const r = await HS.fetch(BASE, {
+          method: 'POST',
+          json: { include_versions: !!this.includeVersions, include_responses: !!this.includeResponses },
+        });
+        if (!r.ok) {
+          this.error = await this.errorText(r, 'Die Sicherung konnte nicht angefordert werden.');
+        }
+      } catch (e) {
+        this.error = 'Keine Verbindung zum Server. Bitte später erneut versuchen.';
+      } finally {
+        this.busy = false;
+      }
+      await this.load();
+    },
+
+    async remove(b) {
+      if (!confirm('Diese Sicherung löschen? Die Datei lässt sich danach nicht mehr herunterladen.')) return;
+      this.error = ''; this.busy = true;
+      try {
+        const r = await HS.fetch(BASE + '/' + encodeURIComponent(b.uuid), { method: 'DELETE' });
+        if (!r.ok) {
+          this.error = await this.errorText(r, 'Die Sicherung konnte nicht gelöscht werden.');
+        }
+      } catch (e) {
+        this.error = 'Keine Verbindung zum Server. Bitte später erneut versuchen.';
+      } finally {
+        this.busy = false;
+      }
+      await this.load();
+    },
+
+    markDownloaded(b) {
+      b.downloaded_at = new Date().toISOString();
+    },
+
+    statusLabel(s) {
+      return {
+        pending: 'wartet', running: 'wird erstellt', ready: 'fertig', failed: 'fehlgeschlagen',
+      }[s] || s;
+    },
+
+    badgeClass(s) {
+      return {
+        pending: 'text-bg-secondary', running: 'text-bg-info', ready: 'text-bg-success',
+        failed: 'text-bg-danger',
+      }[s] || 'text-bg-secondary';
+    },
+
+    fmtDateTime(iso) {
+      if (!iso) return '—';
+      try {
+        return new Date(iso).toLocaleString('de-DE', {
+          day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+        });
+      } catch (e) { return iso; }
+    },
+
+    fmtBytes(n) {
+      if (n == null) return '—';
+      if (n < 1024) return n + ' B';
+      if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+      return (n / (1024 * 1024)).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB';
+    },
+  };
+}
+</script>
+<script>
+// „Sicherung einspielen“: hochladen (mit Fortschritt), Probelauf zeigen,
+// einspielen, Linkliste. Texte vom Server nur per x-text.
+function backupImport() {
+  const BASE = '/api/v1/me/backups/import';
+  const MESSAGES = {
+    BACKUP_IMPORT_DONE: 'Diese Sicherung wurde bereits eingespielt.',
+    BACKUP_ROOT_NOT_EMPTY: 'Direkt ins Konto geht nur, solange es noch keine Seiten hat.',
+    QUOTA_EXCEEDED: 'Dein Speicherkontingent reicht für diese Sicherung nicht.',
+    BACKUPS_DISABLED: 'Sicherungen sind auf diesem System gerade ausgeschaltet.',
+  };
+  return {
+    uploading: false, progress: 0, checking: false, applying: false,
+    error: '', uuid: null, preview: null, result: null,
+    relinking: false, relinkDone: '',
+    mode: 'folder', applyProfile: false,
+
+    // Eigene Texte für bekannte Codes, sonst der (deutsche) Text des Servers.
+    errorFrom(j, status, fallback) {
+      const code = j && j.error && j.error.code;
+      if (code && MESSAGES[code]) return MESSAGES[code];
+      if (j && j.error && j.error.message) return j.error.message;
+      if (status === 413) return 'Die Datei ist zu groß.';
+      if (status >= 500) return 'Der Server hat einen Fehler gemeldet. Bitte später erneut versuchen.';
+      return fallback;
+    },
+
+    reset() {
+      this.error = ''; this.uuid = null; this.preview = null; this.result = null;
+      this.relinkDone = '';
+      this.mode = 'folder'; this.applyProfile = false; this.progress = 0;
+      if (this.$refs.file) this.$refs.file.value = '';
+    },
+
+    pick(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      this.error = ''; this.preview = null; this.result = null;
+      if (!/\.zip$/i.test(file.name)) {
+        this.error = 'Bitte die ZIP-Datei einer Sicherung auswählen.';
+        return;
+      }
+      this.upload(file);
+    },
+
+    // XMLHttpRequest statt fetch, damit der Fortschritt sichtbar ist.
+    upload(file) {
+      this.uploading = true; this.progress = 0;
+      const fd = new FormData();
+      fd.append('file', file);
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', BASE);
+      xhr.setRequestHeader('X-CSRF-Token', HS.csrfToken());
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) this.progress = Math.round((e.loaded / e.total) * 100);
+      };
+      xhr.onload = () => {
+        this.uploading = false;
+        let j = {};
+        try { j = JSON.parse(xhr.responseText); } catch (e) { j = {}; }
+        if (xhr.status >= 200 && xhr.status < 300 && j.data) {
+          this.uuid = j.data.uuid;
+          this.loadPreview();
+        } else {
+          this.error = this.errorFrom(j, xhr.status, 'Die Datei konnte nicht hochgeladen werden.');
+        }
+      };
+      xhr.onerror = () => {
+        this.uploading = false;
+        this.error = 'Keine Verbindung zum Server. Bitte später erneut versuchen.';
+      };
+      xhr.send(fd);
+    },
+
+    async loadPreview() {
+      this.checking = true;
+      try {
+        const r = await HS.fetch(BASE + '/' + encodeURIComponent(this.uuid) + '/preview');
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) {
+          this.preview = j.data;
+          this.mode = 'folder';
+        } else {
+          this.error = this.errorFrom(j, r.status, 'Die Sicherung konnte nicht geprüft werden.');
+        }
+      } catch (e) {
+        this.error = 'Keine Verbindung zum Server. Bitte später erneut versuchen.';
+      } finally {
+        this.checking = false;
+      }
+    },
+
+    // „Links reparieren …“: neue Version je betroffener Seite.
+    async relinkRun() {
+      const ids = (this.result && this.result.relink && this.result.relink.page_ids) || [];
+      if (!ids.length) return;
+      this.error = ''; this.relinking = true;
+      try {
+        const r = await HS.fetch('/api/v1/pages/relink', { method: 'POST', json: { page_ids: ids } });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) {
+          const d = j.data;
+          this.relinkDone = d.links_rewritten + (d.links_rewritten === 1 ? ' Link' : ' Links')
+            + ' in ' + d.pages_changed + (d.pages_changed === 1 ? ' Seite' : ' Seiten')
+            + ' repariert. Das Original bleibt unter „Versionen“.';
+        } else {
+          this.error = this.errorFrom(j, r.status, 'Die Links konnten nicht repariert werden.');
+        }
+      } catch (e) {
+        this.error = 'Keine Verbindung zum Server. Bitte später erneut versuchen.';
+      } finally {
+        this.relinking = false;
+      }
+    },
+
+    async apply() {
+      this.error = ''; this.applying = true;
+      try {
+        const r = await HS.fetch(BASE + '/' + encodeURIComponent(this.uuid) + '/apply', {
+          method: 'POST',
+          json: { mode: this.mode, apply_profile: !!this.applyProfile },
+        });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) {
+          this.result = j.data;
+        } else {
+          this.error = this.errorFrom(j, r.status, 'Die Sicherung konnte nicht eingespielt werden.');
+        }
+      } catch (e) {
+        this.error = 'Keine Verbindung zum Server. Bitte später erneut versuchen.';
+      } finally {
+        this.applying = false;
+      }
+    },
+
+    fmtDateTime(iso) {
+      if (!iso) return '—';
+      try {
+        return new Date(iso).toLocaleString('de-DE', {
+          day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+        });
+      } catch (e) { return iso; }
+    },
+
+    fmtBytes(n) {
+      if (n == null) return '—';
+      if (n < 1024) return n + ' B';
+      if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+      return (n / (1024 * 1024)).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB';
+    },
+  };
+}
+</script>
+{% endif %}
+{% endblock %}

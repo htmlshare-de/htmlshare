@@ -1,0 +1,141 @@
+{# Nicht schließbares Modal — User muss zustimmen oder ausloggen.
+   Wird nur eingebunden, wenn `terms_modal_required` im Template-Kontext True ist.
+   Submit per fetch() mit X-CSRF-Token-Header (Double-Submit-Pattern). #}
+<div id="terms-modal"
+     class="modal fade"
+     tabindex="-1"
+     data-bs-backdrop="static"
+     data-bs-keyboard="false"
+     aria-labelledby="termsModalLabel"
+     aria-modal="true"
+     role="dialog"
+     x-data="termsModal()"
+     x-init="show()">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-warning-subtle">
+        <h5 class="modal-title" id="termsModalLabel">
+          <i class="bi bi-shield-exclamation"></i> Nutzungsbedingungen — Zustimmung erforderlich
+        </h5>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3">
+          Bevor du fortfahren kannst, bitten wir dich um deine Zustimmung zu den
+          aktuellen Nutzungsbedingungen. Bitte lies den folgenden Text aufmerksam.
+        </p>
+        <pre class="border rounded p-3 bg-body-tertiary small"
+             style="white-space: pre-wrap; max-height: 50vh; overflow-y: auto;">{{ terms_modal_text }}</pre>
+
+        <div class="form-check mt-3">
+          <input class="form-check-input" type="checkbox" id="terms-cb-read" x-model="readConfirmed">
+          <label class="form-check-label" for="terms-cb-read">
+            Ich habe die Nutzungsbedingungen gelesen und verstanden.
+          </label>
+        </div>
+        <div class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" id="terms-cb-content" x-model="contentConfirmed">
+          <label class="form-check-label" for="terms-cb-content">
+            Ich verpflichte mich, keine rechtswidrigen oder schul-fremden
+            Inhalte zu veröffentlichen, und übernehme die volle Verantwortung
+            für die von mir bereitgestellten Inhalte.
+          </label>
+        </div>
+
+        <div class="alert alert-danger py-2 mt-3" x-show="error" x-cloak style="display:none;" x-text="error"></div>
+      </div>
+      <div class="modal-footer d-flex justify-content-between">
+        <button type="button" class="btn btn-outline-danger" @click="reject()" :disabled="busy">
+          <span x-show="!busy"><i class="bi bi-box-arrow-right"></i> Ablehnen und abmelden</span>
+          <span x-show="busy"><span class="spinner-border spinner-border-sm"></span> …</span>
+        </button>
+        <button type="button" class="btn btn-primary"
+                @click="accept()"
+                :disabled="!readConfirmed || !contentConfirmed || busy">
+          <span x-show="!busy"><i class="bi bi-check-circle"></i> Zustimmen und fortfahren</span>
+          <span x-show="busy"><span class="spinner-border spinner-border-sm"></span> sende…</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function termsModal() {
+  return {
+    readConfirmed: false,
+    contentConfirmed: false,
+    busy: false,
+    error: '',
+    version: {{ terms_modal_version | tojson }},
+
+    show() {
+      this.$nextTick(() => {
+        const el = document.getElementById('terms-modal');
+        if (el && window.bootstrap) {
+          bootstrap.Modal.getOrCreateInstance(el).show();
+        }
+      });
+    },
+
+    csrf() {
+      return (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || ['', ''])[1];
+    },
+
+    async accept() {
+      this.error = '';
+      this.busy = true;
+      try {
+        const r = await fetch('/api/v1/me/accept-terms', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': decodeURIComponent(this.csrf()),
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify({ version: this.version }),
+        });
+        if (r.status === 204) {
+          location.reload();
+          return;
+        }
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 409 && j.error?.code === 'STALE_TERMS_VERSION') {
+          this.error = j.error.message + ' Klicke auf "Aktualisieren", um die neue Fassung zu laden.';
+        } else {
+          this.error = j.error?.message || 'Zustimmen fehlgeschlagen.';
+        }
+      } catch (e) {
+        this.error = 'Netzwerk-Fehler.';
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async reject() {
+      this.error = '';
+      this.busy = true;
+      try {
+        const r = await fetch('/api/v1/me/reject-terms', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': decodeURIComponent(this.csrf()),
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify({ version: this.version }),
+        });
+        if (r.status === 204) {
+          location.href = '/?logged_out=terms';
+          return;
+        }
+        const j = await r.json().catch(() => ({}));
+        this.error = j.error?.message || 'Abmelden fehlgeschlagen.';
+      } catch (e) {
+        this.error = 'Netzwerk-Fehler.';
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>

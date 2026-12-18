@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>{{ title }}</title>
+<link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.css">
+<link rel="stylesheet" href="/static/css/scorm-player.css">
+</head>
+<body>
+<div class="hs-player" id="hs-player">
+  <header class="hs-bar">
+    <button type="button" class="hs-btn hs-toc-toggle" id="hs-toc-toggle"
+            aria-controls="hs-toc" aria-expanded="true" title="Inhaltsverzeichnis ein-/ausblenden" hidden>
+      <i class="bi bi-list-ul" aria-hidden="true"></i><span class="hs-sr">Inhaltsverzeichnis</span>
+    </button>
+    <h1 class="hs-title" id="hs-title">{{ title }}</h1>
+    <span class="hs-progress" id="hs-progress" hidden></span>
+    <span class="hs-collect" id="hs-collect-hint" hidden title="Deine Lehrerin oder dein Lehrer kann deine Ergebnisse sehen.">
+      <i class="bi bi-eye" aria-hidden="true"></i><span class="hs-label">Lehrkraft sieht Ergebnisse</span>
+    </span>
+    <button type="button" class="hs-btn" id="hs-code-btn" aria-controls="hs-code-panel" aria-expanded="false"
+            title="Dein Code zum Weitermachen auf einem anderen Gerät" hidden>
+      <i class="bi bi-key" aria-hidden="true"></i><span id="hs-code-label">Code</span>
+    </button>
+    <nav class="hs-nav" id="hs-nav" hidden>
+      <button type="button" class="hs-btn" id="hs-prev" title="Vorherige Einheit">
+        <i class="bi bi-chevron-left" aria-hidden="true"></i><span class="hs-label">Zurück</span>
+      </button>
+      <button type="button" class="hs-btn" id="hs-next" title="Nächste Einheit">
+        <span class="hs-label">Weiter</span><i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </button>
+    </nav>
+  </header>
+  <div class="hs-code-panel" id="hs-code-panel" role="dialog" aria-label="Dein Code" hidden>
+    <h2>Dein Fortschritt wird gespeichert</h2>
+    <div id="hs-code-have" hidden>
+      <p>Dein Code:</p>
+      <p class="hs-code" id="hs-code-value"></p>
+      <p>Schreib ihn dir auf. Damit kannst du auf einem anderen Gerät weitermachen.</p>
+      <button type="button" class="hs-btn" id="hs-code-copy">Persönlichen Link kopieren</button>
+    </div>
+    <p id="hs-code-none">Sobald du in einer Lerneinheit etwas machst, bekommst du einen Code. Damit kannst du auf einem anderen Gerät weitermachen.</p>
+    <p id="hs-code-other-label">Du hast schon einen Code?</p>
+    <div class="hs-row">
+      <input type="text" id="hs-code-input" maxlength="12" autocomplete="off" autocapitalize="characters"
+             spellcheck="false" placeholder="K7MQ-4XTP" aria-label="Code eingeben">
+      <button type="button" class="hs-btn hs-primary" id="hs-code-go">Übernehmen</button>
+    </div>
+    <p class="hs-msg" id="hs-code-msg" role="status"></p>
+    <p class="hs-note" id="hs-code-note"></p>
+    <button type="button" class="hs-btn" id="hs-code-close">Schließen</button>
+  </div>
+  <div class="hs-main">
+    <aside class="hs-toc" id="hs-toc" aria-label="Inhaltsverzeichnis" hidden></aside>
+    <div class="hs-stage">
+      <iframe id="hs-frame" title="{{ title }}" allow="fullscreen; autoplay; clipboard-write"
+              allowfullscreen src="about:blank"></iframe>
+      <div class="hs-ended" id="hs-ended" hidden>
+        <p><i class="bi bi-check2-circle" aria-hidden="true"></i> Diese Lerneinheit ist beendet.</p>
+        <button type="button" class="hs-btn hs-primary" id="hs-restart">Inhaltsverzeichnis</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="application/json" id="hs-scorm-config">{{ config | tojson }}</script>
+{% if scorm2004 %}
+<script src="/static/vendor/scorm-again/scorm2004.min.js"></script>
+{% else %}
+<script src="/static/vendor/scorm-again/scorm12.min.js"></script>
+{% endif %}
+<script src="/static/js/scorm-player.js"></script>
+</body>
+</html>

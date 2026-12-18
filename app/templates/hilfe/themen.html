@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Hilfethemen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+<main class="flex-grow-1 container py-4" style="max-width: 960px;">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0 me-auto"><i class="bi bi-life-preserver"></i> Hilfethemen</h1>
+    <a class="btn btn-outline-secondary" href="/hilfe/neu"><i class="bi bi-stars"></i> Was ist neu?</a>
+    <a class="btn btn-outline-secondary" href="/hilfe" data-hs="hilfe-kurzueberblick"><i class="bi bi-book"></i> Kurzüberblick (Rundgang als Text)</a>
+    <a class="btn btn-primary" href="/dashboard?tour=full"><i class="bi bi-signpost-2"></i> Rundgang starten</a>
+  </div>
+
+  {% for s in sections %}
+  <section class="mb-5" id="{{ s.area }}" data-hs="hilfe-bereich-{{ s.area }}">
+    {% if sections|length > 1 %}<h2 class="h4 mb-3">Für {{ s.name }}</h2>{% endif %}
+
+    {% if help_public_active and s.area == "lehrkraefte" %}
+    <p class="small text-muted" data-hs="hilfe-oeffentlich-zeile">
+      Diese Hilfe ist auch ohne Anmeldung lesbar. Zum Weitergeben:
+      <a href="/info/hilfe">https://{{ share_host }}/info/hilfe</a>
+    </p>
+    {% endif %}
+
+    {% for v in s.videos %}
+    <div class="card mb-3" data-hs="hilfe-video-{{ v.name }}">
+      <div class="card-body">
+        <h3 class="h5"><i class="bi bi-play-btn"></i> Video: {{ v.title or (app_name ~ " kurz erklärt") }}</h3>
+        {% with video = v, base = "/hilfe/videos" %}{% include "hilfe/_video.html" %}{% endwith %}
+        {% if v.public %}
+        <p class="small text-muted mt-2 mb-0">
+          Zum Weitergeben, ohne Anmeldung:
+          <a href="/info/video/{{ v.name }}">https://{{ share_host }}/info/video/{{ v.name }}</a>
+        </p>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+
+    {% if s.pages %}
+    <div class="list-group">
+      {% for p in s.pages %}
+      <a class="list-group-item list-group-item-action d-flex align-items-center gap-2" href="{{ p.url }}">
+        <i class="bi bi-file-earmark-text text-primary"></i>
+        <span class="me-auto">{{ p.title }}</span>
+        {% if p.superadmin_only %}<span class="badge text-bg-secondary">nur Superadmin</span>{% endif %}
+        <i class="bi bi-chevron-right text-muted"></i>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted">Für diesen Bereich gibt es noch keine Hilfeseiten.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</main>
+{% endblock %}

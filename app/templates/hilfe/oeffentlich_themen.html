@@ -1,0 +1,30 @@
+{% extends "hilfe/oeffentlich_basis.html" %}
+{% block title %}Hilfe — {{ app_name }}{% endblock %}
+{% block content %}
+<div class="mx-auto" style="max-width: 960px;">
+  <h1 class="h3 mb-3"><i class="bi bi-life-preserver"></i> Hilfe für Lehrkräfte</h1>
+  {% if public.intro %}<p class="lead fs-6">{{ public.intro }}</p>{% endif %}
+  {% include "hilfe/_oeffentlich_hinweis.html" %}
+
+  {% for v in videos %}
+  <div class="card mb-3" data-hs="hilfe-oeffentlich-video-{{ v.name }}">
+    <div class="card-body">
+      <h2 class="h5"><i class="bi bi-play-btn"></i> Video: {{ v.title or (app_name ~ " kurz erklärt") }}</h2>
+      {% with video = v, base = "/info/video/" ~ v.name ~ "/datei" %}{% include "hilfe/_video.html" %}{% endwith %}
+      {% if v.text %}<p class="small text-muted mt-2 mb-0">{{ v.text }}</p>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <h2 class="h5 mt-4 mb-3">Alle Hilfeseiten</h2>
+  <div class="list-group" data-hs="hilfe-oeffentlich-liste">
+    {% for p in public.pages %}
+    <a class="list-group-item list-group-item-action d-flex align-items-center gap-2" href="{{ p.url }}">
+      <i class="bi bi-file-earmark-text text-primary"></i>
+      <span class="me-auto">{{ p.title }}</span>
+      <i class="bi bi-chevron-right text-muted"></i>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

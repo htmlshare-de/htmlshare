@@ -1,0 +1,90 @@
+{# Dialog „Link hinzufügen / bearbeiten“ (static/js/links.js). #}
+<div class="modal" tabindex="-1" x-cloak data-hs="link-modal"
+     :style="lkForm.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'"
+     @click.self="lkForm.open = false" @keydown.escape.window="lkForm.open = false">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form @submit.prevent="lkSave()">
+        <div class="modal-header">
+          <h5 class="modal-title">
+            <i class="bi bi-bookmarks"></i>
+            <span x-text="lkForm.mode === 'edit' ? 'Link bearbeiten' : 'Link hinzufügen'"></span>
+          </h5>
+          <button type="button" class="btn-close" @click="lkForm.open = false" aria-label="Schließen"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger py-2 small" x-show="lkForm.error" x-text="lkForm.error"></div>
+
+          <template x-if="lkForm.mode === 'new'">
+            <div class="mb-3">
+              <label class="form-label" for="lk-urls">Adresse</label>
+              <textarea class="form-control font-monospace" id="lk-urls" rows="3" required
+                        placeholder="https://…" x-model="lkForm.urls"></textarea>
+              <div class="form-text">Mehrere Adressen gehen auf einmal: eine je Zeile, höchstens 20.</div>
+            </div>
+          </template>
+          <template x-if="lkForm.mode === 'edit'">
+            <div class="mb-3">
+              <label class="form-label" for="lk-url">Adresse</label>
+              <input type="text" class="form-control font-monospace" id="lk-url" required
+                     maxlength="2000" x-model="lkForm.url">
+            </div>
+          </template>
+
+          <div x-show="lkForm.mode === 'edit' || lkFormLines().length <= 1">
+            <div class="mb-3">
+              <label class="form-label" for="lk-title">Titel <span class="text-muted small">(freiwillig)</span></label>
+              <input type="text" class="form-control" id="lk-title" maxlength="200" x-model="lkForm.title"
+                     :placeholder="lkForm.mode === 'edit' ? (lkForm.placeholder || '') : 'Sonst der Titel der Webseite'">
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="lk-note">Notiz <span class="text-muted small">(freiwillig)</span></label>
+              <textarea class="form-control" id="lk-note" rows="2" maxlength="1000" x-model="lkForm.note"></textarea>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="lk-folder">Ordner</label>
+            <select class="form-select" id="lk-folder" x-model.number="lkForm.folder_id">
+              <option value="">— oberste Ebene —</option>
+              <template x-for="o in lkFolderOptions()" :key="o.id">
+                <option :value="o.id" x-text="o.label" :selected="o.id === lkForm.folder_id"></option>
+              </template>
+            </select>
+          </div>
+
+          <template x-if="lkForm.mode === 'edit'">
+            <div>
+              <label class="form-label" for="lk-image-mode">Bild der Kachel</label>
+              <select class="form-select mb-2" id="lk-image-mode" x-model="lkForm.image_mode">
+                <option value="auto">Automatisch</option>
+                <option value="screenshot" :disabled="!lkForm.internal && !lkForm.variants.includes('shot')">Bildschirmfoto der Seite</option>
+                <option value="site" :disabled="!lkForm.variants.includes('site')">Bild, das die Seite selbst vorgibt</option>
+                <option value="icon">Nur Symbol</option>
+                <option value="custom" :disabled="!lkForm.variants.includes('custom')">Eigenes Bild</option>
+              </select>
+              <div class="d-flex flex-wrap gap-2 align-items-center">
+                <label class="btn btn-sm btn-outline-secondary mb-0">
+                  <i class="bi bi-upload"></i> Eigenes Bild hochladen
+                  <input type="file" class="d-none" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                         @change="lkUploadImage($event)">
+                </label>
+                <button type="button" class="btn btn-sm btn-link text-danger"
+                        x-show="lkForm.variants.includes('custom')" @click="lkRemoveImage()">Eigenes Bild entfernen</button>
+              </div>
+              <div class="form-text">Zeigt das Bildschirmfoto nur einen Cookie-Hinweis? Dann wähle hier eine andere Art.
+                Ausgegraute Arten gibt es für diese Seite nicht.</div>
+            </div>
+          </template>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="lkForm.open = false">Abbrechen</button>
+          <button type="submit" class="btn btn-primary" :disabled="lkForm.saving">
+            <span class="spinner-border spinner-border-sm" x-show="lkForm.saving"></span>
+            <span x-text="lkForm.mode === 'edit' ? 'Speichern' : 'Hinzufügen'"></span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

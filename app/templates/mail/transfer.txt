@@ -1,0 +1,19 @@
+{{ subject }}
+
+Hallo {{ first_name or "zusammen" }},
+
+{{ sender_name }} hat dir in {{ app_name }} Material geschickt:
+{{ title }} ({{ page_count }} Seite{% if page_count != 1 %}n{% endif %}{% if folder_count %}, {{ folder_count }} Ordner{% endif %})
+
+{% if note %}Nachricht:
+{{ note }}
+
+{% endif %}Im Postkorb kannst du die Sendung annehmen (du bekommst eine eigene
+Kopie, die du frei verändern kannst) oder ablehnen. Die Sendung ist bis
+{{ expires_local }} abrufbar.
+
+{{ inbox_url }}
+
+---
+Diese Benachrichtigung kannst du in deinem Profil unter
+„Benachrichtigungen“ abschalten.

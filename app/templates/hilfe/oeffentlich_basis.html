@@ -1,0 +1,71 @@
+<!doctype html>
+{# Öffentliche Hilfe: eigene, schlanke
+   Grundvorlage. Bewusst ohne base.html: keine Navigation der App, keine
+   Skripte der App, kein Cookie. Gezeigt wird nur der Bereich der Lehrkräfte. #}
+<html lang="de" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}Hilfe — {{ app_name }}{% endblock %}</title>
+<meta name="theme-color" content="{{ theme_color }}">
+{% block head_meta %}
+{# Für Suchmaschinen und für die Vorschau in Messengern und Mail-Programmen. #}
+<meta name="description" content="{{ meta_description }}">
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:type" content="{{ 'article' if page is defined else 'website' }}">
+<meta property="og:site_name" content="{{ app_name }}">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="{{ self.title() }}">
+<meta property="og:description" content="{{ meta_description }}">
+<meta property="og:url" content="{{ canonical }}">
+<meta property="og:image" content="{{ og_image }}">
+<meta name="twitter:card" content="summary">
+{% endblock %}
+<link rel="icon" type="image/png" sizes="192x192" href="/branding/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/branding/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.css">
+<link rel="stylesheet" href="/static/css/homelab.css">
+<link rel="stylesheet" href="/static/css/homelab-ios.css">
+<script>
+  // Hell oder dunkel nach der Vorgabe des Geräts. Liest und speichert nichts.
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    document.documentElement.setAttribute('data-bs-theme', 'dark');
+  }
+</script>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+<header class="navbar border-bottom bg-body px-3 py-2" data-hs="hilfe-oeffentlich-kopf"
+        style="padding-top: max(.5rem, env(safe-area-inset-top));">
+  <div class="d-flex align-items-center gap-3">
+    <a class="navbar-brand mb-0 h1 fs-5 d-flex align-items-center gap-2 text-decoration-none" href="/">
+      <img src="/branding/icon-192.png" alt="" width="28" height="28" class="rounded">
+      {{ app_name }}
+    </a>
+    <a class="link-body-emphasis text-decoration-none" href="/info/hilfe"><i class="bi bi-life-preserver"></i> Hilfe</a>
+  </div>
+  <div class="d-flex gap-2">
+    {% if signup_enabled %}
+    <a class="btn btn-sm btn-outline-primary" href="/auth/join">
+      <i class="bi bi-qr-code"></i><span class="d-none d-sm-inline"> Ich habe einen Einladungscode</span>
+    </a>
+    {% endif %}
+    <a class="btn btn-sm btn-primary" href="/anmelden">
+      <i class="bi bi-box-arrow-in-right"></i> Anmelden
+    </a>
+  </div>
+</header>
+
+<main class="flex-grow-1 container py-4" data-hs="hilfe-oeffentlich">
+{% block content %}{% endblock %}
+</main>
+
+<footer class="border-top py-3 small text-center text-muted">
+  <a class="link-secondary" href="/impressum">Impressum</a> ·
+  <a class="link-secondary" href="/datenschutz">Datenschutz</a>{% if source_url %} ·
+  <a class="link-secondary" href="{{ source_url }}" target="_blank" rel="noopener" data-hs="hilfe-quellcode">Quellcode (AGPL)</a>{% endif %}
+</footer>
+
+</body>
+</html>

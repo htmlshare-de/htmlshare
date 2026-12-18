@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}KI-Prompt — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+{# Text aus services/ki_prompt.py (Vorlage templates/prompts/ki-seite.txt.j2). #}
+<main class="container py-4" style="max-width: 820px;">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0 me-auto"><i class="bi bi-robot"></i> Seite von einer KI bauen lassen</h1>
+    <a class="btn btn-outline-secondary" href="/hilfe/ki-prompt.txt">
+      <i class="bi bi-download"></i> Als .txt
+    </a>
+    <button type="button" class="btn btn-primary" id="ki-prompt-copy">
+      <i class="bi bi-clipboard"></i> <span>Prompt kopieren</span>
+    </button>
+  </div>
+
+  <p class="text-muted">
+    ChatGPT, Claude, Gemini &amp; Co. bauen gern Seiten mit Dingen, die
+    {{ app_name }} nicht ausliefern kann, etwa Server-Code, Formulare an fremde
+    Dienste oder Schriften aus dem Netz. Mit diesem Text kennt die KI die Regeln
+    vorher.
+  </p>
+  <ol>
+    <li><strong>Prompt kopieren</strong> und als erste Nachricht in einen neuen KI-Chat einfügen.</li>
+    <li>Direkt darunter deinen Wunsch schreiben, z. B. „Ein Quiz mit 10 Fragen zu Brüchen, Klasse 6“.</li>
+    <li>Die fertige Datei hier hochladen oder den Code mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen.</li>
+  </ol>
+  {% if mcp_enabled %}
+  <div class="alert alert-info small" data-hs="ki-prompt-mcp">
+    <i class="bi bi-plug"></i>
+    <strong>Direkt veröffentlichen lassen:</strong> Ist dein KI-Assistent mit
+    {{ app_name }} verbunden, kann er die fertige Seite auf deinen Wunsch selbst
+    veröffentlichen oder ändern — der Prompt erklärt ihm, wie. Verbinden kannst du
+    claude.ai, ChatGPT oder Claude Code unter
+    <a href="/einstellungen#ki-assistenten">KI &amp; Verbindungen → Mit KI-Assistenten verbinden</a>;
+    dort stehen auch deine verbundenen Apps.
+  </div>
+  {% endif %}
+  {% if responses_enabled %}
+  <p class="small text-muted">
+    Der Prompt erklärt der KI auch „Eingaben speichern“ (Beta). Einschalten
+    musst du es danach selbst in der Freigabe.
+  </p>
+  {% endif %}
+
+  <textarea class="form-control font-monospace small" id="ki-prompt-text" rows="22"
+            readonly spellcheck="false" aria-label="KI-Prompt">{{ prompt_text }}</textarea>
+  <div class="text-muted small mt-1">
+    Fassung {{ prompt_version }}. Wenn sich {{ app_name }} ändert, hier neu kopieren.
+  </div>
+</main>
+
+<script>
+(function () {
+  var btn = document.getElementById('ki-prompt-copy');
+  var area = document.getElementById('ki-prompt-text');
+  var label = btn.querySelector('span');
+  function done(text) {
+    label.textContent = text;
+    setTimeout(function () { label.textContent = 'Prompt kopieren'; }, 2000);
+  }
+  function fallback() {
+    area.focus();
+    area.select();
+    try { document.execCommand('copy'); done('Kopiert'); }
+    catch (e) { done('Text ist markiert: Strg+C'); }
+  }
+  btn.addEventListener('click', function () {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(area.value).then(function () { done('Kopiert'); }, fallback);
+    } else {
+      fallback();
+    }
+  });
+})();
+</script>
+{% endblock %}

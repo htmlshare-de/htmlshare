@@ -1,0 +1,20 @@
+{
+  "stimme": {"id": "nPczCjzI2devNBz1zQrb", "name": "Brian"},
+  "modell": "eleven_v4",
+  "sprache": "de",
+  "tonformat": "mp3_44100_128",
+  "startwert": 7,
+  "einstellungen": {
+    "stability": 0.35,
+    "similarity_boost": 0.75,
+    "style": 0.55,
+    "speed": 1.0,
+    "use_speaker_boost": true
+  },
+  "kandidaten": [
+    {"id": "IKne3meq5aSn9XLyUdCD", "name": "Charlie"},
+    {"id": "SOYHLrjzK2X1ezoPC6cr", "name": "Harry"},
+    {"id": "nPczCjzI2devNBz1zQrb", "name": "Brian"},
+    {"id": "N2lVS1w4EtoT3dr4eOWO", "name": "Callum"}
+  ]
+}

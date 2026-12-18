@@ -1,0 +1,215 @@
+{# Karte „Zwei-Faktor-Anmeldung“ im Profil.
+   Nur für Admins und nur bei Richtlinie ≠ off, mit dem Recht „Updates“ auch
+   bei off (web.profil → mfa_card, mfa.available_for).
+   Texte vom Server ausschließlich per x-text. #}
+<script type="application/json" id="hs-mfa-meta">{{ {"app_name": app_name, "email": user.email or ""} | tojson }}</script>
+<div class="card mb-3" id="zwei-faktor" data-hs="mfa-card" x-data="twoFactorCard()" x-init="load()">
+  <div class="card-body">
+    <h2 class="h5"><i class="bi bi-shield-lock"></i> Zwei-Faktor-Anmeldung</h2>
+    <p class="small text-muted">
+      Schützt den Admin-Bereich mit einem zweiten Faktor: Beim Betreten fragt
+      {{ app_name }} nach einem sechsstelligen Code aus einer Authenticator-App
+      (z.&nbsp;B. Aegis, Google Authenticator, 2FAS oder Microsoft Authenticator).
+      Unterricht, Freigaben und Profil bleiben bei der gewohnten Anmeldung.
+    </p>
+
+    <div class="alert alert-warning py-2 small" x-show="status && status.required_for_me && !status.enabled" x-cloak>
+      <i class="bi bi-exclamation-triangle"></i>
+      Für den Admin-Bereich ist die Zwei-Faktor-Anmeldung Pflicht. Richte sie jetzt ein.
+    </div>
+    <div class="alert alert-info py-2 small" x-show="status && status.update_right && !status.required_for_me" x-cloak
+         data-hs="mfa-update-hint">
+      <i class="bi bi-arrow-repeat"></i>
+      Du darfst Updates aus dem Admin-Bereich starten. Dafür ist die Zwei-Faktor-Anmeldung Pflicht,
+      und jedes Update verlangt einen frischen Code aus der App.
+    </div>
+    <div class="alert alert-danger py-2" x-show="error" x-text="error" x-cloak></div>
+
+    {# 1) Nicht eingerichtet #}
+    <template x-if="status && !status.enabled && step === 'idle'">
+      <div>
+        <p class="small mb-2"><span class="badge text-bg-secondary">nicht eingerichtet</span></p>
+        <div class="form-floating mb-2" x-show="status.has_password" style="max-width: 320px;">
+          <input type="password" class="form-control" id="mfa-pw" x-model="password"
+                 placeholder="Passwort" autocomplete="current-password">
+          <label for="mfa-pw">Passwort zur Bestätigung</label>
+        </div>
+        <button class="btn btn-primary" type="button" @click="startSetup()" :disabled="busy">
+          <i class="bi bi-qr-code"></i> Einrichten
+        </button>
+      </div>
+    </template>
+
+    {# 2) QR-Code und Schlüssel, dann Code bestätigen #}
+    <template x-if="step === 'scan'">
+      <div>
+        <ol class="small ps-3">
+          <li>Authenticator-App öffnen und den QR-Code scannen oder den Schlüssel von Hand eingeben.</li>
+          <li>Den sechsstelligen Code aus der App unten eintragen.</li>
+        </ol>
+        <div class="text-center mb-3">
+          <img :src="setup.qr" alt="QR-Code für die Authenticator-App" width="200" height="200"
+               class="border rounded bg-white p-1" style="max-width: 100%; height: auto;">
+        </div>
+        <div class="small text-muted mb-1">Schlüssel zum Abtippen</div>
+        <div class="input-group mb-3">
+          <input type="text" class="form-control font-monospace" :value="setup.secret" readonly
+                 aria-label="Schlüssel zum Abtippen">
+          <button class="btn btn-outline-secondary" type="button" @click="copy(setup.secret)">Kopieren</button>
+        </div>
+        <form @submit.prevent="confirm()" class="d-flex flex-wrap gap-2 align-items-end">
+          <div class="form-floating flex-grow-1" style="max-width: 220px;">
+            <input type="text" class="form-control font-monospace" id="mfa-setup-code" x-model="code"
+                   inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="123456">
+            <label for="mfa-setup-code">Code aus der App</label>
+          </div>
+          <button class="btn btn-primary" type="submit" :disabled="busy">Bestätigen</button>
+          <button class="btn btn-outline-secondary" type="button" @click="cancelSetup()" :disabled="busy">Abbrechen</button>
+        </form>
+      </div>
+    </template>
+
+    {# 3) Wiederherstellungscodes — nur jetzt sichtbar #}
+    <template x-if="step === 'codes'">
+      <div>
+        <div class="alert alert-warning small py-2">
+          <i class="bi bi-exclamation-triangle"></i>
+          Diese Codes werden nur jetzt angezeigt. Bewahre sie getrennt vom Handy auf.
+          Jeder Code gilt einmal, falls die App nicht zur Hand ist.
+        </div>
+        <ul class="list-unstyled font-monospace row row-cols-2 g-1 mb-3" data-hs="mfa-recovery-codes">
+          <template x-for="c in codes" :key="c">
+            <li class="col" x-text="c"></li>
+          </template>
+        </ul>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-outline-primary" type="button" @click="downloadCodes()">
+            <i class="bi bi-download"></i> Herunterladen (.txt)
+          </button>
+          <button class="btn btn-outline-secondary" type="button" @click="copy(codes.join('\n'))">
+            <i class="bi bi-clipboard"></i> Kopieren
+          </button>
+          <button class="btn btn-primary" type="button" @click="step = 'idle'; codes = []; load()">Fertig</button>
+        </div>
+      </div>
+    </template>
+
+    {# 4) Eingerichtet #}
+    <template x-if="status && status.enabled && step === 'idle'">
+      <div>
+        <p class="small mb-2">
+          <span class="badge text-bg-success"><i class="bi bi-check-circle"></i> aktiv</span>
+          <span class="text-muted ms-1" x-text="activeText()"></span>
+        </p>
+        <p class="small text-warning" x-show="status.recovery_left <= 2">
+          Nur noch wenige Wiederherstellungscodes — erzeuge neue.
+        </p>
+        <div class="d-flex flex-wrap gap-2 align-items-end">
+          <div class="form-floating" style="max-width: 220px;">
+            <input type="text" class="form-control font-monospace" id="mfa-manage-code" x-model="code"
+                   inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="123456">
+            <label for="mfa-manage-code">Code aus der App</label>
+          </div>
+          <button class="btn btn-outline-primary" type="button" @click="regenerate()" :disabled="busy">
+            Neue Codes erzeugen
+          </button>
+          <button class="btn btn-outline-danger" type="button" @click="disable()"
+                  :disabled="busy || status.required_for_me"
+                  :title="status.required_for_me ? 'Für dein Konto Pflicht' : ''">
+            Abschalten
+          </button>
+        </div>
+        <p class="small text-muted mt-2 mb-0" x-show="status.required_for_me">
+          Abschalten ist nicht möglich, solange die Zwei-Faktor-Anmeldung für dein Konto Pflicht ist.
+        </p>
+      </div>
+    </template>
+  </div>
+</div>
+<script>
+function twoFactorCard() {
+  return {
+    status: null, step: 'idle', setup: { qr: '', secret: '' }, codes: [],
+    password: '', code: '', busy: false, error: '',
+    async load() {
+      try {
+        const r = await HS.fetch('/api/v1/me/2fa');
+        if (r.ok) this.status = (await r.json()).data;
+      } catch (_) { /* Karte bleibt leer */ }
+    },
+    async call(url, method, json) {
+      this.error = ''; this.busy = true;
+      try {
+        const r = await HS.fetch(url, { method, json });
+        if (r.status === 204) return {};
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          if (r.status === 423) this.error = 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.';
+          else if (r.status === 401) this.error = 'Der Code stimmt nicht oder ist abgelaufen.';
+          else this.error = j.error?.message || 'Das hat nicht geklappt.';
+          return null;
+        }
+        return j.data || {};
+      } catch (_) {
+        this.error = 'Netzwerk-Fehler.';
+        return null;
+      } finally {
+        this.busy = false;
+      }
+    },
+    cleanCode() { return this.code.replace(/\s+/g, ''); },
+    async startSetup() {
+      const d = await this.call('/api/v1/me/2fa/setup', 'POST', { password: this.password || null });
+      this.password = '';
+      if (!d) return;
+      this.setup = d; this.code = ''; this.step = 'scan';
+    },
+    async cancelSetup() {
+      await this.call('/api/v1/me/2fa', 'DELETE', {});
+      this.step = 'idle'; this.setup = { qr: '', secret: '' };
+      await this.load();
+    },
+    async confirm() {
+      const d = await this.call('/api/v1/me/2fa/confirm', 'POST', { code: this.cleanCode() });
+      if (!d) return;
+      this.code = ''; this.setup = { qr: '', secret: '' };
+      this.codes = d.recovery_codes || []; this.step = 'codes';
+      await this.load();
+    },
+    async regenerate() {
+      if (!this.cleanCode()) { this.error = 'Bitte zuerst den Code aus der App eintragen.'; return; }
+      if (!confirm('Neue Wiederherstellungscodes erzeugen? Die alten werden ungültig.')) return;
+      const d = await this.call('/api/v1/me/2fa/recovery-codes', 'POST', { code: this.cleanCode() });
+      if (!d) return;
+      this.code = ''; this.codes = d.recovery_codes || []; this.step = 'codes';
+    },
+    async disable() {
+      if (!this.cleanCode()) { this.error = 'Bitte zuerst den Code aus der App eintragen.'; return; }
+      if (!confirm('Zwei-Faktor-Anmeldung abschalten?')) return;
+      const d = await this.call('/api/v1/me/2fa', 'DELETE', { code: this.cleanCode() });
+      if (!d) return;
+      this.code = '';
+      await this.load();
+    },
+    activeText() {
+      if (!this.status || !this.status.confirmed_at) return '';
+      let since = this.status.confirmed_at;
+      try { since = new Date(since).toLocaleDateString('de-DE'); } catch (_) {}
+      return 'seit ' + since + ' · noch ' + this.status.recovery_left + ' Wiederherstellungscodes';
+    },
+    copy(text) {
+      try { navigator.clipboard.writeText(text); } catch (_) {}
+    },
+    downloadCodes() {
+      const meta = JSON.parse(document.getElementById('hs-mfa-meta').textContent);
+      const head = 'Wiederherstellungscodes für ' + meta.app_name + (meta.email ? ' (' + meta.email + ')' : '');
+      const text = head + '\nJeder Code gilt einmal.\n\n' + this.codes.join('\n') + '\n';
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = 'wiederherstellungscodes.txt';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  };
+}
+</script>

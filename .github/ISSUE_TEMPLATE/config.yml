@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Sicherheitslücke melden
+    url: https://github.com/htmlshare-de/htmlshare/security/advisories/new
+    about: Bitte vertraulich melden, nicht als Issue (siehe SECURITY.md).
+  - name: Frage zu einer bestimmten Instanz
+    url: https://github.com/htmlshare-de/htmlshare/blob/main/docs/selfhosting/07-fehlersuche.md
+    about: Das Projekt betreibt keine Instanzen. Fragen zu Konto, Passwort oder Inhalten einer Schule gehen an deren Administration.

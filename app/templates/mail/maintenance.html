@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>{{ subject }}</title>
+</head>
+<body style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; color: #222; line-height: 1.5; max-width: 640px; margin: 0 auto; padding: 1.5em;">
+  <h2 style="color: #b58105; margin-top: 0;">{{ subject }}</h2>
+
+  <p>Hallo zusammen,</p>
+
+  <p>
+    {{ app_name }} wird für Wartungs- und Update-Arbeiten kurzzeitig nicht
+    erreichbar sein. Bitte plant euch entsprechend ein.
+  </p>
+
+  <table cellpadding="6" cellspacing="0" style="border-collapse: collapse; margin: 1em 0;">
+    <tr>
+      <td style="border: 1px solid #ddd; background: #f7f7f7;"><strong>Start</strong></td>
+      <td style="border: 1px solid #ddd;">{{ window_start_local }}</td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #ddd; background: #f7f7f7;"><strong>Ende</strong></td>
+      <td style="border: 1px solid #ddd;">{{ window_end_local }}</td>
+    </tr>
+  </table>
+
+  {% if note %}
+  <p><strong>Zusätzliche Hinweise:</strong></p>
+  <p style="white-space: pre-wrap;">{{ note }}</p>
+  {% endif %}
+
+  <p style="background: #fff3cd; padding: 0.75em 1em; border-left: 4px solid #b58105;">
+    <strong>Wichtig nach dem Update:</strong> Es kann vereinzelt zu Fehlern
+    kommen. Bitte meldet uns auftretende Probleme zurück — wir kümmern uns
+    schnellstmöglich darum.
+  </p>
+
+  <p>Vielen Dank für eure Geduld!</p>
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 2em 0 1em;">
+  <p style="color: #888; font-size: 0.85em;">
+    Diese Mail wurde an alle aktiven Nutzer:innen von {{ app_name }} verschickt.
+  </p>
+</body>
+</html>

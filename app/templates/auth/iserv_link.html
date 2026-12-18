@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Konten verbinden — {{ app_name }}{% endblock %}
+{% block body %}
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 460px; width: 100%;">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-1">Konten verbinden</h1>
+      <p class="text-muted small mb-4">
+        Zu <strong>{{ konto.email }}</strong> gibt es hier bereits ein Konto.
+        Bitte einmalig das bisherige Passwort eingeben — danach genügt für die
+        Anmeldung IServ.
+      </p>
+
+      <form
+        x-data="{ loading: false, error: '' }"
+        @submit.prevent="
+          loading = true;
+          error = '';
+          fetch('/api/v1/auth/iserv/link-confirm', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || ['',''])[1]
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({ password: $refs.password.value })
+          }).then(async r => {
+            if (r.ok) { location.href = '/dashboard'; return; }
+            const j = await r.json().catch(() => ({}));
+            error = j.error?.message || 'Verbinden fehlgeschlagen.';
+            loading = false;
+          }).catch(() => { error = 'Netzwerk-Fehler.'; loading = false; });
+        "
+      >
+        <div class="form-floating mb-3">
+          <input type="password" class="form-control" id="password" placeholder="Bisheriges Passwort"
+                 x-ref="password" required autofocus autocomplete="current-password">
+          <label for="password">Bisheriges Passwort</label>
+        </div>
+        <div class="alert alert-danger py-2" role="alert" x-show="error" x-text="error" x-cloak></div>
+        <button class="btn btn-primary w-100" type="submit" :disabled="loading">
+          <span x-show="!loading">Verbinden und anmelden</span>
+          <span x-show="loading">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            Verbinden …
+          </span>
+        </button>
+      </form>
+
+      <p class="text-muted small mt-3 mb-0">
+        Passwort vergessen? Dann hilft die Administration mit einem
+        Zurücksetzen-Link weiter.
+      </p>
+      <a class="small" href="/">Abbrechen</a>
+    </div>
+  </div>
+</main>
+{% endblock %}

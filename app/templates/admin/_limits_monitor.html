@@ -1,0 +1,241 @@
+{# Verlauf der Zugriffsgrenzen.
+   Eingebunden unter Admin → System (Superadmin, ``limits_full`` = true) und
+   unter „Meine Gruppe“ (Admin einer Gruppe, ohne Adressen). #}
+<div class="card mb-4" id="zugriffsgrenzen-verlauf" data-hs="limits-monitor"
+     x-data="limitsMonitor({{ 'true' if limits_full else 'false' }})" x-init="load()">
+  <div class="card-body">
+    <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+      <h2 class="h5 mb-0 me-auto"><i class="bi bi-graph-up"></i> Erreichte Zugriffsgrenzen</h2>
+      <div class="btn-group btn-group-sm" role="group" aria-label="Zeitraum">
+        <button type="button" class="btn" :class="range === '24h' ? 'btn-primary' : 'btn-outline-primary'"
+                @click="setRange('24h')" data-hs="limits-range-24h">24 Stunden</button>
+        <button type="button" class="btn" :class="range === '7d' ? 'btn-primary' : 'btn-outline-primary'"
+                @click="setRange('7d')" data-hs="limits-range-7d">7 Tage</button>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-secondary" @click="load()" title="Neu laden"
+              aria-label="Neu laden"><i class="bi bi-arrow-clockwise"></i></button>
+    </div>
+
+    <div class="alert alert-danger py-2 small" x-show="error" x-cloak x-text="error"></div>
+    <div class="alert alert-info py-2 small" x-show="data.observe_only" x-cloak data-hs="limits-observe-note">
+      <i class="bi bi-eye"></i> Die Grenzen stehen auf <strong>nur beobachten</strong>: Treffer werden
+      mitgeschrieben, aber niemand wird gesperrt.
+    </div>
+
+    <p class="small mb-2" x-show="loaded" x-cloak data-hs="limits-totals">
+      <strong x-text="data.total_hits"></strong> Treffer
+      im Zeitraum<template x-if="full"><span>, <strong x-text="data.total_near"></strong>-mal war eine Grenze
+      je Adresse zu 80&nbsp;% verbraucht</span></template>.
+      <span class="text-muted">Einträge bleiben <span x-text="data.retention_days"></span> Tage gespeichert.</span>
+    </p>
+    <p class="small text-muted" x-show="loaded && !data.total_hits && !data.total_near" x-cloak data-hs="limits-empty">
+      Im Zeitraum wurde keine Grenze erreicht.
+    </p>
+
+    <div style="position: relative; height: 220px;" x-show="loaded && (data.total_hits || data.total_near)" x-cloak>
+      <canvas x-ref="chart" role="img" aria-label="Erreichte Zugriffsgrenzen im Zeitverlauf"></canvas>
+    </div>
+
+    <template x-if="full && data.addresses.length">
+      <div class="mt-4">
+        <h3 class="h6">Adressen</h3>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0" data-hs="limits-addresses">
+            <thead>
+              <tr><th>Adresse</th><th class="text-end">Treffer</th><th class="text-end">fast</th>
+                <th>Einordnung</th><th>zuletzt</th><th></th></tr>
+            </thead>
+            <tbody>
+              <template x-for="a in data.addresses" :key="a.ip">
+                <tr>
+                  <td>
+                    <span class="font-monospace" x-text="a.ip"></span>
+                    <span class="badge text-bg-success ms-1" x-show="a.in_school_net">Schulnetz</span>
+                    <div class="small text-muted" x-show="a.groups.length" x-text="a.groups.join(', ')"></div>
+                  </td>
+                  <td class="text-end" x-text="a.hits"></td>
+                  <td class="text-end text-muted" x-text="a.near"></td>
+                  <td class="small">
+                    <div x-text="a.hint_text"></div>
+                    <div class="text-muted" x-show="a.limits.length" x-text="a.limits.join(' · ')"></div>
+                  </td>
+                  <td class="small text-nowrap" x-text="when(a.last_at)"></td>
+                  <td class="text-end text-nowrap">
+                    <div x-show="adding !== a.ip">
+                      <button type="button" class="btn btn-sm btn-outline-primary" x-show="!a.in_school_net && a.hint !== 'spray' && a.hint !== 'attack_part'"
+                              @click="adding = a.ip; addGroup = ''" data-hs="limits-add-net">Als Schulnetz eintragen</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary"
+                              @click="resetCounters({ ip: a.ip })" data-hs="limits-reset-ip">Sperre aufheben</button>
+                    </div>
+                    <div x-show="adding === a.ip" x-cloak>
+                    <div class="d-flex gap-1 justify-content-end">
+                      <select class="form-select form-select-sm w-auto" x-model="addGroup" x-show="groups.length"
+                              aria-label="Für welche Gruppe" data-hs="limits-add-group">
+                        <option value="">ganze Instanz</option>
+                        <template x-for="g in groups" :key="g.id">
+                          <option :value="g.id" x-text="g.name"></option>
+                        </template>
+                      </select>
+                      <button type="button" class="btn btn-sm btn-primary" @click="addNet(a.ip)"
+                              :disabled="busy" data-hs="limits-add-confirm">Eintragen</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary" @click="adding = null">Abbrechen</button>
+                    </div>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </template>
+
+    <template x-if="data.subjects.length">
+      <div class="mt-4">
+        <h3 class="h6">Betroffene Konten und Freigaben</h3>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0" data-hs="limits-subjects">
+            <thead>
+              <tr><th>Konto oder Freigabe</th><th class="text-end">Treffer</th><th class="text-end">Adressen</th>
+                <th>Einordnung</th><th>zuletzt</th><th></th></tr>
+            </thead>
+            <tbody>
+              <template x-for="s in data.subjects" :key="s.kind + ':' + s.ref">
+                <tr>
+                  <td>
+                    <span x-text="s.label"></span>
+                    <div class="small text-muted" x-show="full && s.group" x-text="s.group"></div>
+                  </td>
+                  <td class="text-end" x-text="s.hits"></td>
+                  <td class="text-end text-muted" x-text="s.addresses"></td>
+                  <td class="small">
+                    <div x-text="s.hint_text"></div>
+                    <div class="text-muted" x-text="s.limits.join(' · ')"></div>
+                  </td>
+                  <td class="small text-nowrap" x-text="when(s.last_at)"></td>
+                  <td class="text-end">
+                    <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap"
+                            @click="resetCounters({ subject_kind: s.kind, subject_ref: s.ref })"
+                            data-hs="limits-reset-subject">Sperre aufheben</button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </template>
+
+    <div class="alert alert-success py-2 small mt-3 mb-0" x-show="notice" x-cloak x-text="notice" data-hs="limits-notice"></div>
+  </div>
+</div>
+
+<script>
+function limitsMonitor(full) {
+  const COLORS = ['#0d6efd', '#dc3545', '#fd7e14', '#198754', '#6f42c1', '#20c997', '#d63384', '#0dcaf0', '#ffc107', '#6610f2', '#adb5bd'];
+  let chart = null;  // nicht im Alpine-Zustand: Chart.js verträgt den Proxy nicht
+  return {
+    full,
+    range: '24h',
+    loaded: false, busy: false, error: '', notice: '',
+    data: { series: [], limits: [], addresses: [], subjects: [], total_hits: 0, total_near: 0, observe_only: false, retention_days: 7 },
+    groups: [],
+    adding: null, addGroup: '',
+
+    async load() {
+      this.error = '';
+      const r = await HS.fetch('/api/v1/admin/throttle/events?range=' + this.range);
+      if (!r.ok) {
+        this.error = 'Der Verlauf konnte nicht geladen werden.';
+        return;
+      }
+      this.data = (await r.json()).data;
+      this.loaded = true;
+      if (this.full && !this.groups.length) {
+        const g = await HS.fetch('/api/v1/admin/groups');
+        if (g.ok) {
+          const d = (await g.json()).data || {};
+          this.groups = d.enabled ? (d.groups || []) : [];
+        }
+      }
+      this.$nextTick(() => this.draw());
+      if (window.HS.refreshLimitsBadge) window.HS.refreshLimitsBadge();
+    },
+    setRange(r) { this.range = r; this.load(); },
+
+    when(iso) {
+      if (!iso) return '';
+      return new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    },
+    slotLabel(iso) {
+      const d = new Date(iso);
+      const hour = d.toLocaleTimeString('de-DE', { hour: '2-digit' }).replace(' Uhr', '') + ' Uhr';
+      if (this.range === '24h') return hour;
+      return d.toLocaleDateString('de-DE', { weekday: 'short' }) + ' ' + hour;
+    },
+
+    draw() {
+      if (chart) { chart.destroy(); chart = null; }
+      const canvas = this.$refs.chart;
+      if (typeof Chart === 'undefined' || !canvas) return;
+      if (!this.data.total_hits && !this.data.total_near) return;
+      const series = this.data.series;
+      const datasets = this.data.limits.map((l, i) => ({
+        label: l.label,
+        data: series.map(s => s.hits[l.name] || 0),
+        backgroundColor: COLORS[i % (COLORS.length - 1)],
+        stack: 'hits',
+      }));
+      if (this.full && this.data.total_near) {
+        datasets.push({
+          label: 'fast erreicht (80 %)',
+          data: series.map(s => s.near || 0),
+          backgroundColor: COLORS[COLORS.length - 1],
+          stack: 'near',
+        });
+      }
+      chart = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: { labels: series.map(s => this.slotLabel(s.t)), datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } },
+          scales: {
+            x: { stacked: true, ticks: { maxRotation: 0, autoSkip: true } },
+            y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } },
+          },
+        },
+      });
+    },
+
+    async resetCounters(payload) {
+      this.busy = true; this.notice = ''; this.error = '';
+      const r = await HS.fetch('/api/v1/admin/throttle/reset', { method: 'POST', json: payload });
+      this.busy = false;
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        this.error = j.error?.message || 'Die Sperre konnte nicht aufgehoben werden.';
+        return;
+      }
+      this.notice = 'Sperre aufgehoben. Die Zähler beginnen neu.';
+    },
+
+    async addNet(ip) {
+      this.busy = true; this.notice = ''; this.error = '';
+      const group_id = this.addGroup === '' ? null : parseInt(this.addGroup, 10);
+      const r = await HS.fetch('/api/v1/admin/throttle/school-net', { method: 'POST', json: { ip, group_id } });
+      this.busy = false;
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        this.error = j.error?.message || 'Die Adresse konnte nicht eingetragen werden.';
+        return;
+      }
+      this.adding = null;
+      this.notice = ip + ' ist als Schulnetz eingetragen. Für diese Adresse gilt ab sofort der Faktor.';
+      await this.load();
+      window.dispatchEvent(new CustomEvent('hs-limits-changed'));
+    },
+  };
+}
+</script>

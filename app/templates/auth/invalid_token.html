@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Link ungültig — {{ app_name }}{% endblock %}
+{% block body %}
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 460px; width: 100%;">
+    <div class="card-body p-4 text-center">
+      <i class="bi bi-exclamation-triangle text-warning" style="font-size: 2.5rem;"></i>
+      <h1 class="h4 mt-3 mb-2">Link nicht mehr gültig</h1>
+      <p class="text-muted mb-4">
+        {% if kind == 'invite' %}
+        Diese Einladung wurde bereits verwendet oder ist abgelaufen. Bitte
+        bei der Schulleitung nach einer neuen Einladung fragen.
+        {% else %}
+        Dieser Passwort-Reset-Link wurde bereits verwendet oder ist abgelaufen.
+        Bitte bei der Schulleitung einen neuen Reset anfordern.
+        {% endif %}
+      </p>
+      <a class="btn btn-outline-secondary" href="/">Zur Startseite</a>
+    </div>
+  </div>
+</main>
+{% endblock %}

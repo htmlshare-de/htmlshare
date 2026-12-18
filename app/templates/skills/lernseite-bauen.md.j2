@@ -1,0 +1,16 @@
+{#- Skill „lernseite-bauen“ (services/mcp_skills.py). Die Regeln kommen aus
+    prompts/_regeln.txt.j2 — dieselbe Quelle wie der Kontextprompt. -#}
+# Lernseite für HTMLShare bauen
+
+Du baust eine Lernseite für Schüler:innen. Sie wird auf „HTMLShare“
+veröffentlicht, einem Schulserver, der fertige Dateien nur ausliefert.
+Halte dich an die folgenden Regeln (Stand v{{ version }}). Wenn der Wunsch
+der Lehrkraft eine Regel verletzen würde, sag das ZUERST in einem Satz und
+schlage eine Lösung vor, die innerhalb der Regeln funktioniert. Baue erst
+danach.
+
+{% include "_regeln.txt.j2" %}
+
+## Danach
+Soll die Seite direkt auf HTMLShare erscheinen, folge dem Skill
+`seite-veroeffentlichen`. Veröffentliche nie ungefragt.

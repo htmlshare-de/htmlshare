@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz: Hauptstädte Europas</title>
+<style>
+  body { font-family: system-ui, sans-serif; font-size: 18px; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #1f2933; background: #f8fafc; }
+  h1 { color: #1d4ed8; margin-bottom: .2rem; }
+  .karte { background: #fff; border: 1px solid #dbe2ea; border-radius: 14px; padding: 1.2rem 1.4rem; margin-top: 1rem; }
+  .frage { font-size: 1.35em; font-weight: 600; margin: .3rem 0 1rem; }
+  button { font: inherit; padding: .6rem 1rem; margin: .3rem .4rem .3rem 0; border-radius: 10px; border: 1px solid #94a3b8; background: #fff; cursor: pointer; }
+  button.richtig { background: #dcfce7; border-color: #16a34a; }
+  button.falsch { background: #fee2e2; border-color: #dc2626; }
+  #stand { color: #475569; }
+  #weiter { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+</style>
+</head>
+<body>
+<h1>Quiz: Hauptstädte Europas</h1>
+<p id="stand"></p>
+<div class="karte">
+  <div class="frage" id="frage"></div>
+  <div id="antworten"></div>
+  <p id="hinweis"></p>
+  <button id="weiter" hidden>Weiter</button>
+</div>
+<script>
+var fragen = [
+  ["Frankreich", "Paris", ["Lyon", "Marseille"]],
+  ["Spanien", "Madrid", ["Barcelona", "Sevilla"]],
+  ["Italien", "Rom", ["Mailand", "Neapel"]],
+  ["Polen", "Warschau", ["Krakau", "Danzig"]],
+  ["Österreich", "Wien", ["Salzburg", "Graz"]],
+  ["Schweden", "Stockholm", ["Göteborg", "Malmö"]],
+  ["Portugal", "Lissabon", ["Porto", "Faro"]],
+  ["Griechenland", "Athen", ["Thessaloniki", "Patras"]],
+  ["Niederlande", "Amsterdam", ["Rotterdam", "Utrecht"]],
+  ["Ungarn", "Budapest", ["Debrecen", "Szeged"]]
+];
+var nr = 0, punkte = 0;
+function zeige() {
+  var f = fragen[nr];
+  document.getElementById("stand").textContent = "Frage " + (nr + 1) + " von " + fragen.length + " · Punkte: " + punkte;
+  document.getElementById("frage").textContent = "Wie heißt die Hauptstadt von " + f[0] + "?";
+  document.getElementById("hinweis").textContent = "";
+  document.getElementById("weiter").hidden = true;
+  var box = document.getElementById("antworten");
+  box.textContent = "";
+  [f[1]].concat(f[2]).sort().forEach(function (stadt) {
+    var b = document.createElement("button");
+    b.textContent = stadt;
+    b.onclick = function () { pruefe(b, stadt === f[1]); };
+    box.appendChild(b);
+  });
+}
+function pruefe(knopf, richtig) {
+  if (!document.getElementById("weiter").hidden) return;
+  knopf.className = richtig ? "richtig" : "falsch";
+  if (richtig) punkte++;
+  document.getElementById("hinweis").textContent = richtig ? "Richtig!" : "Leider falsch. Richtig ist " + fragen[nr][1] + ".";
+  document.getElementById("weiter").hidden = false;
+}
+document.getElementById("weiter").onclick = function () {
+  nr++;
+  if (nr < fragen.length) { zeige(); return; }
+  document.getElementById("frage").textContent = "Geschafft! Du hast " + punkte + " von " + fragen.length + " Punkten.";
+  document.getElementById("antworten").textContent = "";
+  document.getElementById("hinweis").textContent = "";
+  document.getElementById("stand").textContent = "";
+  this.hidden = true;
+};
+zeige();
+</script>
+</body>
+</html>

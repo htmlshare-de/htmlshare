@@ -1,0 +1,29 @@
+{#- Gemeinsamer Rahmen der gestalteten Update-Infos (services/update_mails.py).
+    Tabellen und Inline-Styles, weil Mailprogramme kein CSS aus <style> sicher
+    anwenden. 600 px breit, auf dem Handy 100 %. Keine Bilder von außen.
+    ``F`` (Schriftangabe) kommt aus ``update_mails.render``. -#}
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>{{ subject }}</title>
+</head>
+<body style="margin:0;background:#eef1f5;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef1f5;"><tr><td align="center" style="padding:20px 10px;">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#fff;border-radius:14px;overflow:hidden;">
+
+<tr><td style="background:#0d6efd;background:linear-gradient(135deg,#0d6efd,#6f42c1);padding:28px 28px 24px;{{ F }}color:#fff;">
+  <div style="font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.85;">{{ app_name }} · Neu</div>
+  <div style="font-size:26px;font-weight:700;line-height:1.25;margin-top:6px;">{% block titel %}{{ subject }}{% endblock %}</div>
+  <div style="font-size:15px;line-height:1.5;margin-top:8px;opacity:.95;">{% block lead %}{% endblock %}</div>
+</td></tr>
+
+{% block inhalt %}{% endblock %}
+
+<tr><td style="background:#f7f8fa;padding:16px 28px;{{ F }}font-size:12px;line-height:1.5;color:#888;">
+{%- if on.feedback %}Etwas klappt nicht? Schreib uns über den Knopf „Feedback“ oben in {{ app_name }}.<br>{% endif %}
+Diese Mail ging an alle aktiven Nutzer:innen von {{ app_name }}.</td></tr>
+</table></td></tr></table>
+</body>
+</html>

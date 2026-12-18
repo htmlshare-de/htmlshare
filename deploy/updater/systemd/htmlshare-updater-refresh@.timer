@@ -1,0 +1,10 @@
+[Unit]
+Description=HTMLShare %i: Versionsliste stündlich aktualisieren
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1h
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

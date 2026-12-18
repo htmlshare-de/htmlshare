@@ -1,0 +1,807 @@
+{% extends "base.html" %}
+{% block title %}Benutzer — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" x-data="adminUsers()" x-init="loadUsers()">
+
+  <div class="d-flex align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 mb-0 me-auto"><i class="bi bi-people"></i> Benutzer</h1>
+    <select class="form-select form-select-sm" style="width:auto;" x-model="status" @change="loadUsers()">
+      <option value="all">Alle</option>
+      <option value="active">Aktiv</option>
+      <option value="inactive">Inaktiv</option>
+      <option value="pending">Einladung offen</option>
+      <option value="credentialless">Ohne Zugangsdaten</option>
+      <option value="expired">Abgelaufen</option>
+      <option value="deleted">Gelöscht</option>
+    </select>
+    {% if groups_can_all %}
+    <select class="form-select form-select-sm" style="width:auto;" x-model="groupFilter" @change="loadUsers()"
+            :disabled="showAll" data-hs="group-filter" aria-label="Gruppe">
+      {% for g in groups_list %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+    </select>
+    <div class="form-check mb-0">
+      <input class="form-check-input" type="checkbox" id="showAllUsers" x-model="showAll" @change="loadUsers()" data-hs="show-all-users">
+      <label class="form-check-label small" for="showAllUsers">Alle Benutzer anzeigen</label>
+    </div>
+    {% elif groups_enabled %}
+    <span class="badge text-bg-light border" data-hs="own-group">Gruppe: {{ own_group_name or "—" }}</span>
+    {% endif %}
+    <button class="btn btn-primary" @click="openInvite()"><i class="bi bi-person-plus"></i> Einladen</button>
+  </div>
+
+  <!-- Toast / Link-Fallback wenn SMTP nicht klappt -->
+  {# Wichtig: KEIN d-flex auf dem äußeren x-show-Element. Bootstrap's
+     `.d-flex { display: flex !important }` überschreibt sonst Alpine's
+     `style.display = none`, und die Box bleibt permanent sichtbar. #}
+  <div class="alert alert-warning" x-show="fallbackLink" x-cloak style="display:none;">
+    <div class="d-flex align-items-start">
+      <i class="bi bi-envelope-exclamation me-2 mt-1"></i>
+      <div class="flex-grow-1">
+        <template x-if="!fallbackQr && !fallbackHeld">
+          <span><strong>Mail konnte nicht verschickt werden.</strong> Bitte den folgenden Link manuell übermitteln:</span>
+        </template>
+        <template x-if="!fallbackQr && fallbackHeld">
+          <span data-hs="mail-held"><strong>Die Tagesgrenze für Mails ist erreicht.</strong>
+            Die Mail wurde nicht verschickt. Bitte gib den folgenden Link selbst weiter:</span>
+        </template>
+        <template x-if="fallbackQr">
+          <span><strong>Anmelde-Link für ein Konto ohne Zugangsdaten.</strong>
+            Die Person scannt den QR-Code oder öffnet den Link, legt E-Mail und
+            Passwort fest und ist danach wieder angemeldet. Der Link gilt einmal.</span>
+        </template>
+        <div class="mt-2" x-show="fallbackQr"><img :src="fallbackQr" alt="QR-Code des Anmelde-Links" width="180" height="180" class="border rounded bg-white p-1"></div>
+        <div class="input-group mt-2">
+          <input type="text" class="form-control font-monospace" :value="fallbackLink" readonly>
+          <button class="btn btn-outline-secondary" @click="navigator.clipboard.writeText(fallbackLink)">Kopieren</button>
+          <button class="btn btn-outline-secondary" @click="fallbackLink = null; fallbackQr = null; fallbackHeld = false">Schließen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Benutzer</th>
+            <th class="d-none d-md-table-cell">E-Mail</th>
+            <th class="d-mobile-hide">Rolle</th>
+            {% if groups_can_all %}<th class="d-mobile-hide">Gruppe</th>{% endif %}
+            <th class="d-mobile-hide">Status</th>
+            <th class="d-mobile-hide">Speicher</th>
+            <th class="d-mobile-hide">Erstellt</th>
+            <th class="text-end">Aktionen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="u in users" :key="u.id">
+            <tr :class="u.deleted_at ? 'text-muted' : ''">
+              <td class="text-break">
+                <strong x-text="u.display_name"></strong>
+                <span class="badge d-sm-none ms-1" :class="roleBadge(u.role)" x-text="roleLabel(u.role)"></span>
+                <span class="badge text-bg-dark d-sm-none ms-1" x-show="u.mfa_enabled">2FA</span>
+                <div class="d-md-none small text-muted" x-text="u.email || '—'"></div>
+              </td>
+              <td class="d-none d-md-table-cell text-break" x-text="u.email || '—'"></td>
+              <td class="d-mobile-hide">
+                <span class="badge" :class="roleBadge(u.role)" x-text="roleLabel(u.role)"></span>
+                <span class="badge text-bg-light border border-warning ms-1" x-show="u.has_own_permissions"
+                      data-hs="own-permissions" title="Rechte weichen von der Rolle ab">eigene Rechte</span>
+              </td>
+              {% if groups_can_all %}<td class="d-mobile-hide" x-text="u.group_name || '—'" data-hs="user-group"></td>{% endif %}
+              <td class="d-mobile-hide">
+                <span class="badge text-bg-danger" x-show="u.deleted_at">gelöscht</span>
+                <div class="small text-muted" x-show="u.deleted_at && u.purge_at" data-hs="purge-at">
+                  endgültig ab <span x-text="formatDate(u.purge_at)"></span>
+                </div>
+                <span class="badge text-bg-warning" x-show="!u.deleted_at && u.is_pending">Einladung offen</span>
+                <span class="badge text-bg-success" x-show="!u.deleted_at && !u.is_pending && u.is_active">aktiv</span>
+                <span class="badge text-bg-secondary" x-show="!u.deleted_at && !u.is_pending && !u.is_active && !u.expired_at">inaktiv</span>
+                <span class="badge text-bg-danger" x-show="!u.deleted_at && u.expired_at" data-hs="expired-badge">abgelaufen</span>
+                <div class="small text-muted" x-show="!u.deleted_at && u.expired_at && u.expiry_purge_at" data-hs="expiry-purge-at">
+                  Löschung am <span x-text="formatDate(u.expiry_purge_at)"></span>
+                </div>
+                <span class="badge text-bg-light border" x-show="!u.deleted_at && !u.expired_at && u.valid_until" data-hs="valid-until-badge"
+                      title="Befristetes Konto" x-text="'bis ' + formatDay(u.valid_until)"></span>
+                <span class="badge text-bg-warning" x-show="!u.deleted_at && u.is_credentialless"
+                      title="Selbst registriert ohne E-Mail/Passwort — Anmelden nur in der laufenden Sitzung">ohne Zugangsdaten</span>
+                <span class="badge text-bg-light border" x-show="u.signup_code_id"
+                      title="Über einen Einladungscode registriert">Einladungscode</span>
+                <span class="badge text-bg-info" x-show="u.is_iserv_linked"
+                      title="Anmeldung über IServ möglich">IServ</span>
+                <span class="badge text-bg-dark" x-show="u.mfa_enabled" data-hs="mfa-badge"
+                      title="Zwei-Faktor-Anmeldung für den Admin-Bereich eingerichtet"><i class="bi bi-shield-lock"></i> 2FA</span>
+                <span class="badge text-bg-light border border-dark" x-show="u.mfa_required && isStaff(u.role)"
+                      title="Zwei-Faktor-Anmeldung ist für dieses Konto Pflicht">2FA Pflicht</span>
+                <div class="small text-muted" data-hs="access-by" x-text="accessText(u)"></div>
+
+              </td>
+              <td class="d-mobile-hide" style="min-width: 9rem">
+                <div class="small text-nowrap">
+                  <span x-text="formatMb(u.storage_used_bytes)"></span> /
+                  <span x-text="u.storage_effective_mb"></span> MB
+                </div>
+                <div class="progress" style="height: 4px" role="progressbar"
+                     :aria-valuenow="usagePercent(u)" aria-valuemin="0" aria-valuemax="100">
+                  <div class="progress-bar" :class="usagePercent(u) >= 100 ? 'bg-danger' : (usagePercent(u) >= 90 ? 'bg-warning' : '')"
+                       :style="'width:' + Math.min(usagePercent(u), 100) + '%'"></div>
+                </div>
+                <span class="badge text-bg-light border mt-1" x-show="u.storage_mb === null"
+                      title="Folgt der Vorgabe aus den Einstellungen">Vorgabe</span>
+                <span class="badge text-bg-primary mt-1" x-show="u.storage_mb !== null"
+                      title="Eigener Wert, unabhängig von der Vorgabe">eigener Wert</span>
+              </td>
+              <td class="d-mobile-hide" x-text="formatDate(u.created_at)"></td>
+              <td class="text-end">
+                <div class="dropdown">
+                  <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown">
+                    <i class="bi bi-three-dots"></i>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-end">
+                    <li><button class="dropdown-item" @click="openEdit(u)" x-show="!u.deleted_at && mayManage(u)"><i class="bi bi-pencil"></i> Bearbeiten</button></li>
+                    <li><button class="dropdown-item" @click="openRights(u)" x-show="!u.deleted_at && mayEditRights(u)" data-hs="user-rights"><i class="bi bi-ui-checks-grid"></i> Rechte …</button></li>
+                    <li><button class="dropdown-item" @click="toggleRole(u)" x-show="!u.deleted_at && u.role !== 'superadmin' && isSuperadmin" data-hs="toggle-role"><i class="bi bi-shield"></i> <span x-text="u.role === 'admin' ? 'Zur Lehrkraft machen' : 'Zum Admin machen'"></span></button></li>
+                    <li><button class="dropdown-item" @click="toggleActive(u)" x-show="!u.deleted_at && !u.expired_at && mayManage(u)">
+                      <i class="bi" :class="u.is_active ? 'bi-pause-circle' : 'bi-play-circle'"></i>
+                      <span x-text="u.is_active ? 'Deaktivieren' : 'Aktivieren'"></span>
+                    </button></li>
+                    <li><button class="dropdown-item" @click="resetPassword(u)" x-show="!u.deleted_at && mayManage(u)">
+                      <i class="bi" :class="u.email ? 'bi-key' : 'bi-qr-code'"></i>
+                      <span x-text="u.email ? 'Passwort-Reset' : 'Anmelde-Link erzeugen'"></span>
+                    </button></li>
+                    <li><button class="dropdown-item" @click="resendInvite(u)" x-show="u.is_pending && !u.deleted_at"><i class="bi bi-envelope"></i> Einladung erneut</button></li>
+                    <li x-show="isStaff(u.role) && mayManage(u) && !u.deleted_at && (policyFor(u.role) !== 'off' || u.mfa_required)">
+                      <button class="dropdown-item" @click="toggleMfaRequired(u)" data-hs="mfa-required-toggle">
+                        <i class="bi" :class="u.mfa_required ? 'bi-toggle-on' : 'bi-toggle-off'"></i>
+                        <span x-text="u.mfa_required ? '2FA Pflicht aufheben' : '2FA Pflicht'"></span>
+                      </button>
+                    </li>
+                    <li x-show="u.mfa_enabled && u.id !== currentUserId && !u.deleted_at">
+                      <button class="dropdown-item" @click="resetMfa(u)" data-hs="mfa-reset">
+                        <i class="bi bi-shield-x"></i> 2FA zurücksetzen
+                      </button>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><button class="dropdown-item text-danger" @click="openDelete(u)" x-show="!u.deleted_at"><i class="bi bi-trash"></i> Löschen</button></li>
+                    <li><button class="dropdown-item" @click="restoreUser(u)" x-show="u.deleted_at" data-hs="user-restore"><i class="bi bi-arrow-counterclockwise"></i> Wiederherstellen</button></li>
+                    <li><button class="dropdown-item text-danger" @click="openPurge(u)" x-show="u.deleted_at && u.id !== currentUserId" data-hs="user-purge"><i class="bi bi-x-octagon"></i> Endgültig löschen …</button></li>
+                  </ul>
+                </div>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="users.length === 0">
+            <td colspan="{{ 8 if groups_can_all else 7 }}" class="text-center text-muted py-3">Keine Benutzer in dieser Ansicht.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Invite-Modal -->
+  {# :style statt x-show+inline: x-show entfernt nur die `display:none`-
+     Inline-Eigenschaft beim Zeigen, danach gilt Bootstraps `.modal`-Klasse
+     die selbst `display:none` setzt -> Modal bleibt unsichtbar. #}
+  <div class="modal" tabindex="-1" x-cloak
+       :style="inviteOpen ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Konto einladen</h5>
+          <button type="button" class="btn-close" @click="closeInvite()"></button>
+        </div>
+        <form @submit.prevent="submitInvite()">
+          <div class="modal-body">
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <div class="form-floating">
+                  <input type="text" class="form-control" x-model="invite.first_name" required>
+                  <label>Vorname</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-floating">
+                  <input type="text" class="form-control" x-model="invite.last_name" required>
+                  <label>Nachname</label>
+                </div>
+              </div>
+            </div>
+            <div class="form-floating mb-3">
+              <input type="email" class="form-control" x-model="invite.email" required>
+              <label>E-Mail</label>
+            </div>
+            <div class="form-floating mb-3">
+              <select class="form-select" x-model="invite.role">
+                <option value="teacher">Lehrkraft</option>
+                <option value="admin" x-show="isSuperadmin">Admin</option>
+                <option value="superadmin" x-show="isSuperadmin">Superadmin</option>
+              </select>
+              <label>Rolle</label>
+            </div>
+            <div class="form-text mt-n2 mb-3" x-show="!isSuperadmin" data-hs="admin-role-hint">
+              Admins ernennt nur ein Superadmin. Soll jemand Admin werden, wende dich an {{ admin_contact_hint }}.
+            </div>
+            {% if groups_can_all %}
+            <div class="form-floating mb-3">
+              <select class="form-select" x-model="invite.group_id" data-hs="invite-group">
+                {% for g in groups_list %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+              </select>
+              <label>Gruppe</label>
+            </div>
+            {% elif groups_enabled %}
+            <p class="small text-muted mb-3">Das Konto kommt in deine Gruppe <strong>{{ own_group_name or "—" }}</strong>.</p>
+            {% endif %}
+            <div class="mb-3" x-show="invite.role === 'superadmin'" x-cloak>
+              <label class="form-label small">Code aus deiner Authenticator-App</label>
+              <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"
+                     class="form-control" x-model="invite.mfa_code">
+              <div class="form-text">Superadmins dürfen alles — dafür ist ein frischer Code nötig.</div>
+            </div>
+            <div class="alert alert-danger py-2" x-show="invite.error" x-text="invite.error"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" @click="closeInvite()">Abbrechen</button>
+            <button type="submit" class="btn btn-primary" :disabled="invite.loading">
+              <span x-show="!invite.loading">Einladung senden</span>
+              <span x-show="invite.loading"><span class="spinner-border spinner-border-sm"></span> sende …</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit-Modal -->
+  <div class="modal" tabindex="-1" x-cloak
+       :style="editOpen ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">User bearbeiten</h5>
+          <button type="button" class="btn-close" @click="closeEdit()"></button>
+        </div>
+        <form @submit.prevent="submitEdit()">
+          <div class="modal-body">
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <div class="form-floating">
+                  <input type="text" class="form-control" x-model="edit.first_name" required maxlength="80">
+                  <label>Vorname</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-floating">
+                  <input type="text" class="form-control" x-model="edit.last_name" required maxlength="80">
+                  <label>Nachname</label>
+                </div>
+              </div>
+            </div>
+            <div class="form-floating mb-3">
+              <input type="email" class="form-control" x-model="edit.email" :required="edit.hadEmail">
+              <label>E-Mail (Login)</label>
+            </div>
+            <div class="form-floating mb-3">
+              <select class="form-select" x-model="edit.role">
+                <option value="teacher">Lehrkraft</option>
+                <option value="admin" x-show="isSuperadmin">Admin</option>
+                <option value="superadmin" x-show="isSuperadmin">Superadmin</option>
+              </select>
+              <label>Rolle</label>
+            </div>
+            <div class="form-text mt-n2 mb-3" x-show="!isSuperadmin" data-hs="admin-role-hint">
+              Admins ernennt nur ein Superadmin. Soll jemand Admin werden, wende dich an {{ admin_contact_hint }}.
+            </div>
+            <div class="mb-3" x-show="edit.role !== edit.orig_role && (edit.role === 'superadmin' || edit.orig_role === 'superadmin')" x-cloak>
+              <label class="form-label small">Code aus deiner Authenticator-App</label>
+              <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"
+                     class="form-control" x-model="edit.mfa_code">
+              <div class="form-text">Superadmins ernennen oder entlassen geht nur mit frischem Code.</div>
+            </div>
+            {% if groups_can_all %}
+            <div class="form-floating mb-3">
+              <select class="form-select" x-model="edit.group_id" data-hs="edit-group">
+                {% for g in groups_list %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+              </select>
+              <label>Gruppe</label>
+            </div>
+            <div class="form-text mb-3" x-show="edit.group_id !== edit.orig_group_id" x-cloak>
+              Das Konto wechselt die Gruppe. Seiten und zugestellte Sendungen bleiben erhalten;
+              im Postkorb sieht es künftig nur die neue Gruppe.
+            </div>
+            {% endif %}
+            <fieldset class="mb-3" data-hs="edit-storage">
+              <legend class="form-label small mb-1">
+                Speicherkontingent
+                <span class="text-muted">(belegt: <span x-text="formatMb(edit.used_bytes)"></span> MB)</span>
+              </legend>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" id="storageDefault" value="default" x-model="edit.storage_mode">
+                <label class="form-check-label" for="storageDefault">
+                  Vorgabe (<span x-text="edit.default_mb ?? '…'"></span> MB)
+                </label>
+              </div>
+              <div class="form-check d-flex align-items-center gap-2">
+                <input class="form-check-input" type="radio" id="storageCustom" value="custom" x-model="edit.storage_mode">
+                <label class="form-check-label" for="storageCustom">Eigener Wert:</label>
+                <input type="number" class="form-control form-control-sm" style="max-width: 7rem"
+                       min="0" max="10240" x-model.number="edit.storage_mb"
+                       :disabled="edit.storage_mode !== 'custom'" :required="edit.storage_mode === 'custom'"
+                       aria-label="Eigenes Kontingent in MB">
+                <span class="small">MB</span>
+              </div>
+              <div class="form-text text-warning" x-show="editBelowUsage()" x-cloak>
+                <i class="bi bi-exclamation-triangle"></i>
+                Weniger als bereits belegt: Die Seiten bleiben erhalten, neue Uploads werden abgelehnt.
+              </div>
+            </fieldset>
+            <div class="mb-3" x-show="edit.role !== 'superadmin'">
+              <label class="form-label small mb-1" for="editValidUntil">Konto gültig bis</label>
+              <input type="date" class="form-control" id="editValidUntil" style="max-width: 14rem"
+                     x-model="edit.valid_until" data-hs="edit-valid-until">
+              <div class="form-text">
+                Leer = unbefristet. Nach diesem Tag wird das Konto gesperrt und später gelöscht;
+                die Person kann noch eine Sicherung herunterladen.
+              </div>
+              <div class="form-text text-danger" x-show="edit.expired" x-cloak>
+                <i class="bi bi-calendar-x"></i>
+                Dieses Konto ist abgelaufen. Ein neues Datum (oder ein leeres Feld) macht es wieder aktiv.
+              </div>
+            </div>
+            <div class="alert alert-danger py-2" x-show="edit.error" x-text="edit.error"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" @click="closeEdit()">Abbrechen</button>
+            <button type="submit" class="btn btn-primary" :disabled="edit.loading">
+              <span x-show="!edit.loading">Speichern</span>
+              <span x-show="edit.loading"><span class="spinner-border spinner-border-sm"></span> speichere …</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Löschen (Stufe 1: Papierkorb) -->
+  <div class="modal" tabindex="-1" x-cloak data-hs="delete-modal"
+       :style="del.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Konto löschen</h5>
+          <button type="button" class="btn-close" @click="del.open = false"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2"><strong x-text="del.user?.display_name"></strong> wird gesperrt und kommt in den Papierkorb.</p>
+          <ul class="small mb-2">
+            <li>Freigaben sind ab sofort nicht mehr erreichbar.</li>
+            <li>Sitzungen und API-Tokens enden, offene Sendungen im Postkorb werden geschlossen.</li>
+            <li>Seiten, Dateien und Eingaben bleiben <span x-text="trashDays"></span> Tage erhalten. In dieser Zeit kannst du das Konto wiederherstellen.</li>
+            <li>Danach wird es mit allen Daten endgültig gelöscht.</li>
+          </ul>
+          <div class="alert alert-danger py-2" x-show="del.error" x-text="del.error"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="del.open = false">Abbrechen</button>
+          <button type="button" class="btn btn-danger" @click="submitDelete()" :disabled="del.loading">
+            <i class="bi bi-trash"></i> In den Papierkorb
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Endgültig löschen (Stufe 2) -->
+  <div class="modal" tabindex="-1" x-cloak data-hs="purge-modal"
+       :style="purge.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title text-danger">Konto endgültig löschen</h5>
+          <button type="button" class="btn-close" @click="purge.open = false"></button>
+        </div>
+        <form @submit.prevent="submitPurge()">
+          <div class="modal-body">
+            <div x-show="!purge.preview && !purge.error" class="text-muted"><span class="spinner-border spinner-border-sm"></span> lade …</div>
+            <template x-if="purge.preview">
+              <div>
+                <p class="mb-2">Mit <strong x-text="purge.preview.display_name"></strong> wird gelöscht:</p>
+                <ul class="small mb-2" data-hs="purge-counts">
+                  <li><span x-text="purge.preview.pages"></span> Seiten mit <span x-text="purge.preview.page_versions"></span> Versionen (<span x-text="formatMb(purge.preview.storage_bytes)"></span> MB)</li>
+                  <li><span x-text="purge.preview.folders"></span> Ordner, <span x-text="purge.preview.tags"></span> Tags, <span x-text="purge.preview.shares"></span> Freigaben</li>
+                  <li><span x-text="purge.preview.responses"></span> gespeicherte Eingaben von Schüler:innen<span x-show="purge.preview.scorm_attempts">, <span x-text="purge.preview.scorm_attempts"></span> SCORM-Versuche</span></li>
+                  <li x-show="purge.preview.links"><span x-text="purge.preview.links"></span> Links in der Linksammlung</li>
+                  <li><span x-text="purge.preview.backups"></span> Sicherungen (<span x-text="formatMb(purge.preview.backup_bytes)"></span> MB)</li>
+                  <li x-show="purge.preview.transfers_pending_sent || purge.preview.transfers_pending_received">
+                    <span x-text="purge.preview.transfers_pending_sent + purge.preview.transfers_pending_received"></span> offene Sendungen im Postkorb</li>
+                  <li>Zwei-Faktor-Daten, API-Tokens und Verbindungen; im Audit-Log werden Name, E-Mail und Browser entfernt.</li>
+                </ul>
+                <p class="small text-muted mb-2">Angenommene Sendungen bleiben bei den Kolleg:innen, die sie angenommen haben.
+                  Sicherungen des Servers (Datenbank-Dumps) enthalten das Konto noch, bis sie ablaufen.</p>
+                <div class="alert alert-warning py-2 small mb-2"><i class="bi bi-exclamation-triangle"></i> Das lässt sich nicht rückgängig machen.</div>
+                <label class="form-label small" for="purgeConfirm">Zum Bestätigen <code x-text="purge.preview.confirm_label"></code> eingeben:</label>
+                <input type="text" class="form-control" id="purgeConfirm" x-model="purge.confirm" autocomplete="off" data-hs="purge-confirm">
+              </div>
+            </template>
+            <div class="alert alert-danger py-2 mt-2" x-show="purge.error" x-text="purge.error"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" @click="purge.open = false">Abbrechen</button>
+            <button type="submit" class="btn btn-danger" :disabled="purge.loading || !purgeConfirmed()" data-hs="purge-submit">
+              <i class="bi bi-x-octagon"></i> Endgültig löschen
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <!-- Rechte je Konto (ADR 0009) -->
+  <div class="modal" tabindex="-1" x-cloak data-hs="rights-modal"
+       :style="rights.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Rechte von <span x-text="rights.user?.display_name"></span></h5>
+          <button type="button" class="btn-close" @click="rights.open = false"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">
+            „Wie Rolle“ folgt der Matrix unter Berechtigungen (Rolle
+            <strong x-text="roleLabel(rights.user?.role)"></strong>). „An“ oder „Aus“ gilt nur für dieses Konto.
+          </p>
+          <div class="alert alert-danger py-2" x-show="rights.error" x-text="rights.error"></div>
+          <template x-for="g in rightsGroups" :key="g.key">
+            <div class="mb-3" x-show="rights.items.some(i => i.group === g.key && i.grantable && !i.locked)">
+              <h6 x-text="g.label"></h6>
+              <table class="table table-sm align-middle mb-0">
+                <tbody>
+                  <template x-for="i in rights.items.filter(i => i.group === g.key && i.grantable && !i.locked)" :key="i.key">
+                    <tr>
+                      <td>
+                        <span x-text="i.label"></span>
+                        <span class="small text-muted" x-show="!i.available">(auf dieser Instanz aus)</span>
+                        <span class="small text-danger" x-show="i.group_denied" data-hs="right-group-denied">(für die Gruppe gesperrt)</span>
+                      </td>
+                      <td class="text-end text-nowrap">
+                        <div class="btn-group btn-group-sm" role="group">
+                          <button type="button" class="btn" :class="i.override === null ? 'btn-secondary' : 'btn-outline-secondary'"
+                                  @click="setRight(i, null)" x-text="'wie Rolle (' + (i.role_default ? 'an' : 'aus') + ')'"></button>
+                          <button type="button" class="btn" :class="i.override === true ? 'btn-success' : 'btn-outline-success'"
+                                  @click="setRight(i, true)" :disabled="i.group_denied">an</button>
+                          <button type="button" class="btn" :class="i.override === false ? 'btn-danger' : 'btn-outline-danger'"
+                                  @click="setRight(i, false)">aus</button>
+                        </div>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </template>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="rights.open = false; loadUsers()">Schließen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+function adminUsers() {
+  return {
+    users: [], status: 'all', fallbackLink: null, fallbackQr: null, fallbackHeld: false,
+    currentUserId: {{ user.id | int }},
+    // Bei „off“ wirkt die Pflicht je Konto nicht und das Profil bietet keine
+    // Einrichtung an — dann wird sie gar nicht erst angeboten.
+    mfaPolicy: {{ admin_2fa_policy | tojson }},
+    superadminPolicy: {{ superadmin_2fa_policy | tojson }},
+    isSuperadmin: {{ 'true' if is_superadmin else 'false' }},
+    // Gruppen (ADR 0010): Filter und Auswahl nur für Konten, die alle Gruppen sehen.
+    canAllGroups: {{ 'true' if groups_can_all else 'false' }},
+    ownGroup: {{ (own_group_id or '') | string | tojson }},
+    groupFilter: {{ (own_group_id or '') | string | tojson }},
+    showAll: {{ 'true' if groups_can_all and not own_group_id else 'false' }},
+    canAdminRights: {{ 'true' if can('system.permissions') else 'false' }},
+    canTeacherRights: {{ 'true' if can('admin.user_permissions') else 'false' }},
+    rights: { open: false, user: null, items: [], error: '' },
+    rightsGroups: [
+      { key: 'feature', label: 'Funktionen' },
+      { key: 'api', label: 'API-Tokens' },
+      { key: 'admin', label: 'Verwaltung' },
+    ],
+    inviteOpen: false, invite: { first_name: '', last_name: '', email: '', role: 'teacher', mfa_code: '', loading: false, error: '' },
+    trashDays: {{ trash_days | int }},
+    del: { open: false, user: null, loading: false, error: '' },
+    purge: { open: false, user: null, preview: null, confirm: '', loading: false, error: '' },
+    editOpen: false, edit: { id: null, first_name: '', last_name: '', email: '', role: 'teacher', loading: false, error: '' },
+
+    roleLabel(r) { return { superadmin: 'Superadmin', admin: 'Admin', teacher: 'Lehrkraft' }[r] || r; },
+    roleBadge(r) { return { superadmin: 'text-bg-danger', admin: 'text-bg-primary' }[r] || 'text-bg-secondary'; },
+    isStaff(r) { return r === 'admin' || r === 'superadmin'; },
+    policyFor(r) { return r === 'superadmin' ? this.superadminPolicy : this.mfaPolicy; },
+    // Superadmin- und Admin-Konten verwaltet nur ein Superadmin (das eigene
+    // Konto bleibt bearbeitbar); der Server prüft dasselbe.
+    mayManage(u) { return this.isSuperadmin || !u.superadmin_only; },
+    accessText(u) {
+      const by = u.access_by ? ' ' + u.access_by : '';
+      if (u.access_kind === 'admin') return 'Zugang durch' + (by || ' ein Admin-Konto');
+      if (u.access_kind === 'code') return 'Zugang über Einladungscode' + (u.access_by ? ' von ' + u.access_by : '');
+      if (u.access_kind === 'iserv') return 'Zugang über IServ (selbst angelegt)';
+      return 'Zugang: nicht erfasst';
+    },
+    mayEditRights(u) {
+      if (u.id === this.currentUserId || u.role === 'superadmin') return false;
+      return u.role === 'admin' ? this.canAdminRights : this.canTeacherRights;
+    },
+    async openRights(u) {
+      this.rights = { open: true, user: u, items: [], error: '' };
+      const r = await HS.fetch(`/api/v1/admin/users/${u.id}/permissions`);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { this.rights.error = j.error?.message || 'Laden fehlgeschlagen.'; return; }
+      this.rights.items = j.data.items;
+    },
+    async setRight(item, granted) {
+      this.rights.error = '';
+      const r = await HS.fetch(`/api/v1/admin/users/${this.rights.user.id}/permissions`, {
+        method: 'PUT', json: { key: item.key, granted },
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { this.rights.error = j.error?.message || 'Speichern fehlgeschlagen.'; return; }
+      this.rights.items = j.data.items;
+    },
+
+    async loadUsers() {
+      const group = this.canAllGroups ? '&group=' + (this.showAll ? 'all' : this.groupFilter) : '';
+      const r = await HS.fetch('/api/v1/admin/users?status=' + this.status + group);
+      const j = await r.json();
+      this.users = j.data;
+    },
+
+    openInvite() {
+      this.invite = { first_name: '', last_name: '', email: '', role: 'teacher', mfa_code: '', loading: false, error: '',
+                      group_id: this.showAll ? this.ownGroup : this.groupFilter };
+      this.inviteOpen = true;
+    },
+    closeInvite() { this.inviteOpen = false; },
+
+    async submitInvite() {
+      this.invite.loading = true; this.invite.error = '';
+      try {
+        const r = await HS.fetch('/api/v1/admin/users', {
+          method: 'POST',
+          json: {
+            first_name: this.invite.first_name, last_name: this.invite.last_name,
+            email: this.invite.email, role: this.invite.role, mode: 'invite',
+            ...(this.invite.role === 'superadmin' ? { mfa_code: (this.invite.mfa_code || '').trim() } : {}),
+            ...(this.canAllGroups && this.invite.group_id ? { group_id: parseInt(this.invite.group_id, 10) } : {}),
+          },
+        });
+        const j = await r.json();
+        if (!r.ok) { this.invite.error = j.error?.message || 'Fehler.'; return; }
+        if (!j.data.mail_sent && j.data.invite_link) {
+          this.fallbackLink = j.data.invite_link;
+          this.fallbackHeld = !!j.data.mail_held;
+        }
+        this.closeInvite();
+        await this.loadUsers();
+      } finally {
+        this.invite.loading = false;
+      }
+    },
+
+    openEdit(u) {
+      this.edit = {
+        id: u.id,
+        first_name: u.first_name || '',
+        last_name: u.last_name || '',
+        email: u.email || '',
+        hadEmail: !!u.email,
+        role: u.role || 'teacher',
+        orig_role: u.role || 'teacher',
+        mfa_code: '',
+        storage_mode: u.storage_mb === null ? 'default' : 'custom',
+        storage_mb: u.storage_mb ?? u.storage_effective_mb,
+        used_bytes: u.storage_used_bytes || 0,
+        default_mb: u.storage_default_mb ?? null,
+        valid_until: u.valid_until || '',
+        orig_valid_until: u.valid_until || '',
+        expired: !!u.expired_at,
+        group_id: u.group_id ? String(u.group_id) : '',
+        orig_group_id: u.group_id ? String(u.group_id) : '',
+        loading: false, error: '',
+      };
+      this.editOpen = true;
+    },
+    editBelowUsage() {
+      const mb = this.edit.storage_mode === 'custom' ? this.edit.storage_mb : this.edit.default_mb;
+      return Number.isFinite(mb) && this.edit.used_bytes > mb * 1024 * 1024;
+    },
+    formatMb(bytes) {
+      return ((bytes || 0) / (1024 * 1024)).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+    },
+    usagePercent(u) {
+      if (!u.storage_effective_mb) return u.storage_used_bytes ? 100 : 0;
+      return Math.round((u.storage_used_bytes || 0) / (u.storage_effective_mb * 1024 * 1024) * 100);
+    },
+    closeEdit() { this.editOpen = false; },
+
+    async submitEdit() {
+      this.edit.loading = true; this.edit.error = '';
+      try {
+        const body = {
+          first_name: this.edit.first_name.trim(),
+          last_name: this.edit.last_name.trim(),
+        };
+        if (this.edit.role !== this.edit.orig_role) {
+          body.role = this.edit.role;
+          if (this.edit.role === 'superadmin' || this.edit.orig_role === 'superadmin') {
+            body.mfa_code = (this.edit.mfa_code || '').trim();
+          }
+        }
+        if (this.edit.storage_mode === 'default') body.storage_default = true;
+        else body.storage_mb = parseInt(this.edit.storage_mb, 10);
+        // Ablaufdatum nur mitschicken, wenn es sich geändert hat — ein
+        // unverändert abgelaufenes Konto bliebe sonst am alten Datum hängen.
+        if (this.edit.role !== 'superadmin' && this.edit.valid_until !== this.edit.orig_valid_until) {
+          if (this.edit.valid_until) body.valid_until = this.edit.valid_until;
+          else body.valid_until_clear = true;
+        }
+        if (this.canAllGroups && this.edit.group_id && this.edit.group_id !== this.edit.orig_group_id) {
+          body.group_id = parseInt(this.edit.group_id, 10);
+        }
+        // Konten ohne Zugangsdaten haben keine E-Mail — leer heißt „unverändert“.
+        if (this.edit.email.trim()) body.email = this.edit.email.trim();
+        const r = await HS.fetch(`/api/v1/admin/users/${this.edit.id}`, {
+          method: 'PUT', json: body,
+        });
+        if (!r.ok) {
+          const j = await r.json().catch(() => ({}));
+          this.edit.error = j.error?.message || 'Speichern fehlgeschlagen.';
+          return;
+        }
+        this.closeEdit();
+        await this.loadUsers();
+      } finally {
+        this.edit.loading = false;
+      }
+    },
+
+    async toggleRole(u) {
+      if (u.role === 'superadmin') return;
+      const next = u.role === 'admin' ? 'teacher' : 'admin';
+      if (!confirm(`${u.display_name} zur Rolle „${this.roleLabel(next)}“ machen?`)) return;
+      const r = await HS.fetch(`/api/v1/admin/users/${u.id}`, { method: 'PUT', json: { role: next } });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        return alert(j.error?.message || 'Fehler.');
+      }
+      await this.loadUsers();
+    },
+
+    async toggleActive(u) {
+      if (u.is_active && !confirm(`${u.display_name} deaktivieren? Freigaben sind dann nicht mehr erreichbar, Sitzungen und API-Tokens enden.`)) return;
+      const r = await HS.fetch(`/api/v1/admin/users/${u.id}`, { method: 'PUT', json: { is_active: !u.is_active } });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        return alert(j.error?.message || 'Fehler.');
+      }
+      await this.loadUsers();
+    },
+
+    async resetPassword(u) {
+      const frage = u.email
+        ? `Passwort-Reset für ${u.display_name} auslösen?`
+        : `Anmelde-Link für ${u.display_name} erzeugen?`;
+      if (!confirm(frage)) return;
+      const r = await HS.fetch(`/api/v1/admin/users/${u.id}/reset`, { method: 'POST' });
+      const j = await r.json();
+      if (!j.data?.mail_sent && j.data?.reset_link) {
+        this.fallbackLink = j.data.reset_link;
+        this.fallbackQr = j.data.reset_qr || null;
+        this.fallbackHeld = !!j.data.mail_held;
+      } else {
+        alert('Reset-Mail wurde verschickt.');
+      }
+    },
+
+    async resendInvite(u) {
+      const r = await HS.fetch(`/api/v1/admin/users/${u.id}/invite/resend`, { method: 'POST' });
+      const j = await r.json();
+      if (!j.data?.mail_sent && j.data?.invite_link) {
+        this.fallbackLink = j.data.invite_link;
+        this.fallbackHeld = !!j.data.mail_held;
+      } else {
+        alert('Einladung wurde erneut verschickt.');
+      }
+    },
+
+    async toggleMfaRequired(u) {
+      const next = !u.mfa_required;
+      const frage = next
+        ? `Zwei-Faktor-Anmeldung für ${u.display_name} zur Pflicht machen? Ohne Einrichtung kommt das Konto dann nicht mehr in den Admin-Bereich.`
+        : `Pflicht zur Zwei-Faktor-Anmeldung für ${u.display_name} aufheben?`;
+      if (!confirm(frage)) return;
+      const r = await HS.fetch(`/api/v1/admin/users/${u.id}`, { method: 'PUT', json: { mfa_required: next } });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        return alert(j.error?.message || 'Fehler.');
+      }
+      await this.loadUsers();
+    },
+
+    async resetMfa(u) {
+      if (!confirm(`Zwei-Faktor-Anmeldung von ${u.display_name} zurücksetzen? Secret und Wiederherstellungscodes werden gelöscht; das Konto muss sie neu einrichten.`)) return;
+      const r = await HS.fetch(`/api/v1/admin/users/${u.id}/2fa`, { method: 'DELETE' });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        return alert(j.error?.message || 'Fehler.');
+      }
+      await this.loadUsers();
+    },
+
+    openDelete(u) { this.del = { open: true, user: u, loading: false, error: '' }; },
+
+    async submitDelete() {
+      this.del.loading = true; this.del.error = '';
+      try {
+        const r = await HS.fetch(`/api/v1/admin/users/${this.del.user.id}`, { method: 'DELETE' });
+        if (!r.ok) {
+          const j = await r.json().catch(() => ({}));
+          this.del.error = j.error?.message || 'Fehler.';
+          return;
+        }
+        this.del.open = false;
+        await this.loadUsers();
+      } finally {
+        this.del.loading = false;
+      }
+    },
+
+    async restoreUser(u) {
+      if (!confirm(`${u.display_name} wiederherstellen? Seiten und Freigaben sind dann wieder erreichbar. API-Tokens bleiben beendet.`)) return;
+      const r = await HS.fetch(`/api/v1/admin/users/${u.id}/restore`, { method: 'POST' });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        return alert(j.error?.message || 'Fehler.');
+      }
+      await this.loadUsers();
+    },
+
+    async openPurge(u) {
+      this.purge = { open: true, user: u, preview: null, confirm: '', loading: false, error: '' };
+      const r = await HS.fetch(`/api/v1/admin/users/${u.id}/purge-preview`);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { this.purge.error = j.error?.message || 'Fehler.'; return; }
+      this.purge.preview = j.data;
+    },
+
+    purgeConfirmed() {
+      const p = this.purge.preview;
+      return !!p && this.purge.confirm.trim().toLowerCase() === p.confirm_label.trim().toLowerCase();
+    },
+
+    async submitPurge() {
+      if (!this.purgeConfirmed()) return;
+      this.purge.loading = true; this.purge.error = '';
+      try {
+        const r = await HS.fetch(`/api/v1/admin/users/${this.purge.user.id}/purge`, {
+          method: 'POST', json: { confirm: this.purge.confirm },
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { this.purge.error = j.error?.message || 'Fehler.'; return; }
+        this.purge.open = false;
+        await this.loadUsers();
+      } finally {
+        this.purge.loading = false;
+      }
+    },
+
+    formatDay(d) { if (!d) return ''; const [y, m, t] = d.split('-'); return `${t}.${m}.${y}`; },
+    formatDate(iso) { if (!iso) return '—'; try { return new Date(iso).toLocaleDateString('de-DE'); } catch { return iso; } },
+  };
+}
+</script>
+{% endblock %}

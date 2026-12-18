@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Eigener Stand</title></head>
+<body>
+<h1>Seite, die ihren Stand selbst speichert</h1>
+<p>Punkte: <strong id="punkte">0</strong></p>
+<button id="plus">Richtig beantwortet</button>
+<script>
+// Baustein aus der Kurzanleitung: mit HTMLShare auf dem Server, sonst lokal.
+(async function () {
+  const store = window.HTMLShare ?? {
+    load: async () => JSON.parse(localStorage.getItem('stand') || 'null'),
+    save: async (s) => localStorage.setItem('stand', JSON.stringify(s)),
+    submit: async () => {}
+  };
+  const stand = (await store.load()) ?? { punkte: 0 };
+  const zeige = () => { document.getElementById('punkte').textContent = stand.punkte; };
+  zeige();
+  document.getElementById('plus').onclick = () => { stand.punkte++; zeige(); store.save(stand); };
+})();
+</script>
+</body></html>

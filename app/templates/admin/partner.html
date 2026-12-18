@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+{% block title %}Partner-Apps — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" style="max-width: 1000px;" x-data="adminPartner()" x-init="load()" data-hs="admin-partner">
+  <h1 class="h3 mb-3"><i class="bi bi-plug"></i> Partner-Apps</h1>
+
+  <p class="text-muted">
+    Partner-Apps wie das Autorentool Scormit senden SCORM-Pakete direkt in das Konto einer
+    Lehrkraft — als neue, <strong>nicht öffentliche</strong> Seite oder als neue Version einer
+    Seite, die sie selbst angelegt haben. Eine Partner-App darf für eine Person erst senden,
+    wenn hier ihre Zuordnung bestätigt ist. Lesen, Löschen oder Freigeben kann sie nichts.
+  </p>
+
+  {% if not partner_enabled %}
+  <div class="alert alert-info" data-hs="partner-disabled">
+    <i class="bi bi-info-circle"></i>
+    Partner-Apps sind auf dieser Instanz ausgeschaltet. Einschalten kann ein Superadmin unter
+    {% if can("system.settings") %}<a href="/admin/system">System → API-Tokens</a>{% else %}System → API-Tokens{% endif %}
+    („Partner-Apps erlauben“, wirkt nur zusammen mit „API-Tokens erlauben“).
+    Bestehende Partner-Apps und Zuordnungen bleiben gespeichert.
+  </div>
+  {% endif %}
+
+  {% if can("system.partner_apps") %}
+  <!-- Neuer bzw. erneuerter Schlüssel: genau einmal sichtbar -->
+  <div class="alert alert-success" x-show="newKey" x-cloak style="display:none;" data-hs="partner-new-key">
+    <strong><i class="bi bi-check-circle"></i> Schlüssel für „<span x-text="newKeyFor"></span>“</strong>
+    <div>Jetzt kopieren und in der Partner-App eintragen — er wird nicht noch einmal angezeigt.</div>
+    <div class="input-group mt-2">
+      <input type="text" class="form-control font-monospace" :value="newKey" readonly>
+      <button class="btn btn-outline-secondary" @click="navigator.clipboard.writeText(newKey)">
+        <i class="bi bi-clipboard"></i> Kopieren
+      </button>
+      <button class="btn btn-outline-secondary" @click="newKey = null">Schließen</button>
+    </div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-header d-flex align-items-center">
+      <span class="me-auto"><i class="bi bi-boxes"></i> Partner-Apps</span>
+      <button class="btn btn-sm btn-primary" @click="openCreate()"><i class="bi bi-plus-lg"></i> Neue Partner-App</button>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th class="d-mobile-hide">Schlüssel</th>
+            <th class="d-mobile-hide">Darf</th>
+            <th>Gültig bis</th>
+            <th>Status</th>
+            <th class="d-mobile-hide">Zuordnungen</th>
+            <th class="text-end">Aktionen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="a in apps" :key="a.id">
+            <tr>
+              <td><strong x-text="a.name"></strong>
+                <div class="small text-muted" x-text="a.last_used_at ? 'zuletzt genutzt ' + fmt(a.last_used_at) : 'noch nie genutzt'"></div></td>
+              <td class="d-mobile-hide font-monospace small" x-text="a.key_prefix + '…'"></td>
+              <td class="d-mobile-hide small">
+                <template x-for="act in a.actions" :key="act"><div x-text="actionLabel(act)"></div></template>
+              </td>
+              <td x-text="fmtDate(a.expires_at)"></td>
+              <td><span class="badge" :class="badge(a.status)" x-text="statusText(a.status)"></span></td>
+              <td class="d-mobile-hide small" x-text="a.links_confirmed + ' bestätigt, ' + a.links_pending + ' offen'"></td>
+              <td class="text-end text-nowrap">
+                <template x-if="a.status !== 'revoked'">
+                  <span>
+                    <button class="btn btn-sm btn-outline-secondary" @click="openEdit(a)" title="Bearbeiten / verlängern"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-sm btn-outline-warning" @click="rotate(a)" title="Schlüssel erneuern"><i class="bi bi-arrow-repeat"></i></button>
+                    <button class="btn btn-sm btn-outline-danger" @click="revoke(a)" title="Widerrufen"><i class="bi bi-x-circle"></i></button>
+                  </span>
+                </template>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="apps.length === 0"><td colspan="7" class="text-muted small">Noch keine Partner-App.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-body small text-muted border-top">
+      <strong>Schlüssel erneuern</strong> bei Verdacht auf einen Leak: Der alte Schlüssel gilt sofort nicht mehr,
+      Zuordnungen und Seiten bleiben. <strong>Widerrufen</strong> ist endgültig und trennt alle Zuordnungen.
+    </div>
+  </div>
+
+  <!-- Anlegen / Bearbeiten -->
+  <div class="modal" tabindex="-1" x-cloak data-hs="partner-form"
+       :style="formOpen ? 'display:block;background:rgba(0,0,0,.4);' : 'display:none'">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" x-text="form.id ? 'Partner-App bearbeiten' : 'Neue Partner-App'"></h5>
+          <button type="button" class="btn-close" @click="formOpen = false"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Name</label>
+            <input type="text" class="form-control" maxlength="100" x-model="form.name" placeholder="z. B. Scormit">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Darf</label>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="actCreate" value="scorm:create" x-model="form.actions">
+              <label class="form-check-label" for="actCreate">Neue SCORM-Seite anlegen</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="actUpdate" value="scorm:update" x-model="form.actions">
+              <label class="form-check-label" for="actUpdate">Neue Version einer Seite hochladen, die sie selbst angelegt hat</label>
+            </div>
+          </div>
+          <div class="mb-1">
+            <label class="form-label" x-text="form.id ? 'Neu gültig für (Tage ab heute, leer = unverändert)' : 'Gültig für (Tage)'"></label>
+            <input type="number" class="form-control" min="1" max="{{ partner_max_days }}" x-model.number="form.expires_in_days">
+            <div class="form-text">Höchstens {{ partner_max_days }} Tage. Vor dem Ablauf kommt eine Erinnerung per Mail, wenn Ablauf-Erinnerungen eingeschaltet sind.</div>
+          </div>
+          <div class="alert alert-danger small mt-3 mb-0" x-show="error" x-text="error"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="formOpen = false">Abbrechen</button>
+          <button type="button" class="btn btn-primary" :disabled="saving" @click="save()">Speichern</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can("admin.partner_links") %}
+  <div class="card" data-hs="partner-links">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="me-auto"><i class="bi bi-person-check"></i> Zuordnungen</span>
+      <div class="btn-group btn-group-sm">
+        <button class="btn" :class="tab === 'pending' ? 'btn-primary' : 'btn-outline-primary'" @click="tab = 'pending'; loadLinks()">Offen</button>
+        <button class="btn" :class="tab === 'confirmed' ? 'btn-primary' : 'btn-outline-primary'" @click="tab = 'confirmed'; loadLinks()">Bestehend</button>
+      </div>
+    </div>
+    <div class="card-body small text-muted pb-0" x-show="tab === 'pending'">
+      Eine Partner-App schlägt vor, ihr Konto mit einem Konto hier zu verbinden (per E-Mail-Adresse).
+      Erst wenn du bestätigst, darf sie für diese Person senden. Gibt es kein Konto mit der Adresse,
+      lege es an oder lehne ab.
+    </div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr x-show="tab === 'pending'">
+            <th>Partner-App</th><th>Vorgeschlagene Adresse</th><th>Konto hier</th><th class="d-mobile-hide">Seit</th><th class="text-end">Aktionen</th>
+          </tr>
+          <tr x-show="tab === 'confirmed'">
+            <th>Partner-App</th><th>Konto</th><th class="d-mobile-hide">Verbunden seit</th><th class="d-mobile-hide">Zuletzt gesendet</th><th class="text-end">Aktionen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="l in links" :key="l.id">
+            <tr>
+              <td x-text="l.partner_name"></td>
+              <template x-if="tab === 'pending'">
+                <td class="font-monospace small" x-text="l.proposed_email"></td>
+              </template>
+              <td>
+                <template x-if="tab === 'pending'">
+                  <span>
+                    <span x-show="l.match" x-text="l.match ? l.match.name + ' (' + roleLabel(l.match.role) + ')' : ''"></span>
+                    <span class="text-danger" x-show="!l.match">kein Konto mit dieser Adresse</span>
+                  </span>
+                </template>
+                <template x-if="tab === 'confirmed'">
+                  <span x-text="l.user ? l.user.name + ' · ' + l.user.email : '—'"></span>
+                </template>
+              </td>
+              <td class="d-mobile-hide small" x-text="fmt(tab === 'pending' ? l.proposed_at : l.decided_at)"></td>
+              <template x-if="tab === 'confirmed'">
+                <td class="d-mobile-hide small" x-text="l.last_used_at ? fmt(l.last_used_at) : 'noch nie'"></td>
+              </template>
+              <td class="text-end text-nowrap">
+                <template x-if="tab === 'pending'">
+                  <span>
+                    <button class="btn btn-sm btn-success" :disabled="!l.match" @click="confirmLink(l)"><i class="bi bi-check-lg"></i> Bestätigen</button>
+                    <button class="btn btn-sm btn-outline-danger" @click="rejectLink(l)"><i class="bi bi-x-lg"></i> Ablehnen</button>
+                  </span>
+                </template>
+                <template x-if="tab === 'confirmed'">
+                  <button class="btn btn-sm btn-outline-danger" @click="disconnectLink(l)"><i class="bi bi-x-circle"></i> Trennen</button>
+                </template>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="links.length === 0"><td colspan="5" class="text-muted small" x-text="tab === 'pending' ? 'Keine offenen Anfragen.' : 'Keine bestehenden Zuordnungen.'"></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</main>
+
+<script>
+function adminPartner() {
+  const canApps = {{ 'true' if can("system.partner_apps") else 'false' }};
+  const canLinks = {{ 'true' if can("admin.partner_links") else 'false' }};
+  const roleLabels = {{ role_labels | tojson }};
+  return {
+    apps: [], links: [], tab: 'pending',
+    formOpen: false, form: {}, saving: false, error: '',
+    newKey: null, newKeyFor: '',
+
+    async load() {
+      if (canApps) {
+        const r = await HS.fetch('/api/v1/admin/partner-apps');
+        const j = await r.json().catch(() => ({}));
+        this.apps = (j.data && j.data.apps) || [];
+      }
+      if (canLinks) await this.loadLinks();
+    },
+    async loadLinks() {
+      const r = await HS.fetch('/api/v1/admin/partner-links?status=' + this.tab);
+      const j = await r.json().catch(() => ({}));
+      this.links = (j.data && j.data.links) || [];
+    },
+
+    openCreate() {
+      this.error = '';
+      this.form = { id: null, name: '', actions: ['scorm:create', 'scorm:update'], expires_in_days: {{ partner_max_days }} };
+      this.formOpen = true;
+    },
+    openEdit(a) {
+      this.error = '';
+      this.form = { id: a.id, name: a.name, actions: [...a.actions], expires_in_days: null };
+      this.formOpen = true;
+    },
+    async save() {
+      this.saving = true; this.error = '';
+      try {
+        const body = { name: (this.form.name || '').trim(), actions: this.form.actions };
+        if (this.form.expires_in_days) body.expires_in_days = this.form.expires_in_days;
+        const url = this.form.id ? `/api/v1/admin/partner-apps/${this.form.id}` : '/api/v1/admin/partner-apps';
+        const r = await HS.fetch(url, { method: this.form.id ? 'PATCH' : 'POST', json: body });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { this.error = j.error?.message || 'Speichern fehlgeschlagen.'; return; }
+        if (j.data && j.data.key) { this.newKey = j.data.key; this.newKeyFor = j.data.name; }
+        this.formOpen = false;
+        await this.load();
+      } finally { this.saving = false; }
+    },
+    async rotate(a) {
+      if (!confirm(`Schlüssel von „${a.name}“ erneuern? Der alte gilt sofort nicht mehr; der neue muss in der Partner-App eingetragen werden.`)) return;
+      const r = await HS.fetch(`/api/v1/admin/partner-apps/${a.id}/rotate`, { method: 'POST' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return alert(j.error?.message || 'Erneuern fehlgeschlagen.');
+      this.newKey = j.data.key; this.newKeyFor = j.data.name;
+      await this.load();
+    },
+    async revoke(a) {
+      if (!confirm(`„${a.name}“ endgültig widerrufen? Alle Zuordnungen werden getrennt. Bereits gesendete Seiten bleiben bei den Lehrkräften.`)) return;
+      const r = await HS.fetch(`/api/v1/admin/partner-apps/${a.id}/revoke`, { method: 'POST' });
+      if (!r.ok) return alert('Widerrufen fehlgeschlagen.');
+      await this.load();
+    },
+
+    async confirmLink(l) {
+      const r = await HS.fetch(`/api/v1/admin/partner-links/${l.id}/confirm`, { method: 'POST' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return alert(j.error?.message || 'Bestätigen fehlgeschlagen.');
+      await this.load();
+    },
+    async rejectLink(l) {
+      if (!confirm('Anfrage ablehnen?')) return;
+      const r = await HS.fetch(`/api/v1/admin/partner-links/${l.id}/reject`, { method: 'POST' });
+      if (!r.ok) return alert('Ablehnen fehlgeschlagen.');
+      await this.load();
+    },
+    async disconnectLink(l) {
+      if (!confirm(`Verbindung von „${l.partner_name}“ mit ${l.user ? l.user.name : 'diesem Konto'} trennen?`)) return;
+      const r = await HS.fetch(`/api/v1/admin/partner-links/${l.id}/disconnect`, { method: 'POST' });
+      if (!r.ok) return alert('Trennen fehlgeschlagen.');
+      await this.load();
+    },
+
+    actionLabel(a) { return { 'scorm:create': 'neue SCORM-Seiten', 'scorm:update': 'neue Versionen' }[a] || a; },
+    roleLabel(r) { return roleLabels[r] || r; },
+    statusText(s) { return { active: 'aktiv', expired: 'abgelaufen', revoked: 'widerrufen' }[s] || s; },
+    badge(s) { return { active: 'text-bg-success', expired: 'text-bg-warning', revoked: 'text-bg-secondary' }[s] || 'text-bg-light'; },
+    fmt(iso) { if (!iso) return '—'; try { return new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }); } catch { return iso; } },
+    fmtDate(iso) { if (!iso) return '—'; try { return new Date(iso).toLocaleDateString('de-DE'); } catch { return iso; } },
+  };
+}
+</script>
+{% endblock %}

@@ -1,0 +1,10 @@
+# Startet den Update-Dienst, sobald die App einen Auftrag hinterlegt.
+[Unit]
+Description=HTMLShare %i: Auftrag aus dem Admin-Bereich
+
+[Path]
+PathExists=/var/lib/htmlshare-updater/%i/queue/request.json
+Unit=htmlshare-updater@%i.service
+
+[Install]
+WantedBy=paths.target

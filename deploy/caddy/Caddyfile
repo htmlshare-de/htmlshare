@@ -1,0 +1,14 @@
+# Caddyfile für Variante A (docker-compose.caddy.yml).
+# Hostnamen und Mailadresse kommen aus der .env (SHARE_HOST, PAGES_HOST,
+# ACME_EMAIL). Caddy holt die Zertifikate selbst und leitet http auf https um.
+{
+	# Leer erlaubt: Let's Encrypt braucht keine Mailadresse.
+	email "{$ACME_EMAIL}"
+}
+
+{$SHARE_HOST}, {$PAGES_HOST} {
+	# Host-Header bleibt unverändert; X-Forwarded-For und -Proto setzt Caddy.
+	# Keine Größengrenze für Uploads hier, die Grenze setzt die App
+	# (MAX_UPLOAD_MB).
+	reverse_proxy app:8000
+}

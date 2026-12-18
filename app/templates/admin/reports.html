@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Meldungen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" style="max-width: 960px;" x-data="adminReports()" x-init="load()">
+  <h1 class="h3 mb-2"><i class="bi bi-flag"></i> Meldungen</h1>
+  <p class="text-muted">
+    Über „Seite melden“ kann jeder eine öffentliche Freigabe melden. Eine Meldung sperrt nichts:
+    Du siehst dir die Seite an und entscheidest. Eine gesperrte Freigabe behält ihre Adresse und
+    zeigt eine Hinweisseite; die Lehrkraft sieht den Grund und kann die Sperre nicht selbst aufheben.
+  </p>
+
+  <div class="alert alert-danger" x-show="error" x-text="error" x-cloak></div>
+
+  <ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+      <button class="nav-link" :class="status === 'open' && 'active'" @click="status = 'open'; load()" data-hs="reports-tab-open">
+        Offen <span class="badge text-bg-danger ms-1" x-show="openCount" x-text="openCount"></span>
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" :class="status === 'done' && 'active'" @click="status = 'done'; load()" data-hs="reports-tab-done">Erledigt</button>
+    </li>
+  </ul>
+
+  <p class="text-muted" x-show="loaded && !items.length" x-cloak data-hs="reports-empty">
+    <span x-text="status === 'open' ? 'Keine offenen Meldungen.' : 'Noch nichts erledigt.'"></span>
+  </p>
+
+  <template x-for="r in items" :key="r.share_kind + '-' + r.share_id">
+    <div class="card mb-3" data-hs="report-card">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+          <div>
+            <h2 class="h6 mb-1">
+              <i class="bi" :class="r.share_kind === 'folder' ? 'bi-folder2' : 'bi-file-earmark-text'"></i>
+              <span x-text="r.share.title || '(ohne Titel)'"></span>
+              <span class="text-muted fw-normal" x-text="'· Freigabe „' + r.share.name + '“'"></span>
+            </h2>
+            <div class="small text-muted">
+              <span x-text="r.owner_name"></span><span x-show="r.owner_email" x-text="' (' + r.owner_email + ')'"></span>
+              <span x-show="groupNames[r.group_id]" x-text="' · ' + groupNames[r.group_id]"></span>
+            </div>
+            <div class="small mt-1" x-show="r.share.url">
+              <a :href="r.share.url" target="_blank" rel="noopener noreferrer" x-text="r.share.url" data-hs="report-url"></a>
+            </div>
+          </div>
+          <div class="text-end">
+            <span class="badge text-bg-warning" x-show="status === 'open'"
+                  x-text="r.count + (r.count === 1 ? ' Meldung' : ' Meldungen')"></span>
+            <span class="badge text-bg-danger" x-show="r.share.blocked" data-hs="report-blocked">gesperrt</span>
+            <span class="badge text-bg-secondary" x-show="status === 'done' && r.status === 'dismissed'">abgewiesen</span>
+            <span class="badge text-bg-light border" x-show="!r.share.exists"
+                  :title="r.share.blocked ? 'Die Lehrkraft hat die Freigabe gelöscht. Solange die Sperre gilt, bekommt die Seite keine neue Freigabe.' : ''">Freigabe gelöscht</span>
+            <div class="small text-muted mt-1" x-text="fmtDate(status === 'open' ? r.latest_at : r.handled_at)"></div>
+          </div>
+        </div>
+
+        <div class="mt-2">
+          <template x-for="g in r.reasons" :key="g">
+            <span class="badge text-bg-light border me-1" x-text="g"></span>
+          </template>
+        </div>
+
+        <ul class="list-unstyled small mt-2 mb-0">
+          <template x-for="(m, i) in r.items" :key="i">
+            <li class="border-top pt-2 mt-2">
+              <span class="text-muted" x-text="fmtDate(m.created_at) + ' · ' + m.reason"></span>
+              <span class="text-muted" x-show="m.contact_email" x-text="' · Kontakt: ' + m.contact_email"></span>
+              {# x-text: Der Text der Meldung wird nie als HTML ausgegeben. #}
+              <div style="white-space: pre-wrap;" x-show="m.text" x-text="m.text"></div>
+            </li>
+          </template>
+        </ul>
+        <p class="small text-muted mt-2 mb-0" x-show="r.count > r.items.length"
+           x-text="'… und ' + (r.count - r.items.length) + ' weitere'"></p>
+        <p class="small mt-2 mb-0" x-show="r.share.blocked && r.share.block_reason">
+          <strong>Grund der Sperre:</strong> <span x-text="r.share.block_reason"></span>
+        </p>
+        <p class="small text-muted mt-1 mb-0" x-show="r.note"><strong>Notiz:</strong> <span x-text="r.note"></span></p>
+
+        <div class="mt-3 d-flex flex-wrap gap-2">
+          <button class="btn btn-sm btn-danger" x-show="r.share.exists && !r.share.blocked"
+                  @click="openBlock(r)" data-hs="report-block">
+            <i class="bi bi-slash-circle"></i> Freigabe sperren
+          </button>
+          <button class="btn btn-sm btn-outline-secondary" x-show="status === 'open'"
+                  @click="dismiss(r)" :disabled="saving" data-hs="report-dismiss">
+            Abweisen
+          </button>
+          <button class="btn btn-sm btn-outline-success" x-show="r.share.blocked"
+                  @click="unblock(r)" :disabled="saving" data-hs="report-unblock">
+            <i class="bi bi-unlock"></i> Sperre aufheben
+          </button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Sperren -->
+  <div class="modal" tabindex="-1" x-cloak data-hs="report-block-modal"
+       :style="blockForm.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Freigabe sperren</h5>
+          <button type="button" class="btn-close" @click="blockForm.open = false" aria-label="Schließen"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger py-2" x-show="blockForm.error" x-text="blockForm.error"></div>
+          <p class="small text-muted">
+            Die Adresse zeigt danach die Seite „Diese Seite wurde gesperrt“. Kürzel und Inhalt bleiben
+            erhalten; nach dem Aufheben ist alles wie vorher. Solange die Sperre gilt, kann die
+            Lehrkraft für diese Seite keine neue Freigabe anlegen. Sie bekommt eine Mail mit dem Grund.
+          </p>
+          <label class="form-label small" for="blockReason">Grund (sieht die Lehrkraft)</label>
+          <textarea class="form-control" id="blockReason" rows="2" maxlength="500"
+                    x-model="blockForm.reason" data-hs="report-block-reason"></textarea>
+          <label class="form-label small mt-3" for="blockNote">Interne Notiz (sehen nur Admins)</label>
+          <textarea class="form-control" id="blockNote" rows="2" maxlength="500"
+                    x-model="blockForm.note" data-hs="report-block-note"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="blockForm.open = false">Abbrechen</button>
+          <button type="button" class="btn btn-danger" @click="block()"
+                  :disabled="saving || !blockForm.reason.trim()" data-hs="report-block-save">Jetzt sperren</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+function adminReports() {
+  return {
+    status: 'open', items: [], openCount: 0, groupNames: {}, loaded: false, saving: false, error: '',
+    blockForm: { open: false, kind: '', share_id: null, reason: '', note: '', error: '' },
+
+    fmtDate(iso) {
+      return iso ? new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    },
+
+    async load() {
+      this.error = '';
+      const r = await HS.fetch('/api/v1/admin/reports?status=' + this.status);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { this.error = j.error?.message || 'Laden fehlgeschlagen.'; return; }
+      this.items = j.data.items;
+      this.openCount = j.data.open_count;
+      this.groupNames = j.data.group_names || {};
+      this.loaded = true;
+    },
+
+    async post(url, body) {
+      this.saving = true; this.error = '';
+      try {
+        const r = await HS.fetch(url, { method: 'POST', json: body || {} });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return { ok: false, message: j.error?.message || j.detail?.[0]?.msg || 'Das hat nicht geklappt.' };
+        return { ok: true, data: j.data };
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    async dismiss(r) {
+      if (!confirm('Alle offenen Meldungen zu dieser Freigabe abweisen? Die Seite bleibt, wie sie ist.')) return;
+      const res = await this.post(`/api/v1/admin/reports/${r.id}/dismiss`, {});
+      if (!res.ok) { this.error = res.message; return; }
+      await this.load();
+    },
+
+    openBlock(r) {
+      this.blockForm = { open: true, kind: r.share_kind, share_id: r.share_id,
+                         reason: r.reasons[0] || '', note: '', error: '' };
+    },
+
+    async block() {
+      const f = this.blockForm;
+      const res = await this.post(`/api/v1/admin/shares/${f.kind}/${f.share_id}/block`,
+                                  { reason: f.reason.trim(), note: f.note.trim() });
+      if (!res.ok) { f.error = res.message; return; }
+      f.open = false;
+      await this.load();
+    },
+
+    async unblock(r) {
+      if (!confirm('Sperre aufheben? Die Adresse liefert danach wieder die Seite aus.')) return;
+      const res = await this.post(`/api/v1/admin/shares/${r.share_kind}/${r.share_id}/unblock`);
+      if (!res.ok) { this.error = res.message; return; }
+      await this.load();
+    },
+  };
+}
+</script>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}App verbinden — {{ app_name }}{% endblock %}
+{% block body %}
+{# Einwilligung für OAuth (routers/oauth.py, ADR 0007 Phase 2).
+   Name und Adresse der Anwendung stammen vom Client selbst — nur per
+   Autoescape bzw. x-text ausgeben, nie als HTML. #}
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 520px; width: 100%;"
+       x-data="oauthConsent()" data-hs="oauth-consent">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-3"><i class="bi bi-plug"></i> App verbinden</h1>
+
+      <p class="mb-2">
+        <strong data-hs="oauth-client-name">{{ client_name }}</strong>
+        möchte auf dein Konto bei {{ app_name }} zugreifen.
+      </p>
+      <dl class="row small mb-3">
+        <dt class="col-5">Rücksprung an</dt>
+        <dd class="col-7"><code data-hs="oauth-redirect-host">{{ redirect_host }}</code></dd>
+        <dt class="col-5">Angemeldet als</dt>
+        <dd class="col-7">{{ user.display_name }}</dd>
+      </dl>
+      <p class="small text-muted">
+        Den Namen gibt die Anwendung selbst an. Verbinde nur, wenn du die
+        Verbindung gerade selbst gestartet hast (z. B. in claude.ai unter
+        „Connectors“) und die Rücksprung-Adresse dazu passt.
+      </p>
+      {% if is_loopback %}
+      <div class="alert alert-warning small" role="alert">
+        <i class="bi bi-pc-display"></i>
+        Diese Anwendung läuft auf deinem eigenen Rechner (<code>{{ redirect_host }}</code>),
+        z. B. Claude Code. Erlaube das nur, wenn du sie gerade selbst gestartet hast.
+      </div>
+      {% endif %}
+
+      <p class="small fw-semibold mb-1">Die Anwendung darf:</p>
+      <div class="border rounded p-2 mb-3">
+        <template x-for="s in scopes" :key="s.key">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" :id="`oc-${s.key}`"
+                   :value="s.key" x-model="chosen">
+            <label class="form-check-label small" :for="`oc-${s.key}`">
+              <code x-text="s.key"></code>
+              <span class="text-muted" x-text="' — ' + s.label"></span>
+            </label>
+          </div>
+        </template>
+      </div>
+      <p class="small text-muted">
+        Nur deine eigenen Seiten. Neue Seiten sind zunächst nicht öffentlich,
+        jede Änderung wird als Version gespeichert. Was die Anwendung liest,
+        geht an ihren Anbieter. Trennen kannst du jederzeit unter
+        <a href="/einstellungen">KI &amp; Verbindungen</a>.
+      </p>
+
+      <div class="alert alert-danger py-2 small" x-show="error" x-text="error" x-cloak></div>
+
+      <div class="d-flex gap-2 justify-content-end">
+        <button type="button" class="btn btn-outline-secondary" :disabled="loading"
+                @click="decide(false)" data-hs="oauth-deny">Ablehnen</button>
+        <button type="button" class="btn btn-primary" :disabled="loading || chosen.length === 0"
+                @click="decide(true)" data-hs="oauth-approve">
+          <i class="bi bi-check-lg"></i> Erlauben
+        </button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script type="application/json" id="oauth-consent-data">{{ consent_data|tojson }}</script>
+<script>
+function oauthConsent() {
+  const data = JSON.parse(document.getElementById('oauth-consent-data').textContent);
+  return {
+    scopes: data.scopes,
+    chosen: data.scopes.map(s => s.key),
+    loading: false,
+    error: '',
+    async decide(approve) {
+      this.loading = true; this.error = '';
+      try {
+        const r = await HS.fetch('/oauth/authorize', {
+          method: 'POST',
+          json: { request: data.request, approve: approve, scopes: this.chosen },
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          this.error = j.error?.message || 'Das hat nicht geklappt.';
+          this.loading = false;
+          return;
+        }
+        window.location.href = j.data.redirect_url;
+      } catch (e) {
+        this.error = 'Netzwerk-Fehler.';
+        this.loading = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

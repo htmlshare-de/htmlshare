@@ -1,0 +1,27 @@
+{% autoescape false %}{{ subject }}
+
+Hallo,
+
+{% if summary.open_reports %}Gemeldete Freigaben, die auf eine Entscheidung warten: {{ summary.open_reports }}{% if reports_url %}
+{{ reports_url }}{% endif %}
+
+{% endif %}in den letzten 24 Stunden wurde auf {{ app_name }} {{ summary.total }}-mal eine Zugriffsgrenze erreicht.{% if summary.observe_only %}
+Die Grenzen stehen auf „nur beobachten“: Es wurde niemand gesperrt.{% endif %}
+
+Nach Grenze:
+{% for label, count in summary.limits %}  {{ count }} × {{ label }}
+{% endfor %}{% if summary.addresses %}
+Adressen mit den meisten Treffern:
+{% for a in summary.addresses %}  {{ a.ip }}: {{ a.hits }} Treffer{% if a.in_school_net %} (Schulnetz){% endif %} – {{ a.hint_text }}
+{% endfor %}{% endif %}{% if summary.subjects %}
+Betroffene Konten und Freigaben:
+{% for s in summary.subjects %}  {{ s.label }}: {{ s.hits }} Treffer – {{ s.hint_text }}
+{% endfor %}{% endif %}{% if summary.storage %}
+Speicher von Gruppen, zu 80 % oder mehr belegt:
+{% for g in summary.storage %}  {{ g.name }}: {{ g.used_mb }} von {{ g.max_mb }} MB ({{ g.percent }} %)
+{% endfor %}{% endif %}{% if admin_url %}
+Verlauf und Einstellungen: {{ admin_url }}
+{% endif %}
+---
+Diese Mail geht an alle aktiven Superadmins von {{ app_name }}, solange die Tagesmail unter Admin → System → „Zugriffsgrenzen“ eingeschaltet ist. Adressen stehen 7 Tage im Protokoll.
+{% endautoescape %}

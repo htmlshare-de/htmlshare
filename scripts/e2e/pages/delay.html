@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Quiz mit Pause</title></head>
+<body>
+<h1>Eine Frage nach der anderen</h1>
+<p>Punkte: <span id="score">0</span> · Frage <span id="nr">1</span></p>
+<main id="app"></main>
+<script>
+// Nach jeder Antwort erscheint erst eine Rückmeldung, die nächste Frage
+// kommt nach 1,5 Sekunden (setTimeout) — das Abspielen muss vorspulen.
+const Q = [
+  { f: "Hauptstadt von Frankreich?", o: ["Paris", "Rom"], r: 0 },
+  { f: "Hauptstadt von Italien?", o: ["Paris", "Rom"], r: 1 },
+  { f: "Hauptstadt von Spanien?", o: ["Madrid", "Rom"], r: 0 },
+  { f: "Hauptstadt von Polen?", o: ["Paris", "Warschau"], r: 1 },
+  { f: "Hauptstadt von Portugal?", o: ["Lissabon", "Rom"], r: 0 }
+];
+let at = 0, score = 0;
+const app = document.getElementById("app");
+function show() {
+  document.getElementById("nr").textContent = Math.min(at + 1, Q.length);
+  if (at >= Q.length) { app.innerHTML = "<p id='ende'>Fertig!</p>"; return; }
+  const q = Q[at];
+  app.innerHTML = "";
+  const p = document.createElement("p"); p.textContent = q.f; app.appendChild(p);
+  q.o.forEach((text, nr) => {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.onclick = () => {
+      app.querySelectorAll("button").forEach(x => { x.disabled = true; });
+      if (nr === q.r) score++;
+      document.getElementById("score").textContent = score;
+      const fb = document.createElement("p"); fb.className = "rueckmeldung";
+      fb.textContent = nr === q.r ? "Richtig!" : "Leider falsch.";
+      app.appendChild(fb);
+      at++;
+      setTimeout(show, 1500);
+    };
+    app.appendChild(b);
+  });
+}
+show();
+</script>
+</body></html>

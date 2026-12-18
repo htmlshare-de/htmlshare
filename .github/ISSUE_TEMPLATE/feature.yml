@@ -1,0 +1,42 @@
+name: Idee
+description: Eine neue Funktion oder eine Änderung vorschlagen.
+labels: ["idee"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Beschreib zuerst das Problem aus dem Schulalltag, dann erst die Lösung. So lässt sich
+        besser klären, ob und wie es ins Projekt passt.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Welches Problem löst es?
+      placeholder: "In der 7b will ich … , aber …"
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Wie könnte es gehen?
+    validations:
+      required: true
+  - type: dropdown
+    id: rolle
+    attributes:
+      label: Für wen?
+      multiple: true
+      options:
+        - Schüler:innen
+        - Lehrkräfte
+        - Admins
+        - Betrieb
+  - type: textarea
+    id: alternativen
+    attributes:
+      label: Was hast du schon versucht oder überlegt?
+  - type: checkboxes
+    id: mitarbeit
+    attributes:
+      label: Mitarbeit
+      options:
+        - label: Ich würde das selbst umsetzen (nach Absprache hier im Issue).

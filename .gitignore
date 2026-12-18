@@ -1,0 +1,65 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Container-Volumes (lokales Testen)
+update-queue/
+data/
+uploads/
+backups/
+
+# Vendor-Bundle wird per scripts/fetch-vendor.sh gezogen, nicht eingecheckt
+app/static/vendor/
+
+# Editor & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Claude Code Session-Daten
+.claude/
+.playwright-mcp/
+
+# Persoenliche Recherche-Materialien
+notebooklm-material/
+
+# Lokale Test-Screenshots
+*-modal*.png
+*-works.png
+block*.png
+*-dashboard.png
+*-settings.png
+*-audit.png
+*-bulkbar.png
+*-card-*.png
+
+# Lokale Feature-Patches (WIP, nicht ins Repo)
+.feature-patches/
+
+# Ausgaben der Doku-Skripte (Aufnahmen, Stimmproben)
+/out/
+
+# Ergänzungen je Instanz (z. B. Videos einbinden), nie einchecken
+docker-compose.override.yml
+
+# Vorsorge: Dumps, Schlüssel, Git-Bündel, Scan-Berichte
+*.sql
+*.sql.gz
+*.dump
+*.pem
+*.key
+*.bundle
+gitleaks*.json

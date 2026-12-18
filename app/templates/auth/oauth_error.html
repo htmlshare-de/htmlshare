@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Verbindung nicht möglich — {{ app_name }}{% endblock %}
+{% block body %}
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 480px; width: 100%;">
+    <div class="card-body p-4 text-center" data-hs="oauth-error">
+      <i class="bi bi-exclamation-triangle text-warning" style="font-size: 2.5rem;"></i>
+      <h1 class="h4 mt-3 mb-2">Verbindung nicht möglich</h1>
+      {# Text kommt aus dem Code, Parameter werden nicht zurückgegeben. #}
+      <p class="text-muted mb-4">{{ message }}</p>
+      <a class="btn btn-outline-secondary" href="/">Zur Startseite</a>
+    </div>
+  </div>
+</main>
+{% endblock %}

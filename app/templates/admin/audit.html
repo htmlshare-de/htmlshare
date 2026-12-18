@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Audit-Log — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" x-data="auditLog()" x-init="load()">
+
+  <div class="mb-3">
+    <h1 class="h3 mb-3"><i class="bi bi-list-check"></i> Audit-Log</h1>
+    <div class="row g-2">
+      <div class="col-md-4">
+        <label class="form-label small mb-1">Action</label>
+        <input type="search" class="form-control form-control-sm" placeholder="z.B. login.success"
+               x-model="filter.action" @keyup.enter="load()">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Actor (User-ID)</label>
+        <input type="number" class="form-control form-control-sm" placeholder="z.B. 1"
+               x-model.number="filter.actor" @keyup.enter="load()">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Ziel-Typ</label>
+        <select class="form-select form-select-sm" x-model="filter.target_type" @change="load()">
+          <option value="">Alle</option>
+          <option value="user">user</option>
+          <option value="page">page</option>
+          <option value="api_token">api_token</option>
+          <option value="app">app</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex align-items-end">
+        <button class="btn btn-sm btn-outline-secondary w-100" @click="load()">
+          <i class="bi bi-funnel"></i> Filtern
+        </button>
+      </div>
+    </div>
+    {% if groups_can_all %}
+    <div class="form-check mt-2 mb-0">
+      <input class="form-check-input" type="checkbox" id="auditAll" x-model="showAll" @change="offset = 0; load()" data-hs="audit-all">
+      <label class="form-check-label small" for="auditAll">
+        Alle Gruppen und Einträge ohne Gruppe anzeigen (sonst nur {{ own_group_name or "die eigene Gruppe" }})
+      </label>
+    </div>
+    {% elif groups_enabled %}
+    <p class="small text-muted mt-2 mb-0" data-hs="own-group">Einträge der Gruppe {{ own_group_name or "—" }}.</p>
+    {% endif %}
+    <div class="mt-2 d-flex flex-wrap gap-2 align-items-center">
+      <button class="btn btn-sm" :class="preset === 'access' ? 'btn-primary' : 'btn-outline-primary'"
+              @click="preset = preset === 'access' ? '' : 'access'; offset = 0; load()" data-hs="audit-access">
+        <i class="bi bi-person-check"></i> Zugänge
+      </button>
+      <span class="small text-muted" x-show="preset === 'access'">
+        Wer hat wem ein Konto gegeben, die Rolle geändert oder es gesperrt? Mit „Actor (User-ID)“ je Admin.
+      </span>
+      {% if is_superadmin %}
+      <a class="btn btn-sm btn-outline-secondary" href="/api/v1/admin/audit-log/zugaenge.csv" data-hs="audit-access-csv">
+        <i class="bi bi-download"></i> Zugänge als CSV
+      </a>
+      {% endif %}
+      <button class="btn btn-link btn-sm p-0 ms-auto" @click="filter = { action:'', actor:null, target_type:'' }; preset = ''; load()">
+        Filter zurücksetzen
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Zeit</th>
+            <th>Action</th>
+            <th class="d-mobile-hide">Actor</th>
+            <th class="d-mobile-hide">Ziel</th>
+            <th class="d-mobile-hide">Payload</th>
+            <th class="d-mobile-hide">IP-Hash</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="e in events" :key="e.id">
+            <tr>
+              <td x-text="formatDate(e.occurred_at)"></td>
+              <td>
+                <span x-show="e.action_label" x-text="e.action_label"></span>
+                <code x-text="e.action" :class="e.action_label ? 'small text-muted d-block' : ''"></code>
+              </td>
+              <td class="d-mobile-hide">
+                <span x-text="e.actor_name || (e.actor_user_id ?? '—')"></span>
+                <span class="text-muted small" x-show="e.actor_name" x-text="'#' + e.actor_user_id"></span>
+              </td>
+              <td class="d-mobile-hide">
+                <span x-show="e.target_name" x-text="e.target_name"></span>
+                <span x-show="!e.target_name" x-text="e.target_type"></span>
+                <span x-text="e.target_id ? '#' + e.target_id : ''" class="text-muted small"></span>
+              </td>
+              <td class="d-mobile-hide small text-muted text-truncate" style="max-width: 240px;" x-text="JSON.stringify(e.payload || {})"></td>
+              <td class="d-mobile-hide"><code class="small" x-text="(e.ip || '').slice(0,12)"></code></td>
+            </tr>
+          </template>
+          <tr x-show="events.length === 0">
+            <td colspan="6" class="text-center text-muted py-3">Keine Einträge.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="mt-3 d-flex gap-2 justify-content-center" x-show="events.length >= limit || offset > 0">
+    <button class="btn btn-sm btn-outline-secondary" :disabled="offset === 0" @click="offset = Math.max(0, offset - limit); load()">
+      <i class="bi bi-chevron-left"></i> Neuer
+    </button>
+    <button class="btn btn-sm btn-outline-secondary" @click="offset += limit; load()">
+      Älter <i class="bi bi-chevron-right"></i>
+    </button>
+  </div>
+</main>
+
+<script>
+function auditLog() {
+  return {
+    events: [], limit: 100, offset: 0, showAll: false, preset: '',
+    filter: { action: '', actor: null, target_type: '' },
+
+    async load() {
+      const p = new URLSearchParams();
+      p.set('limit', this.limit);
+      p.set('offset', this.offset);
+      if (this.filter.action) p.set('action', this.filter.action.trim());
+      if (this.filter.actor) p.set('actor', this.filter.actor);
+      if (this.filter.target_type) p.set('target_type', this.filter.target_type);
+      if (this.showAll) p.set('group', 'all');
+      if (this.preset) p.set('preset', this.preset);
+      const r = await HS.fetch('/api/v1/admin/audit-log?' + p.toString());
+      const j = await r.json();
+      this.events = j.data;
+    },
+
+    formatDate(iso) {
+      try { return new Date(iso).toLocaleString('de-DE'); } catch { return iso; }
+    },
+  };
+}
+</script>
+{% endblock %}

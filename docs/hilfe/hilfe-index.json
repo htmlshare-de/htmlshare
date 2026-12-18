@@ -1,0 +1,28 @@
+{
+  "lehrkraefte": {
+    "/dashboard": "schnellstart",
+    "/einstellungen": "ki",
+    "/ergebnisse/{share_id}": "eingaben-speichern",
+    "/freigaben": "freigaben",
+    "/hilfe/ki-prompt": "ki",
+    "/konto-abgelaufen": "befristetes-konto",
+    "/postkorb": "postkorb",
+    "/profil": "profil"
+  },
+  "admin": {
+    "/admin/audit": "audit-log",
+    "/admin/bestaetigen": "benutzer",
+    "/admin/einladungen": "einladungscodes",
+    "/admin/einladungen/{invite_id}/druck": "einladungscodes",
+    "/admin/gruppen": "gruppen",
+    "/admin/meldungen": "meldungen",
+    "/admin/nutzungsbedingungen": "nutzungsbedingungen",
+    "/admin/partner": "partner-apps",
+    "/admin/permissions": "rollen-und-rechte",
+    "/admin/settings": "konfiguration",
+    "/admin/system": "konfiguration",
+    "/admin/users": "benutzer",
+    "/admin/wartung": "wartung",
+    "/setup": "installation"
+  }
+}

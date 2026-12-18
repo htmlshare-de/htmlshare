@@ -1,0 +1,25 @@
+# Bekannte Treffer von gitleaks (detect --no-git), alle einzeln geprüft:
+# Testpasswörter in app/tests, der Testschlüssel aus RFC 6238 (test_admin_2fa.py)
+# und der Platzhalter sk_DEIN_TOKEN in den curl-Beispielen (einstellungen.html).
+# Verschiebt sich eine Zeile, meldet gitleaks sie neu: dann erneut prüfen.
+app/templates/einstellungen.html:curl-auth-header:371
+app/templates/einstellungen.html:curl-auth-header:378
+app/templates/einstellungen.html:curl-auth-header:384
+app/tests/conftest.py:generic-api-key:174
+app/tests/test_admin.py:generic-api-key:158
+app/tests/test_admin.py:generic-api-key:201
+app/tests/test_admin.py:generic-api-key:54
+app/tests/test_admin_2fa.py:generic-api-key:146
+app/tests/test_admin_2fa.py:generic-api-key:354
+app/tests/test_bearer_scopes.py:generic-api-key:114
+app/tests/test_bearer_scopes.py:generic-api-key:211
+app/tests/test_signup.py:generic-api-key:174
+app/tests/test_signup.py:generic-api-key:182
+app/tests/test_signup.py:generic-api-key:188
+app/tests/test_signup.py:generic-api-key:189
+app/tests/test_signup.py:generic-api-key:208
+app/tests/test_signup.py:generic-api-key:325
+app/tests/test_signup.py:generic-api-key:331
+app/tests/test_signup.py:generic-api-key:335
+app/tests/test_signup.py:generic-api-key:376
+app/tests/test_ui_mode.py:generic-api-key:193

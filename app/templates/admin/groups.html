@@ -1,0 +1,1010 @@
+{% extends "base.html" %}
+{% block title %}Gruppen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" style="max-width: 1140px;" x-data="adminGroups()" x-init="load()">
+  <div class="d-flex align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 mb-0 me-auto"><i class="bi bi-collection"></i> {{ "Gruppen" if groups_manage else "Meine Gruppe" }}</h1>
+    {% if groups_manage %}
+    <button class="btn btn-primary" @click="openCreate()" x-show="enabled" x-cloak data-hs="group-new">
+      <i class="bi bi-plus-lg"></i> Neue Gruppe
+    </button>
+    {% endif %}
+  </div>
+
+  {% if not groups_manage %}
+  <p class="small text-muted">
+    Hier stellst du die Anmeldung über den IServ deiner Gruppe ein: wer beim ersten
+    Anmelden automatisch ein Konto bekommt und an wen sich abgewiesene Personen wenden.
+    Adresse und Zugangsdaten des IServ trägt ein Superadmin ein.
+  </p>
+  {% else %}
+  <p class="small text-muted">
+    Mit Gruppen nutzen mehrere Schulen oder Kurse dieselbe Instanz. Jedes Konto
+    gehört zu genau einer Gruppe. Admins sehen und verwalten nur ihre eigene
+    Gruppe, im Postkorb sieht man nur die eigene Gruppe. Einstellungen,
+    Nutzungsbedingungen, Banner und die Berechtigungen der Rollen gelten für alle
+    Gruppen und sind deshalb Superadmins vorbehalten. Unter „Regeln“ legst du
+    je Gruppe fest, was es dort nicht gibt, unter „IServ“ die Anmeldung über den
+    IServ der Schule.
+  </p>
+  {% endif %}
+
+  <div class="alert alert-danger py-2" x-show="error" x-cloak x-text="error"></div>
+
+  <!-- Einschalten -->
+  <div class="card mb-4" x-show="loaded && !enabled && canManage" x-cloak data-hs="groups-enable-card">
+    <div class="card-body">
+      <h2 class="h5"><i class="bi bi-toggle-off"></i> Gruppen einschalten</h2>
+      <div x-show="previousDefault" x-cloak data-hs="groups-reenable">
+        <p class="small">
+          Gruppen waren auf dieser Instanz schon einmal eingeschaltet. Beim Einschalten
+          gelten die früheren Gruppen, Zuordnungen und Regeln wieder. Konten, die
+          inzwischen dazugekommen sind, kommen in die Standardgruppe
+          <strong x-text="previousDefault"></strong>.
+        </p>
+        <button type="button" class="btn btn-primary" @click="enable()" :disabled="saving" data-hs="groups-reenable-btn">
+          Wieder einschalten
+        </button>
+      </div>
+      <div x-show="!previousDefault">
+      <p class="small">
+        Beim Einschalten entsteht die erste Gruppe. <strong>Alle vorhandenen Konten
+        und Einladungen</strong> kommen in diese Gruppe. Weitere Gruppen legst du
+        anschließend hier oder beim Erstellen einer Einladung an.
+      </p>
+      <div class="alert alert-warning small py-2" data-hs="groups-default-hint">
+        <i class="bi bi-exclamation-triangle"></i>
+        Die erste Gruppe bleibt die <strong>Standardgruppe</strong>: In ihr landet
+        jedes neue Konto, das keine Gruppe mitbringt, also nicht über eine Einladung,
+        einen QR-Code oder die Anmeldeadresse einer Gruppe kommt. Das lässt sich später
+        nicht auf eine andere Gruppe umstellen. Gib ihr deshalb einen neutralen Namen
+        wie „Allgemein“ und nicht den Namen einer einzelnen Schule; für jede Schule
+        legst du danach eine eigene Gruppe an.
+      </div>
+      <form class="row g-2 align-items-end" @submit.prevent="enable()">
+        <div class="col-sm-8">
+          <label class="form-label small" for="firstGroup">Name der ersten Gruppe</label>
+          <input type="text" class="form-control" id="firstGroup" x-model="first.name" required maxlength="80"
+                 placeholder="z. B. Allgemein" data-hs="groups-first-name">
+        </div>
+        <div class="col-sm-4">
+          <button type="submit" class="btn btn-primary w-100" :disabled="saving" data-hs="groups-enable">
+            Einschalten
+          </button>
+        </div>
+      </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Liste -->
+  <div class="card" x-show="enabled" x-cloak>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th class="d-mobile-hide">Kürzel</th>
+            <th>Konten</th>
+            <th class="d-mobile-hide">Einladungen</th>
+            <th class="d-mobile-hide">Regeln</th>
+            <th class="text-end">Aktionen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="g in groups" :key="g.id">
+            <tr>
+              <td>
+                <strong x-text="g.name"></strong>
+                <span class="badge text-bg-light border ms-1" x-show="g.is_default"
+                      title="Konten ohne Gruppenbezug kommen hierher">Standard</span>
+                <span class="badge text-bg-info ms-1" x-show="g.id === ownGroupId">meine Gruppe</span>
+                <span class="badge text-bg-success ms-1" x-show="g.iserv_enabled"
+                      title="Anmeldung über den IServ dieser Gruppe ist eingeschaltet">IServ</span>
+                <span class="badge text-bg-danger ms-1" x-show="g.lock_mode" data-hs="group-lock-badge"
+                      :title="g.lock_note ? 'Grund: ' + g.lock_note : 'Diese Gruppe ist gesperrt'">
+                  <i class="bi bi-pause-circle"></i>
+                  <span x-text="g.lock_mode === 'offline' ? 'Offline' : 'Nur lesen'"></span>
+                </span>
+              </td>
+              <td class="d-mobile-hide font-monospace small" x-text="g.slug"></td>
+              <td x-text="g.user_count"></td>
+              <td class="d-mobile-hide" x-text="g.invite_count"></td>
+              <td class="d-mobile-hide small">
+                <span class="badge text-bg-warning" x-show="g.denied_count" x-text="g.denied_count + ' gesperrt'"></span>
+                <span class="badge text-bg-light border" x-show="g.default_storage_mb !== null" x-text="g.default_storage_mb + ' MB'"></span>
+                <span class="badge text-bg-light border" x-show="g.max_users !== null" x-text="'max. ' + g.max_users"></span>
+                <span class="badge text-bg-warning" x-show="g.settings_count" data-hs="group-settings-badge"
+                      x-text="g.settings_count + (g.settings_count === 1 ? ' eigene Einstellung' : ' eigene Einstellungen')"></span>
+                <span class="text-muted" x-show="!g.denied_count && g.default_storage_mb === null && g.max_users === null && !g.settings_count && g.max_storage_mb === null">keine</span>
+                <div class="mt-1" x-show="g.max_storage_mb !== null" data-hs="group-storage">
+                  <div class="progress" style="height: 6px; min-width: 8rem;" role="progressbar"
+                       :aria-valuenow="storagePct(g)" aria-valuemin="0" aria-valuemax="100"
+                       aria-label="Belegter Speicher der Gruppe">
+                    <div class="progress-bar" :class="storageClass(g)" :style="'width:' + storagePct(g) + '%'"></div>
+                  </div>
+                  <span class="text-muted" x-text="storageText(g)"></span>
+                </div>
+                <div class="text-muted mt-1 text-nowrap" x-show="g.mails_today || g.mail_max_per_day" data-hs="group-mails">
+                  <i class="bi bi-envelope"></i>
+                  <span x-text="'Mails heute: ' + g.mails_today + (g.mail_max_per_day ? ' von ' + g.mail_max_per_day : '')"></span>
+                </div>
+              </td>
+              <td class="text-end text-nowrap">
+                <button class="btn btn-sm btn-outline-primary" @click="openIserv(g)" title="Anmeldung über IServ" data-hs="group-iserv">
+                  <i class="bi bi-box-arrow-in-right"></i><span class="d-none d-md-inline"> IServ</span>
+                </button>
+                <button class="btn btn-sm btn-outline-primary" @click="openSettings(g)"
+                        title="Einstellungen der Gruppe" data-hs="group-settings">
+                  <i class="bi bi-gear"></i><span class="d-none d-md-inline"> Einstellungen</span>
+                </button>
+                {% if groups_manage %}
+                <button class="btn btn-sm btn-outline-primary" @click="openRules(g)" title="Regeln der Gruppe" data-hs="group-rules">
+                  <i class="bi bi-sliders"></i><span class="d-none d-md-inline"> Regeln</span>
+                </button>
+                <button class="btn btn-sm" :class="g.lock_mode ? 'btn-danger' : 'btn-outline-danger'"
+                        @click="openLock(g)" :title="g.lock_mode ? 'Sperre ändern oder aufheben' : 'Gruppe sperren'"
+                        data-hs="group-lock">
+                  <i class="bi" :class="g.lock_mode ? 'bi-unlock' : 'bi-pause-circle'"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" @click="openEdit(g)" title="Umbenennen" data-hs="group-edit">
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" @click="remove(g)" title="Löschen"
+                        :disabled="g.is_default || g.user_count > 0 || g.invite_count > 0" data-hs="group-delete">
+                  <i class="bi bi-trash"></i>
+                </button>
+                {% endif %}
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p class="small text-muted mt-2" x-show="enabled && canManage" x-cloak>
+    Löschen geht nur bei leeren Gruppen. Konten hängst du unter
+    <a href="/admin/users">Benutzer</a> → Bearbeiten in eine andere Gruppe.
+  </p>
+
+  <!-- Ausschalten -->
+  <div class="card border-danger-subtle mt-4" x-show="enabled && canManage" x-cloak data-hs="groups-disable-card">
+    <div class="card-body">
+      <h2 class="h6"><i class="bi bi-toggle-on"></i> Gruppen ausschalten</h2>
+      <p class="small mb-2">
+        Danach verhält sich die Instanz wieder wie ohne Gruppen: Admins sehen alle Konten,
+        im Postkorb sehen sich alle, und die Regeln und eigenen Einstellungen je Gruppe
+        wirken nicht mehr. Admins
+        dürfen wieder Instanz-Einstellungen, Berechtigungen, Nutzungsbedingungen und Banner
+        ändern, soweit ihre Rolle das erlaubt. Es wird nichts gelöscht: Gruppen, Zuordnungen
+        und Regeln bleiben gespeichert und gelten wieder, wenn du Gruppen erneut einschaltest.
+      </p>
+      <div class="alert alert-warning small py-2" x-show="iservSleepers().length" x-cloak data-hs="groups-disable-iserv">
+        <i class="bi bi-exclamation-triangle"></i>
+        Ohne Gruppen gilt nur noch der IServ der Standardgruppe. Die Anmeldung über den IServ
+        dieser Gruppen ruht dann:
+        <ul class="mb-1">
+          <template x-for="g in iservSleepers()" :key="g.id">
+            <li>
+              <span x-text="g.name"></span><span x-show="g.iserv_only_count">
+                — <strong x-text="g.iserv_only_count"></strong>
+                <span x-text="g.iserv_only_count === 1 ? 'Konto hat' : 'Konten haben'"></span>
+                kein Passwort und kommt bzw. kommen dann nicht mehr hinein</span>
+            </li>
+          </template>
+        </ul>
+        Die Werte bleiben gespeichert und gelten nach dem Wiedereinschalten wieder.
+      </div>
+      <button type="button" class="btn btn-outline-danger btn-sm" @click="disable()" :disabled="saving" data-hs="groups-disable">
+        Gruppen ausschalten
+      </button>
+    </div>
+  </div>
+
+  <!-- Anlegen / Umbenennen -->
+  <div class="modal" tabindex="-1" x-cloak
+       :style="form.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" x-text="form.id ? 'Gruppe bearbeiten' : 'Neue Gruppe'"></h5>
+          <button type="button" class="btn-close" @click="form.open = false"></button>
+        </div>
+        <form @submit.prevent="save()">
+          <div class="modal-body">
+            <div class="form-floating mb-3">
+              <input type="text" class="form-control" id="groupName" x-model="form.name" required maxlength="80"
+                     placeholder="Name" data-hs="group-name">
+              <label for="groupName">Name</label>
+            </div>
+            <div class="form-floating mb-2">
+              <input type="text" class="form-control font-monospace" id="groupSlug" x-model="form.slug" maxlength="40"
+                     pattern="[a-z0-9\-]{3,40}" placeholder="kuerzel" data-hs="group-slug">
+              <label for="groupSlug" x-text="form.id ? 'Kürzel' : 'Kürzel (leer = aus dem Namen)'"></label>
+            </div>
+            <div class="form-text">
+              3 bis 40 Zeichen aus a–z, 0–9 und Bindestrich. Das Kürzel ist Teil der
+              Anmeldeadresse der Gruppe (<code>/g/kürzel</code>). Änderst du es, gilt die alte
+              Adresse nicht mehr.
+            </div>
+            <div class="alert alert-danger py-2 mt-3 mb-0" x-show="form.error" x-text="form.error"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" @click="form.open = false">Abbrechen</button>
+            <button type="submit" class="btn btn-primary" :disabled="saving" data-hs="group-save">Speichern</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Einstellungen der Gruppe (ADR 0010) -->
+  <div class="modal" tabindex="-1" x-cloak data-hs="group-settings-modal"
+       :style="gs.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Einstellungen für <span x-text="gs.name"></span></h5>
+          <button type="button" class="btn-close" @click="gs.open = false"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted" x-show="gs.can_edit">
+            Ohne eigenen Wert folgt die Gruppe der Instanz, auch wenn die sich später ändert.
+            Ein eigener Wert gilt in beide Richtungen: Die Gruppe kann etwas haben, das
+            instanzweit aus ist, und umgekehrt. Gesperrte Rechte unter „Regeln“ gehen vor.
+          </p>
+          <p class="small text-muted" x-show="!gs.can_edit" data-hs="group-settings-readonly">
+            Diese Werte gelten für deine Gruppe. Ändern kann sie nur ein Superadmin.
+          </p>
+          <div class="alert alert-danger py-2" x-show="gs.error" x-text="gs.error"></div>
+
+          <template x-for="sec in gs.sections" :key="sec.key">
+            <div class="mb-3">
+              <h6 x-text="sec.label"></h6>
+              <table class="table table-sm align-middle mb-0">
+                <tbody>
+                  <template x-for="i in gs.items.filter(i => i.section === sec.key)" :key="i.key">
+                    <tr :class="gsOwn(i) ? 'table-warning' : ''">
+                      <td>
+                        <label class="form-check-label" :for="'gs-' + i.key" x-text="i.label"></label>
+                        <div class="small text-muted" x-show="i.hint" x-text="i.hint"></div>
+                      </td>
+                      <td style="width: 17rem">
+                        <template x-if="i.kind === 'bool' || i.kind === 'choice'">
+                          <select class="form-select form-select-sm" :id="'gs-' + i.key" x-model="i.sel"
+                                  :disabled="!gs.can_edit" :data-hs="'gs-' + i.key">
+                            <option value="" x-text="'wie Instanz (' + gsText(i, i.instance) + ')'"></option>
+                            <template x-for="o in gsOptions(i)" :key="o.value">
+                              <option :value="o.value" x-text="o.label" :selected="i.sel === o.value"></option>
+                            </template>
+                          </select>
+                        </template>
+                        <template x-if="i.kind === 'int'">
+                          <input type="number" class="form-control form-control-sm" :id="'gs-' + i.key"
+                                 x-model="i.sel" :min="i.low" :max="i.high" :disabled="!gs.can_edit"
+                                 :placeholder="'wie Instanz: ' + i.instance" :data-hs="'gs-' + i.key">
+                        </template>
+                        <template x-if="i.kind === 'networks'">
+                          <textarea class="form-control form-control-sm font-monospace" rows="2" :id="'gs-' + i.key"
+                                    x-model="i.sel" :disabled="!gs.can_edit" :data-hs="'gs-' + i.key"
+                                    placeholder="keine eigenen Adressen"></textarea>
+                        </template>
+                        <template x-if="i.kind === 'text' || i.kind === 'hosts'">
+                          <textarea class="form-control form-control-sm" rows="2" :id="'gs-' + i.key"
+                                    x-model="i.sel" :disabled="!gs.can_edit" :data-hs="'gs-' + i.key"
+                                    :placeholder="i.instance ? 'wie Instanz: ' + i.instance : 'wie Instanz (leer)'"></textarea>
+                        </template>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </template>
+          <p class="small text-muted mb-0">
+            Zahlen- und Textfelder: leer = wie Instanz. Farbig hinterlegte Zeilen weichen ab.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <span class="small text-muted me-auto" x-show="gs.can_edit" data-hs="group-settings-count">
+            <span x-text="gs.items.filter(i => gsOwn(i)).length"></span> eigene Werte
+          </span>
+          <button type="button" class="btn btn-secondary" @click="gs.open = false"
+                  x-text="gs.can_edit ? 'Abbrechen' : 'Schließen'"></button>
+          <button type="button" class="btn btn-primary" @click="saveSettings()" :disabled="saving"
+                  x-show="gs.can_edit" data-hs="group-settings-save">Speichern</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notschalter -->
+  <div class="modal" tabindex="-1" x-cloak data-hs="group-lock-modal"
+       :style="lock.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">
+            <span x-text="lock.current ? 'Sperre von' : 'Gruppe sperren:'"></span>
+            <span x-text="lock.name"></span>
+          </h5>
+          <button type="button" class="btn-close" @click="lock.open = false" aria-label="Schließen"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger py-2" x-show="lock.error" x-text="lock.error"></div>
+          <p class="small text-muted">
+            Die Sperre hält nur an. Es wird nichts gelöscht, kein Token widerrufen und keine
+            Adresse geändert. Nach dem Aufheben ist alles wie vorher. Superadmins sind ausgenommen.
+          </p>
+          <div class="alert alert-warning small py-2" x-show="lock.current" data-hs="group-lock-current">
+            Zurzeit gesperrt:
+            <strong x-text="lock.current === 'offline' ? 'Offline' : 'Nur lesen'"></strong><span
+              x-show="lock.locked_at" x-text="' seit ' + fmtDate(lock.locked_at)"></span>.
+          </div>
+
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" id="lockReadonly" value="readonly"
+                   x-model="lock.mode" data-hs="group-lock-readonly">
+            <label class="form-check-label" for="lockReadonly">
+              <strong>Nur lesen</strong>
+              <span class="d-block small text-muted">
+                Die Konten der Gruppe können sich anmelden und alles ansehen, aber nichts ändern,
+                auch nicht per Token oder Partner-App. Freigaben und „Eingaben speichern“ laufen weiter.
+              </span>
+            </label>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="radio" id="lockOffline" value="offline"
+                   x-model="lock.mode" data-hs="group-lock-offline">
+            <label class="form-check-label" for="lockOffline">
+              <strong>Offline</strong>
+              <span class="d-block small text-muted">
+                Wie „Nur lesen“. Dazu zeigen alle öffentlichen Freigaben der Gruppe die Seite
+                „Vorübergehend nicht erreichbar“. Das trifft den laufenden Unterricht.
+              </span>
+            </label>
+          </div>
+
+          <label class="form-label small" for="lockNote">Grund (intern, sehen nur Admins)</label>
+          <textarea class="form-control" id="lockNote" rows="2" maxlength="500"
+                    x-model="lock.note" data-hs="group-lock-note"></textarea>
+
+          <div class="form-check mt-3" x-show="lock.is_default" data-hs="group-lock-default">
+            <input class="form-check-input" type="checkbox" id="lockDefault" x-model="lock.confirm_default"
+                   data-hs="group-lock-confirm-default">
+            <label class="form-check-label small" for="lockDefault">
+              Das ist die Standardgruppe. Ich will sie trotzdem sperren.
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-success me-auto" x-show="lock.current"
+                  @click="unlockGroup()" :disabled="saving" data-hs="group-unlock">
+            <i class="bi bi-unlock"></i> Sperre aufheben
+          </button>
+          <button type="button" class="btn btn-secondary" @click="lock.open = false">Abbrechen</button>
+          <button type="button" class="btn btn-danger" @click="lockGroup()"
+                  :disabled="saving || (lock.is_default && !lock.confirm_default)" data-hs="group-lock-save">
+            <span x-text="lock.current ? 'Sperre ändern' : 'Jetzt sperren'"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Regeln der Gruppe (ADR 0010) -->
+  <div class="modal" tabindex="-1" x-cloak data-hs="group-rules-modal"
+       :style="rules.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Regeln für <span x-text="rules.name"></span></h5>
+          <button type="button" class="btn-close" @click="rules.open = false"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">
+            Diese Regeln setzt nur der Superadmin. Der Admin der Gruppe kann sie nicht ändern
+            und auch für einzelne Konten nicht aufheben. Superadmins sind ausgenommen.
+          </p>
+          <div class="alert alert-danger py-2" x-show="rules.error" x-text="rules.error"></div>
+
+          <h6>Grenzen</h6>
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+              <label class="form-label small" for="ruleStorage">Speicher je Konto (MB)</label>
+              <input type="number" class="form-control" id="ruleStorage" min="0" max="10240"
+                     x-model="rules.default_storage_mb" data-hs="rule-storage"
+                     :placeholder="'Vorgabe der Instanz: ' + rules.instance_default_storage_mb">
+              <div class="form-text">Leer = Vorgabe der Instanz. Gilt für Konten ohne eigenen Wert.</div>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small" for="ruleMaxUsers">Höchstzahl der Konten</label>
+              <input type="number" class="form-control" id="ruleMaxUsers" min="1" max="100000"
+                     x-model="rules.max_users" data-hs="rule-max-users" placeholder="unbegrenzt">
+              <div class="form-text">
+                Leer = unbegrenzt. Zurzeit <span x-text="rules.user_count"></span> Konten.
+                Gilt für Einladungen, für Konten, die ein Admin anlegt, und für Konten, die
+                beim ersten Anmelden über den IServ der Gruppe entstehen.
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small" for="ruleMaxStorage">Speicher der ganzen Gruppe (MB)</label>
+              <input type="number" class="form-control" id="ruleMaxStorage" min="1" max="10000000"
+                     x-model="rules.max_storage_mb" data-hs="rule-max-storage" placeholder="keine Grenze">
+              <div class="form-text">
+                Leer = keine Grenze. Zurzeit belegt:
+                <span x-text="fmtMb(rules.storage_used_mb)" data-hs="rule-storage-used"></span>.
+                Ist die Grenze erreicht, scheitert das Hochladen in dieser Gruppe. Gelöscht wird nichts.
+              </div>
+            </div>
+          </div>
+
+          <template x-for="g in ruleGroups" :key="g.key">
+            <div class="mb-3" x-show="rules.items.some(i => i.group === g.key)">
+              <h6 x-text="g.label"></h6>
+              <table class="table table-sm align-middle mb-0">
+                <tbody>
+                  <template x-for="i in rules.items.filter(i => i.group === g.key)" :key="i.key">
+                    <tr>
+                      <td>
+                        <label class="form-check-label" :for="'rule-' + i.key" x-text="i.label"></label>
+                        <span class="badge text-bg-light border ms-1" x-show="i.min_role === 'admin'">nur Admins</span>
+                        <span class="small text-muted" x-show="!i.available">(auf dieser Instanz aus)</span>
+                      </td>
+                      <td class="text-end" style="width: 9rem">
+                        <div class="form-check form-switch d-inline-block mb-0">
+                          <input class="form-check-input" type="checkbox" role="switch" :id="'rule-' + i.key"
+                                 x-model="i.allowed" :data-hs="'rule-' + i.key">
+                          <span class="small" x-text="i.allowed ? 'erlaubt' : 'gesperrt'"
+                                :class="i.allowed ? 'text-muted' : 'text-danger'"></span>
+                        </div>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </template>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="rules.open = false">Abbrechen</button>
+          <button type="button" class="btn btn-primary" @click="saveRules()" :disabled="saving" data-hs="group-rules-save">
+            Regeln speichern
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- IServ der Gruppe (ADR 0010) -->
+  <div class="modal" tabindex="-1" x-cloak data-hs="group-iserv-modal"
+       :style="iserv.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">IServ für <span x-text="iserv.name"></span>
+            <span x-show="iserv.iserv_configured && iserv.iserv_enabled" class="badge text-bg-success ms-1">aktiv</span>
+            <span x-show="iserv.iserv_configured && !iserv.iserv_enabled" class="badge text-bg-secondary ms-1">konfiguriert, ausgeschaltet</span>
+            <span x-show="!iserv.iserv_configured" class="badge text-bg-warning ms-1">nicht konfiguriert</span>
+          </h5>
+          <button type="button" class="btn-close" @click="iserv.open = false"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted" x-show="iserv.is_default">
+            Das ist die Standardgruppe. Ihr IServ ist der IServ der Instanz: Er gilt auch,
+            wenn Gruppen ausgeschaltet sind.
+          </p>
+          <p class="small text-muted" x-show="!iserv.is_default">
+            Lehrkräfte dieser Gruppe melden sich über diesen IServ an. Konten, die dabei
+            entstehen, gehören zu dieser Gruppe. Eine Gruppe ohne IServ nutzt E-Mail und
+            Passwort oder Einladungscodes.
+          </p>
+          <div class="alert alert-danger py-2" x-show="iserv.error" x-text="iserv.error"></div>
+
+          {# Ohne Freigabe sieht der Admin der Gruppe die Verbindung nur lesend. #}
+          <div class="alert alert-info small py-2" x-show="!iserv.can_edit_connection" data-hs="group-iserv-readonly">
+            <i class="bi bi-info-circle"></i>
+            <span x-show="iserv.is_default">Den IServ der Standardgruppe richtet ein Superadmin ein.</span>
+            <span x-show="!iserv.is_default">
+              Adresse und Zugangsdaten des IServ trägt ein Superadmin ein. Er kann die Einrichtung
+              für deine Gruppe freigeben, dann richtest du sie hier selbst ein.
+            </span>
+            <span x-show="iserv.iserv_issuer"> Eingetragen ist: <code x-text="iserv.iserv_issuer"></code>.</span>
+          </div>
+
+          <div x-show="iserv.can_edit_connection">
+            <h6>Verbindung</h6>
+            <p class="small mb-2">
+              <a href="/hilfe/themen/admin/iserv-einrichten" target="_blank" rel="noopener" data-hs="group-iserv-help">
+                <i class="bi bi-play-circle"></i> Anleitung mit Video: Was du im IServ einträgst</a>
+            </p>
+            <div class="row g-3 mb-3">
+              <div class="col-12">
+                <label class="form-label small" for="gIssuer">IServ-Adresse</label>
+                <input type="url" class="form-control" id="gIssuer" x-model="iserv.iserv_issuer"
+                       placeholder="https://schule.example.org" data-hs="group-iserv-issuer">
+                <div class="form-text">Mit https://, ohne Pfad. Die Adresse muss aus dem Internet erreichbar sein.</div>
+                <div class="alert alert-warning small py-2 mt-2 mb-0" x-show="iservIssuerChanged() && iserv.linked_accounts > 0"
+                     data-hs="group-iserv-unlink-warning">
+                  <i class="bi bi-exclamation-triangle"></i>
+                  Mit der neuen Adresse wird bei <strong x-text="iserv.linked_accounts"></strong> Konto/Konten
+                  dieser Gruppe die IServ-Verknüpfung gelöst. Sie entsteht neu, wenn sich die Person über den
+                  neuen IServ mit derselben E-Mail-Adresse anmeldet.
+                  <span x-show="iserv.linked_without_password > 0">
+                    <strong x-text="iserv.linked_without_password"></strong> davon haben kein Passwort und kommen
+                    bis dahin nicht hinein.
+                  </span>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small" for="gClientId">Client-ID</label>
+                <input type="text" class="form-control" id="gClientId" x-model="iserv.iserv_client_id" data-hs="group-iserv-client-id">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small" for="gSecret">Client-Secret</label>
+                <input type="password" class="form-control" id="gSecret" x-model="iserv.iserv_client_secret"
+                       autocomplete="new-password" data-hs="group-iserv-secret"
+                       :placeholder="iserv.iserv_client_secret_set ? 'hinterlegt' : '—'">
+                <div class="form-text">Leer lassen = unverändert.</div>
+              </div>
+            </div>
+            <dl class="row small mb-3">
+              <dt class="col-sm-4">Weiterleitungs-URI für IServ</dt>
+              <dd class="col-sm-8" data-hs="group-iserv-redirect">
+                <code x-text="iserv.redirect_uri"></code>
+                <button class="btn btn-sm btn-link p-0 ms-1" type="button" @click="copy(iserv.redirect_uri)">kopieren</button>
+                <div class="text-muted">Für alle Gruppen dieselbe Adresse.</div>
+              </dd>
+              <dt class="col-sm-4">Scopes</dt>
+              <dd class="col-sm-8"><code x-text="'openid profile email iserv:uuid ' + (iserv.iserv_groups_scope || 'iserv:groups') + ' iserv:roles'" data-hs="group-iserv-scopes"></code>
+          <select class="form-select form-select-sm mt-2" style="max-width: 22rem;" id="gGroupsScope"
+                  x-model="iserv.iserv_groups_scope" data-hs="group-iserv-groups-scope" aria-label="Scope für die Gruppen">
+            <option value="iserv:groups">iserv:groups (ältere Clients)</option>
+            <option value="iserv:auth:groups:v1">iserv:auth:groups:v1 (neu angelegte Clients)</option>
+          </select>
+          <div class="form-text">
+            Bietet IServ beim Anlegen des Clients <code>iserv:groups</code> nicht mehr an,
+            wähl hier <code>iserv:auth:groups:v1</code> und gib genau die angezeigten Scopes frei.
+          </div>
+              </dd>
+            </dl>
+          </div>
+
+          <h6>Wer ein Konto bekommt</h6>
+          <div class="mb-3">
+            <label class="form-label small" for="gMarkers">Zugelassene IServ-Rollen und -Gruppen</label>
+            <input type="text" class="form-control" id="gMarkers" x-model="iserv.iserv_teacher_markers"
+                   placeholder="lehrer,teacher,kollegium" data-hs="group-iserv-markers">
+            <div class="form-text">
+              Mit Komma getrennt. Wer in IServ eine Rolle oder Gruppe hat, deren Name eines
+              dieser Wörter enthält, gilt als Lehrkraft. Dieselben Rollen müssen in IServ beim
+              Single-Sign-On-Client freigegeben sein.
+            </div>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="gAuto" x-model="iserv.iserv_autocreate" data-hs="group-iserv-autocreate">
+            <label class="form-check-label" for="gAuto">
+              Zugelassene Personen ohne Konto automatisch anlegen
+              <span class="text-muted small d-block">
+                Sie bekommen beim ersten Anmelden ein Konto mit der Rolle Lehrkraft in dieser
+                Gruppe. Ist die Höchstzahl der Konten erreicht, entsteht keines.
+              </span>
+            </label>
+          </div>
+
+          <h6>Ansprechperson</h6>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small" for="gContactName">Name</label>
+              <input type="text" class="form-control" id="gContactName" x-model="iserv.contact_name" maxlength="80" data-hs="group-iserv-contact-name">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small" for="gContactEmail">E-Mail</label>
+              <input type="email" class="form-control" id="gContactEmail" x-model="iserv.contact_email" maxlength="254" data-hs="group-iserv-contact-email">
+            </div>
+            <div class="col-12 form-text mt-1">
+              Erscheint in der Meldung, wenn eine Anmeldung über IServ abgelehnt wird.
+              <span x-show="!iserv.is_default">Leer = Kontakt der Instanz.</span>
+            </div>
+          </div>
+
+          <div x-show="iserv.can_edit_connection">
+            <h6>Einschalten</h6>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" id="gEnabled" x-model="iserv.iserv_enabled" data-hs="group-iserv-enabled">
+              <label class="form-check-label" for="gEnabled">Anmeldung über diesen IServ einschalten</label>
+            </div>
+            <div class="form-check mb-3" x-show="iserv.can_edit_listing">
+              <input class="form-check-input" type="checkbox" id="gListed" x-model="iserv.listed_on_login" data-hs="group-iserv-listed">
+              <label class="form-check-label" for="gListed">
+                In der Auswahl „Schule wählen“ auf der Anmeldeseite zeigen
+                <span class="text-muted small d-block">
+                  Ohne Haken finden Lehrkräfte ihren IServ nur über die Anmeldeadresse der Gruppe.
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div x-show="iserv.can_edit_listing && !iserv.is_default">
+            <h6>Freigabe für den Admin der Gruppe</h6>
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" id="gMayConnect" x-model="iserv.admin_may_connect" data-hs="group-iserv-may-connect">
+              <label class="form-check-label" for="gMayConnect">
+                Admin der Gruppe darf den IServ selbst einrichten und einschalten
+                <span class="text-muted small d-block">
+                  Er trägt dann Adresse, Client-ID und Secret ein und schaltet die Anmeldung ein.
+                  Wer die IServ-Adresse festlegt, bestimmt, wer sich als Konto dieser Gruppe anmelden kann.
+                  Jede Änderung steht im Audit-Log, und alle Superadmins bekommen eine Mail.
+                  Die Auswahl „Schule wählen“ bleibt bei dir.
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <h6>Anmeldeadresse der Gruppe</h6>
+          <div class="d-flex align-items-start gap-3 flex-wrap">
+            <div class="small flex-grow-1">
+              <code x-text="iserv.group_url" data-hs="group-url"></code>
+              <button class="btn btn-sm btn-link p-0 ms-1" type="button" @click="copy(iserv.group_url)">kopieren</button>
+              <div class="text-muted mt-1">
+                Wer diese Adresse einmal öffnet, sieht danach auf der Anmeldeseite den Knopf
+                „Mit IServ anmelden“ für diese Gruppe. Der Browser merkt sich das.
+              </div>
+            </div>
+            <template x-if="iserv.open && iserv.id">
+              <img :src="'/api/v1/admin/groups/' + iserv.id + '/qr.png?s=' + encodeURIComponent(iserv.slug)"
+                   alt="QR-Code der Anmeldeadresse" width="120" height="120" class="border rounded">
+            </template>
+          </div>
+
+          <div class="alert alert-success py-2 mt-3" x-show="iservTest && iservTest.ok" data-hs="group-iserv-test-ok">
+            <i class="bi bi-check-circle"></i> <span x-text="iservTest?.message"></span>
+          </div>
+          <div class="alert alert-danger py-2 mt-3" x-show="iservTest && !iservTest.ok">
+            <i class="bi bi-exclamation-triangle"></i> <span x-text="iservTest?.message"></span>
+          </div>
+          <div class="alert alert-warning py-2 mt-3" x-show="iservTest && iservTest.scope_warning">
+            <i class="bi bi-exclamation-triangle"></i> <span x-text="iservTest?.scope_warning"></span>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-primary me-auto" @click="testIserv()" :disabled="iservTesting" data-hs="group-iserv-test">
+            <span x-show="!iservTesting"><i class="bi bi-plug"></i> Verbindung prüfen</span>
+            <span x-show="iservTesting"><span class="spinner-border spinner-border-sm"></span> prüfe…</span>
+          </button>
+          <button type="button" class="btn btn-secondary" @click="iserv.open = false">Abbrechen</button>
+          <button type="button" class="btn btn-primary" @click="saveIserv()" :disabled="saving" data-hs="group-iserv-save">
+            Speichern
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% if not groups_manage %}
+  {# Admin einer Gruppe: Treffer zu Konten und Freigaben der eigenen Gruppe, ohne Adressen. #}
+  {% set limits_full = false %}
+  <div class="mt-4" x-show="enabled" x-cloak>
+  {% include "admin/_limits_monitor.html" %}
+  </div>
+  {% endif %}
+</main>
+
+<script>
+function adminGroups() {
+  return {
+    loaded: false, enabled: false, groups: [], ownGroupId: null, error: '', saving: false,
+    previousDefault: null,
+    canManage: {{ "true" if groups_manage else "false" }},
+    first: { name: '' },
+    form: { open: false, id: null, name: '', slug: '', error: '' },
+
+    async load() {
+      const r = await HS.fetch('/api/v1/admin/groups');
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { this.error = j.error?.message || 'Laden fehlgeschlagen.'; return; }
+      this.enabled = j.data.enabled;
+      this.groups = j.data.groups;
+      this.ownGroupId = j.data.own_group_id;
+      this.previousDefault = j.data.previous_default_name;
+      this.loaded = true;
+    },
+
+    async enable() {
+      const frage = this.previousDefault
+        ? `Gruppen wieder einschalten? Die früheren Zuordnungen und Regeln gelten dann wieder.`
+        : `Gruppen einschalten? Alle vorhandenen Konten kommen in die Gruppe „${this.first.name.trim()}“.`;
+      if (!confirm(frage)) return;
+      this.saving = true; this.error = '';
+      try {
+        const body = this.previousDefault ? {} : { name: this.first.name.trim() };
+        const r = await HS.fetch('/api/v1/admin/groups/enable', { method: 'POST', json: body });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { this.error = j.error?.message || 'Einschalten fehlgeschlagen.'; return; }
+        // Navigation und Filter kennen die Gruppen erst nach dem Neuladen.
+        location.reload();
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    async disable() {
+      if (!confirm('Gruppen ausschalten? Admins sehen dann wieder alle Konten, und die Regeln je Gruppe wirken nicht mehr. Es wird nichts gelöscht.')) return;
+      this.saving = true; this.error = '';
+      try {
+        const r = await HS.fetch('/api/v1/admin/groups/disable', { method: 'POST' });
+        if (!r.ok) {
+          const j = await r.json().catch(() => ({}));
+          this.error = j.error?.message || 'Ausschalten fehlgeschlagen.';
+          return;
+        }
+        location.reload();
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    openCreate() { this.form = { open: true, id: null, name: '', slug: '', error: '' }; },
+    openEdit(g) { this.form = { open: true, id: g.id, name: g.name, slug: g.slug, error: '' }; },
+
+    async save() {
+      this.saving = true; this.form.error = '';
+      try {
+        const body = { name: this.form.name.trim() };
+        if (this.form.slug.trim()) body.slug = this.form.slug.trim().toLowerCase();
+        const url = this.form.id ? `/api/v1/admin/groups/${this.form.id}` : '/api/v1/admin/groups';
+        const r = await HS.fetch(url, { method: this.form.id ? 'PATCH' : 'POST', json: body });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { this.form.error = j.error?.message || j.detail?.[0]?.msg || 'Speichern fehlgeschlagen.'; return; }
+        this.form.open = false;
+        await this.load();
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    // --- Notschalter und Speicher ---------
+    lock: { open: false, id: null, name: '', mode: 'readonly', note: '', current: null,
+            locked_at: null, is_default: false, confirm_default: false, error: '' },
+
+    fmtMb(mb) {
+      const n = Number(mb) || 0;
+      return n >= 1024 ? (n / 1024).toFixed(1).replace('.', ',') + ' GB' : Math.round(n) + ' MB';
+    },
+    fmtDate(iso) {
+      return iso ? new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    },
+    storagePct(g) {
+      if (!g.max_storage_mb) return 0;
+      return Math.min(100, Math.round((g.storage_used_mb / g.max_storage_mb) * 100));
+    },
+    storageClass(g) {
+      const p = this.storagePct(g);
+      return p >= 100 ? 'bg-danger' : (p >= 80 ? 'bg-warning' : 'bg-success');
+    },
+    storageText(g) {
+      return `${this.fmtMb(g.storage_used_mb)} von ${this.fmtMb(g.max_storage_mb)} (${this.storagePct(g)} %)`;
+    },
+
+    openLock(g) {
+      this.lock = {
+        open: true, id: g.id, name: g.name, mode: g.lock_mode || 'readonly', note: g.lock_note || '',
+        current: g.lock_mode, locked_at: g.locked_at, is_default: g.is_default,
+        confirm_default: false, error: '',
+      };
+    },
+
+    async lockGroup() {
+      const stufe = this.lock.mode === 'offline' ? 'Offline' : 'Nur lesen';
+      if (!confirm(`Gruppe „${this.lock.name}“ jetzt sperren (${stufe})? Das wirkt sofort für alle Konten dieser Gruppe.`)) return;
+      this.saving = true; this.lock.error = '';
+      try {
+        const body = { mode: this.lock.mode, note: this.lock.note.trim(), confirm_default: this.lock.confirm_default };
+        const r = await HS.fetch(`/api/v1/admin/groups/${this.lock.id}/lock`, { method: 'POST', json: body });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { this.lock.error = j.error?.message || j.detail?.[0]?.msg || 'Sperren fehlgeschlagen.'; return; }
+        this.lock.open = false;
+        await this.load();
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    async unlockGroup() {
+      this.saving = true; this.lock.error = '';
+      try {
+        const r = await HS.fetch(`/api/v1/admin/groups/${this.lock.id}/lock`, { method: 'DELETE' });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { this.lock.error = j.error?.message || 'Aufheben fehlgeschlagen.'; return; }
+        this.lock.open = false;
+        await this.load();
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    rules: { open: false, id: null, name: '', items: [], default_storage_mb: '', max_users: '',
+             max_storage_mb: '', storage_used_mb: 0,
+             instance_default_storage_mb: 0, user_count: 0, error: '' },
+    ruleGroups: [
+      { key: 'feature', label: 'Funktionen' },
+      { key: 'api', label: 'API-Tokens' },
+      { key: 'admin', label: 'Was Admins dieser Gruppe verwalten dürfen' },
+    ],
+
+    async openRules(g) {
+      this.error = '';
+      const r = await HS.fetch(`/api/v1/admin/groups/${g.id}/rules`);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { this.error = j.error?.message || 'Laden fehlgeschlagen.'; return; }
+      const d = j.data;
+      this.rules = {
+        open: true, id: d.id, name: d.name, items: d.items, error: '',
+        default_storage_mb: d.default_storage_mb ?? '', max_users: d.max_users ?? '',
+        instance_default_storage_mb: d.instance_default_storage_mb, user_count: d.user_count,
+        max_storage_mb: d.max_storage_mb ?? '', storage_used_mb: d.storage_used_mb,
+      };
+    },
+
+    async saveRules() {
+      this.saving = true; this.rules.error = '';
+      try {
+        const num = v => (v === '' || v === null ? null : parseInt(v, 10));
+        const body = {
+          denied: this.rules.items.filter(i => !i.allowed).map(i => i.key),
+          default_storage_mb: num(this.rules.default_storage_mb),
+          max_users: num(this.rules.max_users),
+          max_storage_mb: num(this.rules.max_storage_mb),
+        };
+        const r = await HS.fetch(`/api/v1/admin/groups/${this.rules.id}/rules`, { method: 'PUT', json: body });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { this.rules.error = j.error?.message || j.detail?.[0]?.msg || 'Speichern fehlgeschlagen.'; return; }
+        this.rules.open = false;
+        await this.load();
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    // --- Einstellungen der Gruppe ------------------------------
+    gs: { open: false, id: null, name: '', sections: [], items: [], can_edit: false, error: '' },
+
+    gsOptions(i) {
+      return i.kind === 'bool'
+        ? [{ value: 'true', label: 'ein' }, { value: 'false', label: 'aus' }]
+        : i.choices;
+    },
+    gsText(i, v) {
+      if (i.kind === 'bool') return v ? 'ein' : 'aus';
+      const c = (i.choices || []).find(o => o.value === v);
+      return c ? c.label : (v ?? '');
+    },
+    gsOwn(i) { return i.sel !== '' && i.sel !== null && i.sel !== undefined; },
+    gsValue(i) {
+      if (!this.gsOwn(i)) return null;
+      if (i.kind === 'bool') return i.sel === 'true';
+      if (i.kind === 'int') return parseInt(i.sel, 10);
+      return i.sel;
+    },
+
+    async openSettings(g) {
+      this.error = '';
+      const r = await HS.fetch(`/api/v1/admin/groups/${g.id}/settings`);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { this.error = j.error?.message || 'Laden fehlgeschlagen.'; return; }
+      const d = j.data;
+      d.items.forEach(i => { i.sel = i.overridden ? String(i.value) : ''; });
+      this.gs = { open: true, id: d.group_id, name: d.name, sections: d.sections, items: d.items,
+                  can_edit: d.can_edit, error: '' };
+    },
+
+    async saveSettings() {
+      this.saving = true; this.gs.error = '';
+      try {
+        const values = {};
+        for (const i of this.gs.items) {
+          const now = this.gsValue(i);
+          if (i.kind === 'int' && now !== null && Number.isNaN(now)) {
+            this.gs.error = `${i.label}: bitte eine ganze Zahl eingeben.`; return;
+          }
+          const before = i.overridden ? i.value : null;
+          if (now !== before) values[i.key] = now;
+        }
+        if (!Object.keys(values).length) { this.gs.open = false; return; }
+        const r = await HS.fetch(`/api/v1/admin/groups/${this.gs.id}/settings`,
+                                 { method: 'PUT', json: { values } });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { this.gs.error = j.error?.message || j.detail?.[0]?.msg || 'Speichern fehlgeschlagen.'; return; }
+        this.gs.open = false;
+        await this.load();
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    // --- IServ der Gruppe -------------------------------------------------
+    iserv: { open: false, id: null, name: '', slug: '', error: '' },
+    iservTest: null, iservTesting: false,
+
+    // Gruppen, deren IServ beim Ausschalten ruht (alle außer der Standardgruppe).
+    iservSleepers() { return this.groups.filter(g => g.iserv_enabled && !g.is_default); },
+
+    copy(text) { navigator.clipboard?.writeText(text); },
+
+    async openIserv(g) {
+      this.error = ''; this.iservTest = null;
+      const r = await HS.fetch(`/api/v1/admin/groups/${g.id}/iserv`);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { this.error = j.error?.message || 'Laden fehlgeschlagen.'; return; }
+      this.iserv = { ...j.data, open: true, error: '', iserv_client_secret: '', issuer0: j.data.iserv_issuer || '' };
+    },
+
+    // Neue IServ-Adresse? Dann löst das Speichern die Verknüpfungen der Konten.
+    iservIssuerChanged() {
+      const now = (this.iserv.iserv_issuer || '').trim().replace(/\/+$/, '');
+      return !!now && !!this.iserv.issuer0 && now !== this.iserv.issuer0;
+    },
+
+    async saveIserv() {
+      this.saving = true; this.iserv.error = '';
+      try {
+        const i = this.iserv;
+        const body = {
+          iserv_autocreate: !!i.iserv_autocreate,
+          iserv_teacher_markers: (i.iserv_teacher_markers || '').trim(),
+          contact_name: (i.contact_name || '').trim(),
+          contact_email: (i.contact_email || '').trim(),
+        };
+        if (i.can_edit_listing) {
+          body.listed_on_login = !!i.listed_on_login;
+          if (!i.is_default) body.admin_may_connect = !!i.admin_may_connect;
+        }
+        if (i.can_edit_connection) {
+          if (this.iservIssuerChanged() && i.linked_accounts > 0 &&
+              !confirm(`Die neue IServ-Adresse löst bei ${i.linked_accounts} Konto/Konten die IServ-Verknüpfung. Trotzdem speichern?`)) {
+            return;
+          }
+          body.iserv_enabled = !!i.iserv_enabled;
+          if ((i.iserv_issuer || '').trim()) body.iserv_issuer = i.iserv_issuer.trim();
+          if ((i.iserv_client_id || '').trim()) body.iserv_client_id = i.iserv_client_id.trim();
+          if ((i.iserv_client_secret || '').trim()) body.iserv_client_secret = i.iserv_client_secret.trim();
+          if (i.iserv_groups_scope) body.iserv_groups_scope = i.iserv_groups_scope;
+        }
+        const r = await HS.fetch(`/api/v1/admin/groups/${i.id}/iserv`, { method: 'PUT', json: body });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { this.iserv.error = j.error?.message || j.detail?.[0]?.msg || 'Speichern fehlgeschlagen.'; return; }
+        this.iserv.open = false;
+        await this.load();
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    async testIserv() {
+      this.iservTesting = true; this.iservTest = null;
+      try {
+        const r = await HS.fetch(`/api/v1/admin/groups/${this.iserv.id}/iserv-test`, { method: 'POST' });
+        const j = await r.json().catch(() => ({}));
+        this.iservTest = r.ok ? j.data : { ok: false, message: j.error?.message || 'Prüfung fehlgeschlagen.' };
+      } catch (e) {
+        this.iservTest = { ok: false, message: 'Netzwerk-Fehler.' };
+      } finally {
+        this.iservTesting = false;
+      }
+    },
+
+    async remove(g) {
+      if (!confirm(`Gruppe „${g.name}“ löschen?`)) return;
+      this.error = '';
+      const r = await HS.fetch(`/api/v1/admin/groups/${g.id}`, { method: 'DELETE' });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        this.error = j.error?.message || 'Löschen fehlgeschlagen.';
+        return;
+      }
+      await this.load();
+    },
+  };
+}
+</script>
+{% endblock %}

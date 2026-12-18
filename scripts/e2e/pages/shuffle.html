@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Quiz gemischt</title></head>
+<body>
+<h1>Quiz mit gemischten Antworten</h1>
+<p>Punkte: <span id="score">0</span> · beantwortet: <span id="done">0</span></p>
+<main id="app"></main>
+<script>
+// Reihenfolge der Fragen und der Antworten wird gewürfelt. Mehrere Fragen
+// teilen sich Antworttexte ("4"), damit die Wiedererkennung gefordert ist.
+const Q = [
+  { f: "2 + 2", o: ["4", "5", "3", "22"], r: "4" },
+  { f: "8 : 2", o: ["4", "6", "16", "2"], r: "4" },
+  { f: "3 · 3", o: ["9", "6", "33", "4"], r: "9" },
+  { f: "10 - 6", o: ["4", "16", "5", "6"], r: "4" },
+  { f: "7 + 2", o: ["9", "5", "72", "14"], r: "9" },
+  { f: "6 : 3", o: ["2", "3", "9", "18"], r: "2" }
+];
+function mix(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+let score = 0, done = 0;
+const app = document.getElementById("app");
+mix(Q).forEach(q => {
+  const card = document.createElement("section");
+  card.className = "karte";
+  const title = document.createElement("h2");
+  title.textContent = q.f;
+  card.appendChild(title);
+  const row = document.createElement("div");
+  card.appendChild(row);
+  const buttons = mix(q.o).map(text => {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.onclick = () => {
+      buttons.forEach(x => { x.disabled = true; });
+      b.dataset.wahl = text === q.r ? "richtig" : "falsch";
+      if (text === q.r) score++;
+      done++;
+      document.getElementById("score").textContent = score;
+      document.getElementById("done").textContent = done;
+    };
+    row.appendChild(b);
+    return b;
+  });
+  app.appendChild(card);
+});
+</script>
+</body></html>

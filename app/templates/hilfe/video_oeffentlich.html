@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Video: {{ video.title or (app_name ~ " für " ~ video.area_name) }}{% endblock %}
+{% block body %}
+{# Öffentlich, ohne Anmeldung: nur Player, Titel, kurzer Text, Link zur App. #}
+<main class="flex-grow-1 container py-4" style="max-width: 960px;">
+  <h1 class="h3 mb-2">{{ video.title or (app_name ~ " kurz erklärt") }}</h1>
+  <p class="text-muted">{{ video.text }}</p>
+  {% with base = "/info/video/" ~ video.name ~ "/datei" %}{% include "hilfe/_video.html" %}{% endwith %}
+  <p class="mt-3"><a class="btn btn-primary" href="/"><i class="bi bi-box-arrow-in-right"></i> Zu {{ app_name }}</a></p>
+</main>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Admin-Bereich bestätigen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+{# Step-up für den Admin-Bereich. Ziel nach der
+   Bestätigung kommt geprüft vom Server (mfa.safe_next). #}
+<script type="application/json" id="hs-mfa-next">{{ weiter | tojson }}</script>
+
+<main class="container py-4" style="max-width: 460px;" x-data="adminConfirm()">
+  <div class="card shadow-sm">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-2"><i class="bi bi-shield-lock"></i> Admin-Bereich bestätigen</h1>
+      <p class="small text-muted mb-3">
+        Gib den sechsstelligen Code aus deiner Authenticator-App ein. Die
+        Bestätigung gilt {{ window_minutes }} Minuten und verlängert sich, solange
+        du im Admin-Bereich arbeitest.
+      </p>
+
+      <form @submit.prevent="submit()" data-hs="mfa-confirm-form">
+        <div class="form-floating mb-3" x-show="!useRecovery">
+          <input type="text" class="form-control font-monospace" id="mfa-code" x-ref="code"
+                 x-model="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7"
+                 autocomplete="one-time-code" placeholder="123456" autofocus>
+          <label for="mfa-code">Code aus der App</label>
+        </div>
+        <div class="form-floating mb-3" x-show="useRecovery" x-cloak>
+          <input type="text" class="form-control font-monospace" id="mfa-recovery"
+                 x-model="recovery" maxlength="20" autocomplete="off"
+                 autocapitalize="characters" placeholder="ABC-DEF-GHJ-KLM">
+          <label for="mfa-recovery">Wiederherstellungscode</label>
+        </div>
+
+        <div class="alert alert-danger py-2" role="alert" x-show="error" x-text="error" x-cloak></div>
+
+        <button class="btn btn-primary w-100" type="submit" :disabled="loading">
+          <span x-show="!loading">Bestätigen</span>
+          <span x-show="loading" x-cloak>
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Prüfe …
+          </span>
+        </button>
+      </form>
+
+      <div class="mt-3 small">
+        <button type="button" class="btn btn-link btn-sm p-0" x-show="!useRecovery"
+                @click="useRecovery = true; error = ''">Wiederherstellungscode verwenden</button>
+        <button type="button" class="btn btn-link btn-sm p-0" x-show="useRecovery" x-cloak
+                @click="useRecovery = false; error = ''">Code aus der App verwenden</button>
+      </div>
+      <p class="small text-muted mt-3 mb-0">
+        Handy verloren und keine Wiederherstellungscodes? Ein anderer Admin kann die
+        Zwei-Faktor-Anmeldung in der Benutzerverwaltung zurücksetzen.
+      </p>
+    </div>
+  </div>
+</main>
+
+<script>
+function adminConfirm() {
+  return {
+    code: '', recovery: '', useRecovery: false, loading: false, error: '',
+    async submit() {
+      this.error = '';
+      const body = this.useRecovery
+        ? { recovery_code: this.recovery.trim() }
+        : { code: this.code.replace(/\s+/g, '') };
+      if (!(body.code || body.recovery_code)) { this.error = 'Bitte einen Code eingeben.'; return; }
+      this.loading = true;
+      try {
+        const r = await HS.fetch('/api/v1/auth/2fa/verify', { method: 'POST', json: body });
+        if (r.ok) {
+          const next = JSON.parse(document.getElementById('hs-mfa-next').textContent);
+          location.href = next;
+          return;
+        }
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 423) this.error = 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.';
+        else if (r.status === 429) this.error = j.error?.message || 'Zu viele Versuche. Bitte kurz warten.';
+        else if (r.status === 401) this.error = 'Der Code stimmt nicht oder ist abgelaufen.';
+        else this.error = j.error?.message || 'Bestätigung fehlgeschlagen.';
+        this.code = '';
+      } catch (_) {
+        this.error = 'Netzwerk-Fehler.';
+      } finally {
+        this.loading = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

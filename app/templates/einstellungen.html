@@ -1,0 +1,599 @@
+{% extends "base.html" %}
+{% block title %}KI &amp; Verbindungen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" style="max-width: 960px;"
+      {% if api_tokens_enabled %}x-data="apiTokens()" x-init="bootstrap()"{% endif %}>
+
+  <h1 class="h3 mb-4"><i class="bi bi-plug"></i> KI &amp; Verbindungen</h1>
+
+  {% if api_tokens_enabled and mcp_enabled and show("ui.mcp") %}
+  <!-- MCP-Endpunkt (routers/mcp.py, routers/oauth.py, ADR 0007) -->
+  <div class="card mb-3 border-info" id="ki-assistenten" data-hs="mcp-connect">
+    <div class="card-body">
+      <h2 class="h5"><i class="bi bi-robot"></i> Mit KI-Assistenten verbinden</h2>
+      <p class="small text-muted mb-3">
+        Ein verbundener KI-Assistent wie Claude kann auf deinen Wunsch deine Seiten
+        auflisten, lesen, veröffentlichen und ändern. Das Einrichten dauert etwa eine Minute.
+      </p>
+      <ol class="mb-3" data-hs="mcp-steps">
+        <li class="mb-3" x-data="{ copied: false }">
+          <strong>Adresse kopieren</strong>
+          <div class="input-group input-group-sm mt-1" style="max-width: 32rem;" data-hs="mcp-url">
+            <input type="text" class="form-control font-monospace" readonly x-ref="mcpUrl"
+                   value="https://{{ share_host }}/api/v1/mcp"
+                   aria-label="Adresse für den KI-Assistenten" @focus="$event.target.select()">
+            <button type="button" class="btn btn-outline-primary" data-hs="mcp-url-copy"
+                    @click="(navigator.clipboard ? navigator.clipboard.writeText($refs.mcpUrl.value) : Promise.reject())
+                              .catch(() => { $refs.mcpUrl.select(); document.execCommand('copy'); })
+                              .finally(() => { copied = true; setTimeout(() => copied = false, 2000); })">
+              <i class="bi" :class="copied ? 'bi-check-lg' : 'bi-clipboard'"></i>
+              <span x-text="copied ? 'Kopiert' : 'Kopieren'">Kopieren</span>
+            </button>
+          </div>
+          <div class="form-text" data-hs="mcp-url-hint">
+            <i class="bi bi-exclamation-triangle text-warning"></i>
+            Nimm genau diese Adresse, nicht die aus der Adresszeile deines Browsers.
+            Sie endet auf <code>/api/v1/mcp</code>.
+          </div>
+        </li>
+        <li class="mb-3" data-hs="mcp-connect-claude-ai">
+          <strong>In claude.ai einfügen:</strong>
+          Öffne <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener"
+                   data-hs="mcp-claude-link">claude.ai → Connectors <i class="bi bi-box-arrow-up-right small"></i></a>,
+          klick auf „Benutzerdefinierten Connector hinzufügen“ und füg die Adresse ein.
+          Den Namen wählst du frei, zum Beispiel „{{ app_name }}“.
+          <div class="form-text" data-hs="mcp-claude-plans">
+            In Team- und Enterprise-Konten von Claude kann nur der Owner Connectors hinzufügen.
+            Im kostenlosen Konto geht genau ein eigener Connector.
+            ChatGPT und andere Assistenten verbindest du mit derselben Adresse.
+          </div>
+        </li>
+        <li>
+          <strong>Verbinden:</strong>
+          Wähl „Verbinden“. Du landest wieder hier, meldest dich an und klickst auf „Erlauben“.
+          Ein Token brauchst du dafür nicht.
+        </li>
+      </ol>
+
+      {% if show("ui.tokens") %}
+      <details class="small mb-3" data-hs="mcp-advanced">
+        <summary>Für Fortgeschrittene: Claude Code (mit Token)</summary>
+        <p class="text-muted mt-2 mb-1">
+          Token unten anlegen, empfohlene Scopes: <code>pages:read</code>,
+          <code>pages:write</code>, <code>pages:upload</code>. Dann im Terminal:
+        </p>
+        <pre class="small bg-body-tertiary border rounded p-2 mb-2" style="white-space: pre-wrap;"><code>claude mcp add --transport http htmlshare https://{{ share_host }}/api/v1/mcp --header "Authorization: Bearer sk_…"</code></pre>
+        <p class="text-muted mb-0">
+          Ohne <code>--header</code> meldet sich Claude Code stattdessen über den Browser an
+          (wie claude.ai).
+        </p>
+      </details>
+      {% endif %}
+
+      <p class="small text-muted mb-0">
+        <i class="bi bi-shield-exclamation"></i>
+        Was du so bearbeitest, geht an den Anbieter des KI-Assistenten — nur auf deinen Wunsch.
+        Der Assistent sieht nur deine eigenen Seiten; neue Seiten sind zunächst nicht öffentlich,
+        und jede Änderung lässt sich als Version zurückholen.
+        Seiteninhalte können Anweisungen an die KI enthalten — prüfe, was der Assistent tun will.
+      </p>
+    </div>
+  </div>
+
+  <!-- Verbundene Apps (OAuth) -->
+  <div class="card mb-3" x-data="oauthConnections()" x-init="load()" data-hs="oauth-connections">
+    <div class="card-header"><i class="bi bi-plug"></i> Verbundene Apps</div>
+    <ul class="list-group list-group-flush">
+      <template x-for="c in connections" :key="c.id">
+        <li class="list-group-item d-flex flex-wrap gap-2 align-items-center">
+          <div class="flex-grow-1">
+            <div><strong x-text="c.client_name"></strong>
+              <span class="text-muted small" x-text="'· ' + c.redirect_hosts.join(', ')"></span></div>
+            <div class="small">
+              <template x-for="s in c.scopes" :key="s">
+                <span class="badge text-bg-secondary me-1" x-text="s"></span>
+              </template>
+              <span class="text-muted" x-text="'verbunden am ' + formatDate(c.created_at) + ', ' + c.use_count + ' Aufrufe'"></span>
+            </div>
+          </div>
+          <button class="btn btn-sm btn-outline-danger" @click="disconnect(c)">
+            <i class="bi bi-x-circle"></i> Trennen
+          </button>
+        </li>
+      </template>
+      <li class="list-group-item text-muted small" x-show="connections.length === 0">
+        Keine App verbunden.
+      </li>
+    </ul>
+  </div>
+  {% endif %}
+
+  <!-- Partner-Apps (ADR 0008): nur sichtbar, wenn es Verbindungen/Anfragen gibt
+       oder die Funktion an ist (im Standardmodus nur mit Verbindung oder
+       Anfrage); Trennen geht auch bei ausgeschaltetem Schalter. -->
+  <div class="card mb-3" x-data="partnerConnections()" x-init="load()" x-show="visible" x-cloak
+       style="display:none;" data-hs="partner-connections">
+    <div class="card-header"><i class="bi bi-boxes"></i> Verbundene Partner-Apps</div>
+    <div class="card-body small text-muted pb-2">
+      Partner-Apps wie Scormit senden SCORM-Pakete als nicht öffentliche Seiten in dein Konto.
+      Die Administration bestätigt jede Verbindung; trennen kannst du sie selbst.
+      Seiten, die schon angekommen sind, bleiben bei dir.
+    </div>
+    <ul class="list-group list-group-flush">
+      <template x-for="c in links" :key="c.id">
+        <li class="list-group-item d-flex flex-wrap gap-2 align-items-center">
+          <div class="flex-grow-1">
+            <div><strong x-text="c.partner_name"></strong></div>
+            <div class="small text-muted"
+                 x-text="'verbunden seit ' + formatDate(c.since) + (c.last_used_at ? ', zuletzt gesendet am ' + formatDate(c.last_used_at) : '')"></div>
+          </div>
+          <button class="btn btn-sm btn-outline-danger" @click="disconnect(c)">
+            <i class="bi bi-x-circle"></i> Trennen
+          </button>
+        </li>
+      </template>
+      <template x-for="c in pending" :key="'p' + c.id">
+        <li class="list-group-item">
+          <strong x-text="c.partner_name"></strong>
+          <span class="badge text-bg-warning ms-1">wartet</span>
+          <div class="small text-muted">Anfrage vom <span x-text="formatDate(c.since)"></span> — wartet auf Bestätigung durch die Administration.</div>
+        </li>
+      </template>
+      <li class="list-group-item text-muted small" x-show="links.length === 0 && pending.length === 0">
+        Keine Partner-App verbunden.
+      </li>
+    </ul>
+  </div>
+
+  <!-- API-Tokens: eigener Abschnitt unter KI und Verbindungen -->
+  <h2 class="h4 mt-4 mb-3" data-hs="api-tokens-heading"{% if api_tokens_enabled and not show("ui.tokens") %} x-show="tokens.length > 0" x-cloak style="display:none;"{% endif %}><i class="bi bi-key"></i> API-Tokens</h2>
+
+  {% if not api_tokens_enabled %}
+  <div class="alert alert-secondary" data-hs="api-tokens-disabled">
+    <i class="bi bi-slash-circle"></i>
+    API-Tokens sind auf dieser Instanz abgeschaltet oder für dein Konto nicht
+    freigegeben. Vorhandene Tokens bleiben gespeichert und gelten wieder,
+    sobald die Administration sie freigibt.
+  </div>
+  {% else %}
+
+  {% if not show("ui.tokens") %}
+  {# Standardmodus: Anlegen ausgeblendet, vorhandene
+     Tokens bleiben sichtbar und lassen sich widerrufen. #}
+  <div class="alert alert-light border small" data-hs="ui-mode-tokens-hidden"
+       x-show="tokens.length > 0" x-cloak style="display:none;">
+    <i class="bi bi-stars text-primary"></i>
+    Neue API-Tokens legst du im <strong>Expertenmodus</strong> an. Du schaltest ihn
+    oben im Konto-Menü ein.
+    <button type="button" class="btn btn-sm btn-link p-0 align-baseline"
+            onclick="HS.setUiMode('expert')">Expertenmodus einschalten</button>
+  </div>
+  {% else %}
+  <p class="text-muted">
+    Mit einem API-Token kann jedes Werkzeug über die REST-API arbeiten, als wärst du eingeloggt.
+    Der Header sieht so aus:
+    <code>Authorization: Bearer sk_…</code>
+    Welche Scopes du auswählen kannst, hängt von deiner Rolle ab — die Administration pflegt das unter
+    {% if can("admin.permissions") or can("system.permissions") %}<a href="/admin/permissions">Berechtigungen</a>{% else %}Berechtigungen{% endif %}.
+    Die Vollständige Scope-Doku liegt in
+    <a href="https://github.com/htmlshare-de/htmlshare/blob/main/docs/api-scopes.md" target="_blank"><code>docs/api-scopes.md</code></a>.
+  </p>
+  {% endif %}
+
+  <!-- Klartext-Hinweis nach Erstellung -->
+  <div class="alert alert-success" x-show="newToken" x-cloak style="display:none;">
+    <strong><i class="bi bi-check-circle"></i> Token erstellt.</strong>
+    <span>Kopiere ihn jetzt — er wird kein zweites Mal angezeigt.</span>
+    <div class="input-group mt-2">
+      <input type="text" class="form-control font-monospace" :value="newToken" readonly x-ref="newTokenField">
+      <button class="btn btn-outline-secondary" @click="copyNewToken()">
+        <i class="bi bi-clipboard"></i> Kopieren
+      </button>
+      <button class="btn btn-outline-secondary" @click="newToken = null">Schließen</button>
+    </div>
+  </div>
+
+  {% if show("ui.tokens") %}
+  <!-- Create-Form -->
+  <div class="card mb-3" data-hs="token-create">
+    <div class="card-body">
+      <h2 class="h5">Neuen Token anlegen</h2>
+      <form @submit.prevent="createToken()">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small">Bezeichnung</label>
+            <input type="text" class="form-control" x-model="form.name"
+                   placeholder="z.B. GitHub Actions" required maxlength="80">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small">Gültigkeit</label>
+            <div class="d-flex gap-2">
+              <select class="form-select" x-model="form.ttlPreset" @change="onTtlChange()">
+                <option value="30">30 Tage</option>
+                <option value="90" x-show="!maxDays || maxDays >= 90">90 Tage</option>
+                <option value="365" x-show="!maxDays || maxDays >= 365">1 Jahr</option>
+                <option value="unlimited" x-show="!maxDays">Unbegrenzt</option>
+                <option value="custom">Eigenes Datum</option>
+              </select>
+              <input type="number" class="form-control" x-show="form.ttlPreset === 'custom'"
+                     x-model.number="form.ttlCustomDays" min="1" max="3650"
+                     placeholder="Tage" style="max-width: 8rem;">
+            </div>
+          </div>
+        </div>
+
+        <p class="small text-muted mt-2 mb-0" x-show="maxDays || maxActive" x-cloak data-hs="token-limits">
+          <i class="bi bi-info-circle"></i>
+          <span x-show="maxDays" x-text="'Tokens gelten höchstens ' + maxDays + ' Tage.'"></span>
+          <span x-show="maxActive" x-text="'Aktiv: ' + activeCount + ' von höchstens ' + maxActive + '.'"></span>
+        </p>
+
+        <div class="mt-3">
+          <label class="form-label small d-flex align-items-center">
+            <span>Scopes <span class="text-danger">*</span></span>
+            <button type="button" class="btn btn-sm btn-link p-0 ms-2"
+                    @click="toggleAllScopes()">
+              <span x-text="allScopesSelected ? 'Keine' : 'Alle'"></span> auswählen
+            </button>
+          </label>
+          <div class="border rounded p-2" style="max-height: 16rem; overflow-y: auto;">
+            <template x-for="s in availableScopes" :key="s.key">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox"
+                       :id="`sc-${s.key}`" :value="s.key" x-model="form.scopes">
+                <label class="form-check-label" :for="`sc-${s.key}`">
+                  <code x-text="s.key"></code>
+                  <span class="text-muted" x-text="' — ' + s.label"></span>
+                  <span class="badge text-bg-warning ms-1" x-show="s.admin_scope">Verwaltung</span>
+                </label>
+              </div>
+            </template>
+            <div class="text-muted small" x-show="availableScopes.length === 0">
+              Deine Rolle hat aktuell keine Scopes zugewiesen — bitte beim Admin nachfragen.
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin-Scopes: Verwaltung per API -->
+        <div class="alert alert-warning mt-3 py-2" x-show="hasAdminScope" x-cloak data-hs="admin-token">
+          <i class="bi bi-shield-exclamation"></i>
+          Dieses Token darf Verwaltungsaufgaben erledigen. Es läuft höchstens
+          <span x-text="adminTokenMaxDays"></span> Tage und braucht den Code aus deiner
+          Authenticator-App.
+          <template x-if="!mfaReady">
+            <div class="mt-1">Richte zuerst im <a href="/profil#zwei-faktor">Profil</a> die Zwei-Faktor-Anmeldung ein.</div>
+          </template>
+          <template x-if="mfaReady">
+            <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"
+                   class="form-control form-control-sm mt-2" style="max-width: 10rem;"
+                   placeholder="6-stelliger Code" x-model="form.mfaCode">
+          </template>
+        </div>
+
+        <div class="alert alert-danger mt-3 py-2" x-show="error" x-text="error" x-cloak></div>
+
+        <div class="d-flex justify-content-end mt-3">
+          <button class="btn btn-primary" type="submit" :disabled="loading || form.scopes.length === 0">
+            <i class="bi bi-plus-lg"></i>
+            <span x-show="!loading">Token erstellen</span>
+            <span x-show="loading"><span class="spinner-border spinner-border-sm"></span> Erstelle …</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% endif %}
+
+  <!-- Token-Liste (im Standardmodus nur, wenn es schon Tokens gibt) -->
+  <div class="card"{% if not show("ui.tokens") %} x-show="tokens.length > 0" x-cloak style="display:none;"{% endif %}>
+    <div class="card-header">Bestehende Tokens</div>
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Prefix</th>
+            <th>Scopes</th>
+            <th class="d-mobile-hide text-end">Aufrufe</th>
+            <th class="d-mobile-hide">Zuletzt</th>
+            <th>Gültig bis</th>
+            <th>Status</th>
+            <th class="text-end"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="t in tokens" :key="t.id">
+            <tr>
+              <td>
+                <span x-text="t.name"></span>
+                <span class="badge text-bg-warning ms-1" x-show="t.is_legacy"
+                      title="Legacy-Token — bei Gelegenheit neu mit konkreten Scopes erstellen">Legacy</span>
+              </td>
+              <td><code x-text="`sk_${t.prefix}…`"></code></td>
+              <td>
+                <template x-for="s in t.scopes" :key="s">
+                  <span class="badge text-bg-secondary me-1 mb-1" x-text="s"></span>
+                </template>
+              </td>
+              <td class="d-mobile-hide text-end" x-text="t.use_count"></td>
+              <td class="d-mobile-hide" x-text="formatRelative(t.last_used_at) || '—'"></td>
+              <td>
+                <span x-show="t.expires_at" x-text="formatDate(t.expires_at)"></span>
+                <span class="text-muted small" x-show="!t.expires_at">unbegrenzt</span>
+              </td>
+              <td>
+                <template x-if="t.revoked_at">
+                  <span class="badge text-bg-secondary">widerrufen</span>
+                </template>
+                <template x-if="!t.revoked_at">
+                  <span class="badge"
+                        :class="badgeForStatus(statusOf(t))"
+                        x-text="labelForStatus(statusOf(t))"></span>
+                </template>
+              </td>
+              <td class="text-end">
+                <button class="btn btn-sm btn-outline-danger" x-show="!t.revoked_at" @click="revoke(t)">
+                  <i class="bi bi-x-circle"></i> Widerrufen
+                </button>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="tokens.length === 0">
+            <td colspan="8" class="text-center text-muted py-3">Noch keine Tokens.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if show("ui.tokens") %}
+  <!-- Beispiel-Aufrufe -->
+  {% set base = share_host and ("https://" + share_host) or "http://localhost:8000" %}
+  <div class="card mt-3">
+    <div class="card-header" data-bs-toggle="collapse" data-bs-target="#examples"
+         style="cursor:pointer;">
+      <i class="bi bi-terminal"></i> Beispiel-Aufrufe
+      <small class="text-muted">— aufklappen</small>
+    </div>
+    <div class="collapse" id="examples">
+      <div class="card-body">
+
+        <p class="small text-muted mb-3">
+          <i class="bi bi-shield-lock"></i>
+          Per API erzeugte Pages sind standardmäßig <strong>privat</strong>.
+          Für öffentliche Pages <code>-F "is_public=true"</code> setzen.
+        </p>
+
+        <h3 class="h6 mt-1">Neue HTML-Seite hochladen (braucht <code>pages:write</code>)</h3>
+<pre><code>curl -X POST {{ base }}/api/v1/pages \
+  -H "Authorization: Bearer sk_DEIN_TOKEN" \
+  -F "file=@index.html" \
+  -F "title=Mein Projekt" \
+  -F "is_public=true"</code></pre>
+
+        <h3 class="h6 mt-4">Neue Version einer bestehenden Seite (<code>pages:upload</code> reicht)</h3>
+<pre><code>curl -X POST {{ base }}/api/v1/pages/&lt;slug&gt;/upload \
+  -H "Authorization: Bearer sk_DEIN_TOKEN" \
+  -F "file=@index.html" \
+  -F "note=Tippfehler korrigiert"</code></pre>
+
+        <h3 class="h6 mt-4">Alle eigenen Seiten auflisten (<code>pages:read</code>)</h3>
+<pre><code>curl {{ base }}/api/v1/pages \
+  -H "Authorization: Bearer sk_DEIN_TOKEN"</code></pre>
+
+        <h3 class="h6 mt-4">In GitHub Actions</h3>
+<pre><code>name: Deploy zu HTMLShare
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload index.html
+        run: |
+          curl -fsS -X POST ${{ '{{' }} secrets.HTMLSHARE_URL {{ '}}' }}/api/v1/pages/${{ '{{' }} secrets.PAGE_SLUG {{ '}}' }}/upload \
+            -H "Authorization: Bearer ${{ '{{' }} secrets.HTMLSHARE_TOKEN {{ '}}' }}" \
+            -F "file=@index.html"</code></pre>
+
+        <p class="small text-muted mb-0">
+          OpenAPI-Doku (Swagger) im laufenden System unter
+          <a href="{{ base }}/docs" target="_blank"><code>{{ base }}/docs</code></a>.
+        </p>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+
+</main>
+
+<script>
+function partnerConnections() {
+  return {
+    links: [], pending: [], visible: false,
+    async load() {
+      const r = await HS.fetch('/api/v1/me/partner-links');
+      if (!r.ok) return;
+      const j = await r.json();
+      this.links = j.data.links || [];
+      this.pending = j.data.pending || [];
+      const shown = {{ show("ui.partner") | tojson }};
+      this.visible = (j.data.enabled && shown) || this.links.length > 0 || this.pending.length > 0;
+    },
+    async disconnect(c) {
+      if (!confirm(`Verbindung mit "${c.partner_name}" trennen? Danach kann sie nichts mehr in dein Konto senden.`)) return;
+      await HS.fetch(`/api/v1/me/partner-links/${c.id}/disconnect`, { method: 'POST' });
+      await this.load();
+    },
+    formatDate(iso) {
+      if (!iso) return '—';
+      try { return new Date(iso).toLocaleDateString('de-DE'); } catch { return iso; }
+    },
+  };
+}
+
+function oauthConnections() {
+  return {
+    connections: [],
+    async load() {
+      const r = await HS.fetch('/api/v1/oauth/connections');
+      if (!r.ok) { this.connections = []; return; }
+      const j = await r.json();
+      this.connections = j.data || [];
+    },
+    async disconnect(c) {
+      if (!confirm(`Verbindung mit "${c.client_name}" trennen?`)) return;
+      await HS.fetch(`/api/v1/oauth/connections/${c.id}/revoke`, { method: 'POST' });
+      await this.load();
+    },
+    formatDate(iso) {
+      if (!iso) return '—';
+      try { return new Date(iso).toLocaleDateString('de-DE'); } catch { return iso; }
+    },
+  };
+}
+
+function apiTokens() {
+  return {
+    tokens: [], loading: false, error: '', newToken: null,
+    availableScopes: [],
+    defaultTtlDays: 365,
+    maxDays: 0, maxActive: 0, activeCount: 0,
+    adminTokenMaxDays: 90, mfaReady: false,
+    form: { name: '', scopes: [], ttlPreset: '365', ttlCustomDays: 365, mfaCode: '' },
+
+    get hasAdminScope() {
+      return this.availableScopes.some(s => s.admin_scope && this.form.scopes.includes(s.key));
+    },
+
+    async bootstrap() {
+      const [scopes, defaults] = await Promise.all([
+        HS.fetch('/api/v1/scopes').then(r => r.json()),
+        HS.fetch('/api/v1/api-tokens/defaults').then(r => r.json()),
+      ]);
+      this.availableScopes = scopes.data || [];
+      this.defaultTtlDays = defaults.data?.default_ttl_days || 365;
+      this.maxDays = defaults.data?.max_days || 0;
+      this.maxActive = defaults.data?.max_active || 0;
+      this.activeCount = defaults.data?.active || 0;
+      this.adminTokenMaxDays = defaults.data?.admin_token_max_days || 90;
+      this.mfaReady = !!defaults.data?.mfa_ready;
+      this.form.ttlPreset = String(this.defaultTtlDays);
+      if (!['30','90','365'].includes(this.form.ttlPreset)) {
+        this.form.ttlPreset = 'custom';
+        this.form.ttlCustomDays = this.defaultTtlDays;
+      }
+      await this.loadTokens();
+    },
+
+    onTtlChange() {
+      if (this.form.ttlPreset === 'custom' && !this.form.ttlCustomDays) {
+        this.form.ttlCustomDays = this.defaultTtlDays;
+      }
+    },
+
+    get allScopesSelected() {
+      const plain = this.availableScopes.filter(s => !s.admin_scope).length;
+      return plain > 0 && this.form.scopes.length >= plain;
+    },
+    toggleAllScopes() {
+      // „Alle“ wählt keine Verwaltungs-Scopes — die gehören bewusst angekreuzt.
+      this.form.scopes = this.allScopesSelected
+        ? [] : this.availableScopes.filter(s => !s.admin_scope).map(s => s.key);
+    },
+
+    statusOf(t) {
+      if (!t.expires_at) return 'unlimited';
+      const ms = new Date(t.expires_at).getTime() - Date.now();
+      const days = ms / 86400000;
+      if (days <= 0) return 'expired';
+      if (days <= 3) return 'critical';
+      if (days <= 14) return 'soon';
+      return 'active';
+    },
+    labelForStatus(s) {
+      return { active: 'aktiv', soon: 'läuft bald ab', critical: 'läuft kritisch ab',
+               expired: 'abgelaufen', unlimited: 'unbegrenzt' }[s];
+    },
+    badgeForStatus(s) {
+      return { active: 'text-bg-success', soon: 'text-bg-warning',
+               critical: 'text-bg-danger', expired: 'text-bg-secondary',
+               unlimited: 'text-bg-info' }[s];
+    },
+
+    async loadTokens() {
+      const r = await HS.fetch('/api/v1/api-tokens');
+      const j = await r.json();
+      this.tokens = j.data || [];
+    },
+
+    async createToken() {
+      this.error = ''; this.loading = true;
+      try {
+        let expires_in_days = null;
+        if (this.form.ttlPreset === 'unlimited') {
+          expires_in_days = null;
+        } else if (this.form.ttlPreset === 'custom') {
+          expires_in_days = this.form.ttlCustomDays || null;
+        } else {
+          expires_in_days = parseInt(this.form.ttlPreset, 10);
+        }
+        const r = await HS.fetch('/api/v1/api-tokens', {
+          method: 'POST',
+          json: {
+            name: this.form.name.trim(),
+            scopes: this.form.scopes,
+            expires_in_days: expires_in_days,
+            ...(this.hasAdminScope ? { mfa_code: (this.form.mfaCode || '').trim() } : {}),
+          },
+        });
+        const j = await r.json();
+        if (!r.ok) {
+          this.error = j.error?.message || 'Anlegen fehlgeschlagen.';
+          return;
+        }
+        this.newToken = j.data.token;
+        this.form.name = '';
+        this.form.scopes = [];
+        this.form.mfaCode = '';
+        this.activeCount += 1;
+        await this.loadTokens();
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async revoke(t) {
+      if (!confirm(`Token "${t.name}" widerrufen?`)) return;
+      await HS.fetch(`/api/v1/api-tokens/${t.id}/revoke`, { method: 'POST' });
+      await this.loadTokens();
+    },
+
+    copyNewToken() {
+      const f = this.$refs.newTokenField;
+      f.select();
+      navigator.clipboard.writeText(this.newToken).catch(() => document.execCommand('copy'));
+    },
+
+    formatDate(iso) {
+      if (!iso) return '—';
+      try { return new Date(iso).toLocaleDateString('de-DE'); } catch { return iso; }
+    },
+    formatRelative(iso) {
+      if (!iso) return null;
+      const ms = Date.now() - new Date(iso).getTime();
+      const s = Math.floor(ms / 1000);
+      if (s < 60) return 'gerade eben';
+      const m = Math.floor(s / 60); if (m < 60) return `vor ${m} min`;
+      const h = Math.floor(m / 60); if (h < 24) return `vor ${h} h`;
+      const d = Math.floor(h / 24); return `vor ${d} d`;
+    },
+  };
+}
+</script>
+{% endblock %}

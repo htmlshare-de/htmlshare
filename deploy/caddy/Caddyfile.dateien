@@ -1,0 +1,9 @@
+# Caddyfile für Variante C (docker-compose.tls-dateien.yml): eigene
+# Zertifikatsdateien statt Let's Encrypt. Hostnamen aus der .env.
+# Caddy leitet http weiter auf https um, holt aber keine Zertifikate.
+
+{$SHARE_HOST}, {$PAGES_HOST} {
+	tls /certs/fullchain.pem /certs/privkey.pem
+	# Host-Header bleibt unverändert; X-Forwarded-For und -Proto setzt Caddy.
+	reverse_proxy app:8000
+}

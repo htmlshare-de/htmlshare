@@ -1,0 +1,149 @@
+# HTMLShare — siehe docs/architecture.md.
+# Ohne weitere Dateien lauscht die App auf ${APP_PORT}, und ein eigener Reverse
+# Proxy macht TLS (Variante B). Mit eingebautem Caddy: docker-compose.caddy.yml
+# (Variante A) und docker-compose.tls-dateien.yml (Variante C), siehe
+# docs/selfhosting/02-tls-und-proxy.md.
+
+services:
+  app:
+    # Mit Tag (scripts/deploy.sh <version>) heißt das Image z. B.
+    # <projekt>-app:v0.6.1; holt der Host fertige Images aus GHCR, setzt er
+    # HTMLSHARE_APP_IMAGE=$IMAGE_BASE (Vorgabe ghcr.io/htmlshare-de/htmlshare).
+    image: ${HTMLSHARE_APP_IMAGE:-${COMPOSE_PROJECT_NAME}-app}:${APP_TAG:-local}
+    build:
+      context: .
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+        APP_VERSION: ${APP_VERSION:-}
+    container_name: ${COMPOSE_PROJECT_NAME}-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      APP_NAME: ${APP_NAME}
+      APP_THEME_COLOR: ${APP_THEME_COLOR}
+      APP_LANGUAGE: ${APP_LANGUAGE}
+      APP_SECRET: ${APP_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB}
+      MAX_VERSIONS: ${MAX_VERSIONS}
+      STORAGE_QUOTA_MB: ${STORAGE_QUOTA_MB}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      PREVIEWS_ENABLED: ${PREVIEWS_ENABLED:-true}
+      RENDERER_URL: http://renderer:8000
+      RENDERER_TOKEN: ${RENDERER_TOKEN:-}
+    networks:
+      - internal
+      - render
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - uploads:/app/uploads
+      # Austausch mit dem Update-Dienst auf dem Host (deploy/updater): die App
+      # schreibt nur request.json, liest releases.json/status.json. Ohne
+      # Dienst bleibt das Verzeichnis leer → „Kein Update-Dienst eingerichtet“.
+      - ${UPDATE_QUEUE_HOST_DIR:-./update-queue}:/app/update-queue
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Vorschau-Renderer (Chromium) — siehe docs/adr/0004-vorschau-renderer.md.
+  # Führt hochgeladenes HTML aus, deshalb streng abgeschottet: eigenes Netz
+  # ohne Datenbank, Uploads nur lesend, keine App-Geheimnisse, kein Port
+  # nach außen. Die App läuft auch ohne ihn (dann ohne automatische Bilder).
+  renderer:
+    image: ${HTMLSHARE_RENDERER_IMAGE:-${COMPOSE_PROJECT_NAME}-renderer}:${APP_TAG:-local}
+    build: ./renderer
+    container_name: ${COMPOSE_PROJECT_NAME}-renderer
+    restart: unless-stopped
+    environment:
+      RENDERER_TOKEN: ${RENDERER_TOKEN:-}
+      UPLOAD_ROOT: /data/uploads
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    networks:
+      - render
+    volumes:
+      - uploads:/data/uploads:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    shm_size: 256m
+    mem_limit: 1g
+    pids_limit: 512
+    cap_drop:
+      - ALL
+    # Die Chromium-Sandbox sperrt sich per chroot in ihrem User-Namespace ein;
+    # ohne SYS_CHROOT in der Obergrenze startet der Browser nicht. Der Prozess
+    # selbst läuft als pwuser und hält die Fähigkeit nicht.
+    cap_add:
+      - SYS_CHROOT
+    security_opt:
+      - no-new-privileges:true
+      # Chromium-Sandbox braucht User-Namespaces (Profil von Playwright).
+      - seccomp=./renderer/seccomp_profile.json
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  db:
+    image: postgres:16-alpine
+    container_name: ${COMPOSE_PROJECT_NAME}-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    networks:
+      - internal
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Taegliches pg_dump in db-backups-Volume, 30 Tage Retention.
+  db-backup:
+    image: postgres:16-alpine
+    container_name: ${COMPOSE_PROJECT_NAME}-backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB}
+    networks:
+      - internal
+    volumes:
+      - db-backups:/backups
+    entrypoint:
+      - sh
+      - -c
+      - |
+        while true; do
+          ts=$$(date +%Y%m%d-%H%M);
+          echo "[backup] dump $$ts";
+          pg_dump -h db -U $$POSTGRES_USER $$POSTGRES_DB | gzip > /backups/htmlshare-$$ts.sql.gz;
+          find /backups -name 'htmlshare-*.sql.gz' -mtime +30 -delete;
+          sleep 86400;
+        done
+
+networks:
+  internal:
+  # Nur app <-> renderer. Der Renderer hängt nicht in `internal`.
+  render:
+
+volumes:
+  uploads:
+  db-data:
+  db-backups:

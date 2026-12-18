@@ -1,0 +1,8 @@
+#!/bin/sh
+# Attrappe für `curl` (/healthz) in den Tests von scripts/deploy.sh.
+echo "curl $*" >> "$FAKE_STATE/log"
+v=$(cat "$FAKE_STATE/running_version" 2>/dev/null || true)
+if [ -f "$FAKE_STATE/broken" ] && [ "$(cat "$FAKE_STATE/broken")" = "$v" ]; then
+    exit 7
+fi
+printf '{"status":"ok","version":"%s","commit":"x"}\n' "${v:-0.6.0-dev}"

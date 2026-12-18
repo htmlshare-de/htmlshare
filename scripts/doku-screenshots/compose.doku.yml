@@ -1,0 +1,14 @@
+# Ergänzung für den Demo-Stack der Hilfe-Bilder und -Videos (README.md daneben).
+# Einbinden über die .env des Demo-Stacks:
+#   COMPOSE_FILE=docker-compose.yml:scripts/doku-screenshots/compose.doku.yml
+#
+# Nur für einen Stack mit erfundenen Daten: Die Skripte melden sich in kurzer
+# Folge mit mehreren Demo-Konten an, das Login-Limit (5 in 5 Minuten) wäre
+# sonst nach dem ersten Lauf erreicht. Der Port hängt nur an 127.0.0.1.
+
+services:
+  app:
+    environment:
+      DISABLE_RATE_LIMIT: "1"
+    ports: !override
+      - "127.0.0.1:${APP_PORT:-18041}:8000"

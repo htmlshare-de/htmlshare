@@ -1,0 +1,25 @@
+name: Frage
+description: Eine Frage zum Projekt, zur Einrichtung oder zum Code.
+labels: ["frage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Vorher hilft oft ein Blick in `docs/selfhosting/` und in die Hilfe der App.
+        Fragen zu Konto, Passwort oder Inhalten einer bestimmten Schule kann nur deren
+        Administration beantworten.
+  - type: textarea
+    id: frage
+    attributes:
+      label: Deine Frage
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version (falls es um eine Instanz geht)
+      placeholder: "0.39.0"
+  - type: textarea
+    id: versucht
+    attributes:
+      label: Was hast du schon nachgelesen oder versucht?

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Schule wählen — {{ app_name }}{% endblock %}
+{% block body %}
+{# Auswahl für die Anmeldung über IServ (ADR 0010, Etappe B). Jede Schule hat
+   ihren eigenen IServ; die Wahl merkt sich der Browser im Cookie ``hs_group``. #}
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 420px; width: 100%;">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-1 text-center">Schule wählen</h1>
+      <p class="text-muted text-center small mb-4">
+        Über welchen IServ möchtest du dich anmelden? Dein Browser merkt sich die Wahl.
+      </p>
+      <div class="list-group" data-hs="school-list">
+        {% for s in schulen %}
+        <a class="list-group-item list-group-item-action d-flex align-items-center"
+           href="/auth/iserv/start?flow=login&amp;g={{ s.slug }}" data-hs="school-item">
+          <i class="bi bi-building me-2"></i>
+          <span class="me-auto">{{ s.name }}</span>
+          <i class="bi bi-chevron-right text-muted"></i>
+        </a>
+        {% endfor %}
+      </div>
+      <p class="text-center small mt-3 mb-0">
+        <a href="/anmelden"><i class="bi bi-arrow-left"></i> Zurück zur Anmeldung</a>
+      </p>
+      <p class="text-muted small mt-3 mb-0">
+        Deine Schule fehlt? Dann nutze die Anmeldeadresse, die du von deiner Schule
+        bekommen hast, oder melde dich mit E-Mail und Passwort an.
+      </p>
+    </div>
+  </div>
+</main>
+{% endblock %}

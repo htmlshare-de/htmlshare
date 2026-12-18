@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% block title %}Ergebnisse — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container-fluid py-3" x-data="ergebnisse()" x-init="load()">
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <h1 class="h3 mb-0 me-auto">
+      <i class="bi bi-table"></i> Ergebnisse
+      <span class="badge text-bg-warning align-middle fs-6">Beta</span>
+    </h1>
+    <a href="/dashboard" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Zurück zum Dashboard
+    </a>
+  </div>
+
+  <p class="text-muted mb-3">
+    Seite <strong>{{ page.title }}</strong>, Freigabe <strong>{{ share.name }}</strong>
+    <span class="font-monospace small">/p/{{ share.custom_slug or share.slug }}</span>
+  </p>
+
+  {% if not responses_enabled or share.responses_mode != 'collect' %}
+    <div class="alert alert-info">
+      <i class="bi bi-info-circle"></i>
+      {% if not responses_enabled %}
+        Das Speichern von Eingaben ist auf diesem System ausgeschaltet.
+      {% elif share.responses_mode == 'resume' %}
+        Diese Freigabe steht auf &bdquo;Weitermachen&ldquo;: Die Eingaben werden gespeichert, sind für dich
+        aber nicht einsehbar. Das wurde den Schüler:innen so angezeigt.
+      {% else %}
+        Bei dieser Freigabe werden keine Eingaben gespeichert.
+      {% endif %}
+      Die Stufe änderst du im Dashboard unter &bdquo;Eigenschaften &rarr; Freigaben&ldquo;.
+    </div>
+  {% else %}
+    <div class="alert alert-secondary py-2 small">
+      <i class="bi bi-person-lock"></i>
+      Es gibt keine Namen. Jede Zeile gehört zu einem Code, den das Kind auf seinem Gerät sieht &mdash;
+      lass dir die Codes nennen, wenn du Eingaben zuordnen willst. Stände werden
+      automatisch gelöscht, wenn sie lange nicht mehr geändert wurden.
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-2">
+      <button type="button" class="btn btn-outline-secondary btn-sm" @click="load()" :disabled="loading">
+        <i class="bi bi-arrow-clockwise"></i> Aktualisieren
+      </button>
+      <a class="btn btn-outline-secondary btn-sm" :class="rows.length ? '' : 'disabled'"
+         href="/api/v1/page-shares/{{ share.id }}/responses/export?format=csv">
+        <i class="bi bi-filetype-csv"></i> Export CSV{% if page.kind == 'scorm' %} (Einheiten){% endif %}
+      </a>
+      {% if page.kind == 'scorm' %}
+      <a class="btn btn-outline-secondary btn-sm" :class="rows.length ? '' : 'disabled'"
+         href="/api/v1/page-shares/{{ share.id }}/responses/export?format=csv&amp;part=interactions">
+        <i class="bi bi-filetype-csv"></i> Export CSV (Antworten)
+      </a>
+      {% endif %}
+      <a class="btn btn-outline-secondary btn-sm" :class="rows.length ? '' : 'disabled'"
+         href="/api/v1/page-shares/{{ share.id }}/responses/export?format=json">
+        <i class="bi bi-filetype-json"></i> Export JSON
+      </a>
+      <button type="button" class="btn btn-outline-danger btn-sm ms-auto" @click="removeAll()"
+              :disabled="!rows.length || busy">
+        <i class="bi bi-trash"></i> Alle löschen
+      </button>
+    </div>
+
+    <div class="alert alert-danger py-2 small" x-show="error" x-text="error" x-cloak></div>
+
+    <div class="text-muted small" x-show="loading">
+      <span class="spinner-border spinner-border-sm"></span> Lade &hellip;
+    </div>
+    <div class="alert alert-light border" x-show="!loading && !rows.length && !error" x-cloak>
+      Noch hat niemand etwas eingegeben.
+    </div>
+
+    <div class="card" x-show="rows.length" x-cloak>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Zuletzt geändert</th>
+              {% if page.kind == 'scorm' %}
+              <th>Fortschritt</th>
+              <th>Punkte</th>
+              <th class="d-mobile-hide">Zeit</th>
+              {% else %}
+              <th>Abgegeben</th>
+              <th>Punkte</th>
+              {% endif %}
+              <th class="d-mobile-hide">Version</th>
+              <th class="text-end" style="width:1%">&nbsp;</th>
+            </tr>
+          </thead>
+          {% if page.kind == 'scorm' %}
+          {# Je Code ein eigenes <tbody>: x-for braucht genau ein Wurzelelement,
+             SCORM hat je Code zwei Zeilen (Übersicht + Details). #}
+          <template x-for="r in rows" :key="r.id">
+          <tbody>
+          {% else %}
+          <tbody>
+            <template x-for="r in rows" :key="r.id">
+          {% endif %}
+              <tr>
+                <td class="font-monospace fw-semibold" x-text="pretty(r.code)"></td>
+                <td x-text="when(r.updated_at)"></td>
+                {% if page.kind == 'scorm' %}
+                <td>
+                  <span x-text="r.scorm ? `${r.scorm.completed} / ${r.scorm.units}` : '–'"></span>
+                  <i class="bi bi-check-circle-fill text-success" x-show="r.submitted_at" title="Alle Einheiten abgeschlossen"></i>
+                </td>
+                <td x-text="percent(r.score)"></td>
+                <td class="d-mobile-hide" x-text="duration(r.scorm && r.scorm.time_s)"></td>
+                {% else %}
+                <td x-text="r.submitted_at ? when(r.submitted_at) : '–'"></td>
+                <td x-text="points(r)"></td>
+                {% endif %}
+                <td class="d-mobile-hide">
+                  <span x-text="r.page_version ?? '–'"></span>
+                  <i class="bi bi-exclamation-triangle text-warning"
+                     x-show="r.page_version && r.page_version !== activeVersion"
+                     title="Mit einer älteren Version der Seite gespeichert"></i>
+                </td>
+                <td class="text-end text-nowrap">
+                  {% if page.kind == 'scorm' %}
+                  <button type="button" class="btn btn-sm btn-outline-primary" @click="toggleDetail(r)" :disabled="busy"
+                          :aria-expanded="openId === r.id ? 'true' : 'false'">
+                    <i class="bi" :class="openId === r.id ? 'bi-chevron-up' : 'bi-list-check'"></i> Details
+                  </button>
+                  {% else %}
+                  <button type="button" class="btn btn-sm btn-outline-primary" @click="view(r)" :disabled="busy">
+                    <i class="bi bi-eye"></i> Ansehen
+                  </button>
+                  {% endif %}
+                  <button type="button" class="btn btn-sm btn-outline-danger" @click="remove(r)" :disabled="busy"
+                          :aria-label="`Stand ${pretty(r.code)} löschen`">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </td>
+              </tr>
+              {% if page.kind == 'scorm' %}
+              <tr x-show="openId === r.id" x-cloak class="table-light">
+                <td colspan="7" class="p-2">
+                  <div class="text-muted small" x-show="!detail">Lade &hellip;</div>
+                  <template x-if="detail">
+                    <div class="table-responsive">
+                      <table class="table table-sm mb-2 bg-body">
+                        <thead>
+                          <tr><th>Einheit</th><th>Status</th><th>Punkte</th><th class="d-mobile-hide">Zeit</th></tr>
+                        </thead>
+                        <tbody>
+                          <template x-for="u in detail.scorm_units" :key="u.key">
+                            <tr>
+                              <td class="text-break" x-text="u.title"></td>
+                              <td x-text="statusText(u)"></td>
+                              <td x-text="percent(u.score_scaled)"></td>
+                              <td class="d-mobile-hide" x-text="duration(u.total_time_s)"></td>
+                            </tr>
+                          </template>
+                        </tbody>
+                      </table>
+                      <template x-for="u in detail.scorm_units.filter(x => x.interactions.length)" :key="'i' + u.key">
+                        <div class="mb-2">
+                          <div class="fw-semibold small" x-text="`Antworten: ${u.title}`"></div>
+                          <table class="table table-sm mb-0 bg-body small">
+                            <thead><tr><th>Frage</th><th>Antwort</th><th class="d-mobile-hide">Richtig</th><th>Ergebnis</th></tr></thead>
+                            <tbody>
+                              <template x-for="(it, n) in u.interactions" :key="n">
+                                <tr>
+                                  <td class="text-break" x-text="it.description || it.id"></td>
+                                  <td class="text-break" x-text="it.response || '–'"></td>
+                                  <td class="text-break d-mobile-hide" x-text="it.correct || '–'"></td>
+                                  <td x-text="resultText(it.result)"></td>
+                                </tr>
+                              </template>
+                            </tbody>
+                          </table>
+                        </div>
+                      </template>
+                    </div>
+                  </template>
+                </td>
+              </tr>
+          </tbody>
+          </template>
+              {% else %}
+            </template>
+          </tbody>
+              {% endif %}
+        </table>
+      </div>
+    </div>
+  {% endif %}
+</main>
+
+<script>
+function ergebnisse() {
+  const base = '/api/v1/page-shares/{{ share.id }}/responses';
+  return {
+    rows: [], loading: false, busy: false, error: '',
+    openId: null, detail: null,
+    activeVersion: {{ page.active_version | tojson }},
+    collecting: {{ (responses_enabled and share.responses_mode == 'collect') | tojson }},
+
+    pretty(code) { return code.slice(0, 4) + '-' + code.slice(4); },
+    when(iso) {
+      return new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+    },
+    points(r) {
+      if (r.score === null || r.score === undefined) return '–';
+      return r.score_max === null || r.score_max === undefined ? `${r.score}` : `${r.score} / ${r.score_max}`;
+    },
+
+    percent(v) {
+      return v === null || v === undefined ? '–' : `${Math.round(v * 100)} %`;
+    },
+    duration(sec) {
+      if (!sec) return '–';
+      const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+      return h ? `${h} h ${m} min` : (m ? `${m} min` : `${s} s`);
+    },
+    statusText(u) {
+      if (u.success === 'passed') return 'bestanden';
+      if (u.success === 'failed') return 'nicht bestanden';
+      if (u.completion === 'completed') return 'abgeschlossen';
+      if (u.completion === 'incomplete') return 'begonnen';
+      return 'offen';
+    },
+    resultText(r) {
+      return { correct: 'richtig', wrong: 'falsch', incorrect: 'falsch', unanticipated: 'unerwartet', neutral: 'neutral' }[r] || r || '–';
+    },
+    async toggleDetail(row) {
+      if (this.openId === row.id) { this.openId = null; return; }
+      this.openId = row.id; this.detail = null; this.error = '';
+      try {
+        const r = await HS.fetch(`${base}/${row.id}`);
+        if (!r.ok) { await this._fail(r, 'Die Details konnten nicht geladen werden.'); return; }
+        if (this.openId === row.id) this.detail = (await r.json()).data;
+      } catch (e) {
+        this.error = 'Netzwerk-Fehler.';
+      }
+    },
+
+    async _fail(r, fallback) {
+      const j = await r.json().catch(() => ({}));
+      this.error = j.error?.message || fallback;
+    },
+
+    async load() {
+      if (!this.collecting) return;
+      this.loading = true; this.error = '';
+      try {
+        const r = await HS.fetch(base);
+        if (!r.ok) { await this._fail(r, 'Die Ergebnisse konnten nicht geladen werden.'); return; }
+        this.rows = (await r.json()).data || [];
+      } catch (e) {
+        this.error = 'Netzwerk-Fehler.';
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async view(row) {
+      // Fenster sofort öffnen (Klick), Adresse nachreichen — sonst blockt der Browser es.
+      const win = window.open('', '_blank');
+      this.busy = true; this.error = '';
+      try {
+        const r = await HS.fetch(`${base}/${row.id}/view`, { method: 'POST' });
+        if (!r.ok) { if (win) win.close(); await this._fail(r, 'Die Ansicht konnte nicht geöffnet werden.'); return; }
+        const url = (await r.json()).data.url;
+        // Die geöffnete Seite ist fremdes HTML: sie darf dieses Fenster nicht steuern.
+        if (win) { win.opener = null; win.location = url; } else window.location = url;
+      } catch (e) {
+        if (win) win.close();
+        this.error = 'Netzwerk-Fehler.';
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async remove(row) {
+      if (!confirm(`Stand ${this.pretty(row.code)} endgültig löschen?\nDas Kind kann danach nicht mehr mit diesem Code weitermachen.`)) return;
+      await this._delete(`${base}/${row.id}`);
+    },
+
+    async removeAll() {
+      if (!confirm(`Alle ${this.rows.length} Stände endgültig löschen?\nDie Schüler:innen können danach nicht mehr mit ihrem Code weitermachen.`)) return;
+      await this._delete(base);
+    },
+
+    async _delete(url) {
+      this.busy = true; this.error = '';
+      try {
+        const r = await HS.fetch(url, { method: 'DELETE' });
+        if (!r.ok && r.status !== 204) { await this._fail(r, 'Löschen fehlgeschlagen.'); return; }
+        await this.load();
+      } catch (e) {
+        this.error = 'Netzwerk-Fehler.';
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

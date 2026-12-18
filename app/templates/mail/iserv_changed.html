@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>{{ subject }}</title>
+</head>
+<body style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; color: #222; line-height: 1.5; max-width: 640px; margin: 0 auto; padding: 1.5em;">
+  <h2 style="color: #0d6efd; margin-top: 0;">{{ subject }}</h2>
+
+  <p>Hallo zusammen,</p>
+
+  <p>
+    <strong>{{ actor_name }}</strong>{% if actor_email %} ({{ actor_email }}){% endif %}
+    hat als Admin der Gruppe <strong>{{ group_name }}</strong> die Anmeldung über
+    IServ geändert. Für diese Gruppe ist das freigegeben.
+  </p>
+
+  <p><strong>Geändert:</strong></p>
+  <ul>
+    {% for change in changes %}<li>{{ change }}</li>
+    {% endfor %}
+  </ul>
+
+  {% if issuer_changed %}
+  <p>
+    IServ-Adresse vorher: <code>{{ old_issuer }}</code><br>
+    IServ-Adresse jetzt: <code>{{ new_issuer }}</code>
+  </p>
+  {% if unlinked %}
+  <p>
+    Bei {{ unlinked }} Konto{% if unlinked != 1 %}en{% endif %} der Gruppe wurde die
+    IServ-Verknüpfung gelöst. Sie entsteht beim nächsten Anmelden über den neuen IServ neu.
+  </p>
+  {% endif %}
+  {% endif %}
+
+  {% if enabled_changed %}
+  <p>Die Anmeldung über diesen IServ ist jetzt <strong>{% if now_enabled %}eingeschaltet{% else %}ausgeschaltet{% endif %}</strong>.</p>
+  {% endif %}
+
+  <p style="background: #fff8e1; padding: 0.75em 1em; border-left: 4px solid #f0ad4e;">
+    Wer die IServ-Adresse einer Gruppe festlegt, bestimmt, wer sich als Konto dieser
+    Gruppe anmelden kann. Bitte prüfe kurz, ob die Adresse zur Schule gehört.
+  </p>
+
+  {% if groups_url %}
+  <p><a href="{{ groups_url }}" style="display: inline-block; background: #0d6efd; color: #fff; padding: 0.5em 1em; border-radius: 4px; text-decoration: none;">Zu den Gruppen</a></p>
+  {% endif %}
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 2em 0 1em;">
+  <p style="color: #888; font-size: 0.85em;">
+    Diese Mail geht an alle Superadmins von {{ app_name }}. Die Freigabe nimmst du
+    unter Admin → Gruppen → IServ zurück.
+  </p>
+</body>
+</html>

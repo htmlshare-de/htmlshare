@@ -1,0 +1,29 @@
+#!/bin/sh
+# Attrappe für `docker` in den Tests von scripts/deploy.sh.
+# Zustand liegt in $FAKE_STATE (Verzeichnis): running_version, alembic, log.
+echo "docker $*" >> "$FAKE_STATE/log"
+[ "${1:-}" = compose ] || exit 0
+shift
+case "$1" in
+    ps)
+        [ -f "$FAKE_STATE/db_running" ] && echo "db-container-id"
+        exit 0 ;;
+    exec)
+        case "$*" in
+            *pg_dump*) printf 'dump\n' | gzip; exit 0 ;;
+            *alembic_version*) cat "$FAKE_STATE/alembic" 2>/dev/null; exit 0 ;;
+        esac
+        exit 0 ;;
+    pull)
+        echo "pull ${HTMLSHARE_APP_IMAGE:-} ${HTMLSHARE_RENDERER_IMAGE:-} ${APP_TAG:-}" >> "$FAKE_STATE/pulls"
+        [ -f "$FAKE_STATE/pull_fails" ] && exit 1
+        exit 0 ;;
+    up)
+        echo "${APP_VERSION:-}" > "$FAKE_STATE/running_version"
+        # Migration simulieren, wenn für diese Version gewünscht.
+        if [ -f "$FAKE_STATE/migrate_on" ] && [ "$(cat "$FAKE_STATE/migrate_on")" = "${APP_VERSION:-}" ]; then
+            echo "rev-after-$APP_VERSION" > "$FAKE_STATE/alembic"
+        fi
+        exit 0 ;;
+esac
+exit 0

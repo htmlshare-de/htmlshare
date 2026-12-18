@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ page.title }} — Passwort erforderlich</title>
+<link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.css">
+<link rel="stylesheet" href="/static/css/homelab.css">
+</head>
+<body class="d-flex flex-column min-vh-100">
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 420px; width: 100%;">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-2">{{ page.title }}</h1>
+      <p class="text-muted small mb-4">
+        <i class="bi bi-lock"></i> Diese Seite ist passwortgeschützt.
+      </p>
+      <form method="post" action="/p/{{ share.custom_slug or share.slug }}/unlock">
+        <div class="form-floating mb-3">
+          <input type="password" class="form-control" id="password" name="password"
+                 placeholder="Passwort" required autofocus>
+          <label for="password">Passwort</label>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">
+          Seite öffnen
+        </button>
+      </form>
+      {% if report_url %}
+      <p class="small text-center mt-3 mb-0">
+        <a class="link-secondary" href="{{ report_url }}" rel="nofollow" data-hs="report-link"><i class="bi bi-flag"></i> Seite melden</a>
+      </p>
+      {% endif %}
+    </div>
+  </div>
+</main>
+</body>
+</html>

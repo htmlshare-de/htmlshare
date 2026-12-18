@@ -1,0 +1,29 @@
+{% autoescape false %}{{ subject }}
+
+Hallo {{ first_name or "zusammen" }},
+
+{% if shares %}in {{ app_name }} laufen bald diese Links ab. Danach sehen deine
+Schüler:innen nur noch den Hinweis „Nicht mehr verfügbar“.
+
+Freigaben:
+{% for s in shares %}- {{ s.title }} ({{ s.name }}): läuft am {{ s.expires_local }} ab, {% if s.days_left <= 0 %}also heute{% elif s.days_left == 1 %}noch 1 Tag{% else %}noch {{ s.days_left }} Tage{% endif %}.
+  Verlängern: {{ s.url }}
+{% endfor %}{% elif tokens %}in {{ app_name }} laufen bald API-Tokens ab.
+{% else %}in {{ app_name }} laufen bald Partner-Apps ab.
+{% endif %}{% if tokens %}
+API-Tokens:
+{% for t in tokens %}- {{ t.name }}: läuft am {{ t.expires_local }} ab.
+{% endfor %}Ein Token lässt sich nicht verlängern; lege unter
+{{ settings_url }} ein neues an.
+{% endif %}{% if partners %}
+Partner-Apps (z. B. Scormit):
+{% for p in partners %}- {{ p.name }}: läuft am {{ p.expires_local }} ab.
+{% endfor %}Danach kann sie keine Pakete mehr senden. Verlängern unter
+{{ partner_url }}
+{% endif %}
+Du musst nichts tun, wenn die Links ablaufen dürfen.
+
+---
+Diese Erinnerung kannst du im Profil unter „Benachrichtigungen“ abschalten:
+{{ profile_url }}
+{% endautoescape %}

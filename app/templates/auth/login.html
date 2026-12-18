@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Anmelden — {{ app_name }}{% endblock %}
+{% block body %}
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 420px; width: 100%;">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-1 text-center">{{ app_name }}</h1>
+      <p class="text-muted text-center small mb-4">Bitte mit Konto anmelden.</p>
+
+      {% if reset_ok %}
+      <div class="alert alert-success" role="alert">
+        <i class="bi bi-check-circle"></i>
+        Passwort gespeichert. Du kannst dich jetzt anmelden.
+      </div>
+      {% endif %}
+
+      {% if logged_out_reason == "terms" %}
+      <div class="alert alert-warning" role="alert">
+        <i class="bi bi-shield-exclamation"></i>
+        Ohne Zustimmung zu den Nutzungsbedingungen ist eine Nutzung der
+        Plattform leider nicht möglich. Bei Fragen wende dich an deinen
+        Administrator.
+      </div>
+      {% endif %}
+
+      {% if oauth_pending %}
+      <div class="alert alert-info small" role="alert" data-hs="oauth-pending">
+        <i class="bi bi-plug"></i>
+        Eine Anwendung möchte sich mit deinem Konto verbinden. Nach der
+        Anmeldung siehst du, was sie darf, und entscheidest selbst.
+      </div>
+      {% endif %}
+
+      {% include "_iserv_hinweise.html" %}
+
+      <form
+        x-data="{ loading: false, error: '' }"
+        @submit.prevent="
+          loading = true;
+          error = '';
+          fetch('/api/v1/auth/login', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || ['',''])[1]
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({ email: $refs.email.value, password: $refs.password.value })
+          }).then(async r => {
+            if (r.ok) { location.href = '/dashboard'; return; }
+            const j = await r.json().catch(() => ({}));
+            error = j.error?.message || 'Anmeldung fehlgeschlagen.';
+            loading = false;
+          }).catch(() => { error = 'Netzwerk-Fehler.'; loading = false; });
+        "
+      >
+        <div class="form-floating mb-3">
+          <input type="email" class="form-control" id="email" name="email" placeholder="E-Mail" x-ref="email" required autofocus autocomplete="email">
+          <label for="email">E-Mail</label>
+        </div>
+        <div class="form-floating mb-3">
+          <input type="password" class="form-control" id="password" name="password" placeholder="Passwort" x-ref="password" required autocomplete="current-password">
+          <label for="password">Passwort</label>
+        </div>
+        <div class="alert alert-danger py-2" role="alert" x-show="error" x-text="error"></div>
+        <button class="btn btn-primary w-100" type="submit" :disabled="loading">
+          <span x-show="!loading">Anmelden</span>
+          <span x-show="loading">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            Anmelden ...
+          </span>
+        </button>
+      </form>
+
+      {% if iserv_available %}
+      {# Zweiter Anmeldeweg (ADR 0003). Bewusst ein Link statt eines
+         fetch()-Aufrufs: Der OIDC-Rundgang ist eine Folge von
+         Top-Level-Navigationen. #}
+      <div class="d-flex align-items-center my-3">
+        <hr class="flex-grow-1">
+        <span class="px-2 text-muted small">oder</span>
+        <hr class="flex-grow-1">
+      </div>
+      <a class="btn btn-outline-primary w-100" href="/auth/iserv/start?flow=login" data-hs="iserv-login">
+        <i class="bi bi-box-arrow-in-right"></i> Mit IServ anmelden
+        {%- if iserv_group_name %} <span class="fw-normal">({{ iserv_group_name }})</span>{% endif %}
+      </a>
+      <p class="text-muted small mt-2 mb-0">
+        Für Lehrkräfte mit IServ-Konto. Beim ersten Mal fragt IServ nach der
+        Zustimmung.
+        {% if iserv_can_switch %}
+        <a href="/anmelden/schule" data-hs="iserv-switch">Andere Schule wählen</a>
+        {% endif %}
+      </p>
+      {% endif %}
+
+      {% if signup_enabled %}
+      <p class="text-center small mt-3 mb-0">
+        <a href="/auth/join"><i class="bi bi-qr-code"></i> Ich habe einen Einladungscode</a>
+      </p>
+      {% endif %}
+<p class="text-center small text-muted mt-3 mb-0">
+  {% if help_public_active %}<a class="link-secondary" href="/info/hilfe" data-hs="login-hilfe">Hilfe</a> · {% endif %}
+  {% if has_imprint %}<a class="link-secondary" href="/impressum">Impressum</a> · {% endif %}
+  {% if has_privacy %}<a class="link-secondary" href="/datenschutz">Datenschutz</a> · {% endif %}
+  <a class="link-secondary" href="/melden" data-hs="report-link">Seite melden</a>
+</p>
+    </div>
+  </div>
+</main>
+{% endblock %}

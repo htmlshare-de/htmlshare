@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Link abgelaufen — {{ app_name }}{% endblock %}
+{% block head_extra %}<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">{% endblock %}
+{% block body %}
+{# Gleiche Seite für unbekannte, abgelaufene und benutzte Links (routers/backup_links.py). #}
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 460px; width: 100%;" data-hs="backup-link-expired">
+    <div class="card-body p-4 text-center">
+      <i class="bi bi-hourglass-bottom text-warning" style="font-size: 2.5rem;"></i>
+      <h1 class="h4 mt-3 mb-2">Link abgelaufen oder bereits benutzt</h1>
+      <p class="text-muted mb-4">
+        Ein Download-Link für eine Sicherung gilt aus Sicherheitsgründen nur
+        24&nbsp;Stunden und nur für einen Download. Die Sicherung selbst findest du
+        weiterhin im Profil, nachdem du dich angemeldet hast.
+      </p>
+      <a class="btn btn-primary" href="/profil#sicherung">Zum Profil</a>
+    </div>
+  </div>
+</main>
+{% endblock %}

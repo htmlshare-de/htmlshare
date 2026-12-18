@@ -1,0 +1,63 @@
+{# Klartext zu den ?iserv_error=<code>-Rückmeldungen der IServ-Anmeldung.
+   Eingebunden von der Login-Seite und vom Profil — ein Ort, eine Formulierung.
+   Jeder Text sagt, was zu tun ist; der Code selbst taucht nie im UI auf. #}
+{% if iserv_error %}
+{# Nachsatz "an wen wenden": Name und/oder Adresse aus den Einstellungen,
+   sonst eine neutrale Formulierung. #}
+{% set k = admin_contact|default({}) %}
+{% set wende_dich %}
+  {%- if k.name and k.email -%}
+    Wende dich an {{ k.name }} (<a href="mailto:{{ k.email }}" class="alert-link">{{ k.email }}</a>).
+  {%- elif k.email -%}
+    Wende dich an <a href="mailto:{{ k.email }}" class="alert-link">{{ k.email }}</a>.
+  {%- elif k.name -%}
+    Wende dich an {{ k.name }}.
+  {%- else -%}
+    Wende dich an die Administration dieser Instanz.
+  {%- endif -%}
+{% endset %}
+<div class="alert alert-warning" role="alert">
+  <i class="bi bi-exclamation-triangle"></i>
+  {% if iserv_error == "not_linked" %}
+    Zu diesem IServ-Konto gibt es hier noch kein Konto. Melde dich einmal mit
+    E-Mail und Passwort an und verknüpfe dein IServ-Konto im Profil.
+  {% elif iserv_error == "client_denied" %}
+    IServ hat den Zugriff für dein Konto nicht freigegeben: Deine IServ-Rolle
+    ist für diese Plattform nicht zugelassen. {{ wende_dich }}
+  {% elif iserv_error == "no_teacher_role" %}
+    Dein IServ-Konto gehört zu keiner Rolle, die für diese Plattform
+    zugelassen ist. {{ wende_dich }}
+  {% elif iserv_error == "inactive" %}
+    Dieses Konto ist deaktiviert. Bitte wende dich an die Administration.
+  {% elif iserv_error == "no_email" %}
+    IServ hat keine E-Mail-Adresse übermittelt. Ohne sie lässt sich kein Konto
+    anlegen — bitte der Administration melden.
+  {% elif iserv_error == "other_group" %}
+    Zu deiner E-Mail-Adresse gibt es hier schon ein Konto, das nicht zu dieser
+    Schule gehört. Melde dich mit E-Mail und Passwort an. {{ wende_dich }}
+  {% elif iserv_error == "group_full" %}
+    Für deine Schule lassen sich hier gerade keine weiteren Konten anlegen:
+    Die Höchstzahl ist erreicht. {{ wende_dich }}
+  {% elif iserv_error == "disabled" %}
+    Die Anmeldung über IServ ist derzeit nicht eingeschaltet.
+  {% elif iserv_error == "unavailable" %}
+    IServ ist gerade nicht erreichbar. Die Anmeldung mit E-Mail und Passwort
+    funktioniert weiterhin.
+  {% elif iserv_error == "scope" %}
+    IServ hat die Anmeldung abgelehnt, weil die Anbindung nicht vollständig
+    eingerichtet ist (Scopes). {{ wende_dich }}
+  {% elif iserv_error == "denied" %}
+    Die Anmeldung bei IServ wurde abgebrochen.
+  {% elif iserv_error == "already_linked" %}
+    Dieses IServ-Konto ist bereits mit einem anderen Konto verknüpft. Löse die
+    Verknüpfung dort zuerst.
+  {% elif iserv_error == "session" %}
+    Die Sitzung ist abgelaufen. Bitte erneut anmelden.
+  {% elif iserv_error == "token" %}
+    Die Antwort von IServ konnte nicht geprüft werden. Bitte erneut versuchen;
+    bleibt es dabei, hilft die Administration weiter.
+  {% else %}
+    Die Anmeldung über IServ wurde abgebrochen. Bitte erneut versuchen.
+  {% endif %}
+</div>
+{% endif %}

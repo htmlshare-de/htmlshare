@@ -1,0 +1,34 @@
+# Seite in mehreren Niveaus anbieten
+
+Ziel: Aus einer vorhandenen Lernseite Fassungen für verschiedene
+Lernstände machen, als eigene Seiten mit eigenem Link.
+
+## Ablauf
+1. Ausgangsseite klären (`list_pages`) und mit `get_html` vollständig lesen.
+   Geht nur bei Seiten aus EINER HTML-Datei (`is_bundle: false`).
+2. Mit der Lehrkraft klären: Welche Niveaus (üblich: leicht, mittel, schwer)?
+   Was bleibt gleich (Thema, Lernziel), was ändert sich?
+3. Einen kurzen Plan je Niveau vorlegen und Zustimmung abwarten.
+4. Je Niveau eine vollständige Datei bauen (Regeln aus `lernseite-bauen`)
+   und mit `publish_html` anlegen:
+   - Titel: Titel der Ausgangsseite + Zusatz, z. B. „Brüche kürzen – leicht“.
+     Den Zusatz mit der Lehrkraft abstimmen; manche wollen neutrale Namen
+     (A, B, C oder Stern, Mond, Sonne), damit Kinder sich nicht einsortiert fühlen.
+   - `folder_id` der Ausgangsseite übernehmen, damit alles zusammenliegt.
+   - Nicht öffentlich anlegen.
+5. Die Ausgangsseite bleibt unverändert.
+6. Berichten: je Fassung Titel und Link, und dass alle noch nicht öffentlich sind.
+
+## Was sich je Niveau ändert
+- Leichter: kürzere Sätze, einfache Wörter, ein Schritt je Aufgabe,
+  Beispiele und Hilfen sichtbar, kleinere Zahlen, weniger Aufgaben,
+  Auswahl statt freier Eingabe.
+- Schwerer: weniger Hilfen, mehrschrittige und offene Aufgaben, Begründen
+  und Übertragen, Zusatzaufgaben.
+- Gleich bleiben: Lernziel, Aufbau, Aussehen und Bedienung. Kinder sollen
+  am Bildschirm nicht erkennen, wer welche Fassung hat.
+
+## Grenzen
+- Keine Namen von Kindern in Titeln oder Seiten.
+- Mehr als fünf Seiten auf einmal nur nach ausdrücklicher Rückfrage.
+- Wird das Speicherkontingent knapp (`QUOTA_EXCEEDED`), aufhören und Bescheid sagen.

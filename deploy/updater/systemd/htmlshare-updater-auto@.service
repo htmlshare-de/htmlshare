@@ -1,0 +1,16 @@
+[Unit]
+Description=HTMLShare %i: nächtliches Update auf die neueste Version (nur AUTO_UPDATE=1)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=htmlupd
+Group=htmlupd
+ExecStart=/usr/local/bin/htmlshare-updater %i auto
+TimeoutStartSec=45min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/htmlshare-updater /var/backups/htmlshare

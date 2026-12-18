@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Video hochladen — {{ app_name }}{% endblock %}
+{% block head_extra %}<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">{% endblock %}
+{% block body %}
+{# Einmal-Adresse fürs Ablegen eines Videos (routers/video_upload.py).
+   Bewusst ohne Skript: ein schlichtes Formular. „gone“ ist für unbekannte,
+   abgelaufene und benutzte Adressen dieselbe Seite. #}
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 520px; width: 100%;" data-hs="video-upload-{{ state }}">
+    <div class="card-body p-4">
+    {% if state == "gone" %}
+      <div class="text-center">
+        <i class="bi bi-hourglass-bottom text-warning" style="font-size: 2.5rem;"></i>
+        <h1 class="h4 mt-3 mb-2">Adresse abgelaufen oder bereits benutzt</h1>
+        <p class="text-muted mb-0">
+          Eine Hochlade-Adresse gilt aus Sicherheitsgründen nur 15&nbsp;Minuten und nur
+          für ein Video. Bitte deinen KI-Assistenten um eine neue, oder lade das Video
+          direkt im Dashboard hoch.
+        </p>
+      </div>
+    {% elif state == "done" %}
+      <div class="text-center">
+        <i class="bi bi-check-circle text-success" style="font-size: 2.5rem;"></i>
+        <h1 class="h4 mt-3 mb-2">Video abgelegt</h1>
+        <p class="mb-2">„{{ title }}“ liegt jetzt in deinem Konto.</p>
+        {% if embed_state == "ok" %}
+          <p class="text-muted mb-0">Es ist öffentlich freigegeben und lässt sich in Seiten einbetten.
+            Du kannst zu deinem KI-Assistenten zurückgehen.</p>
+        {% else %}
+          <p class="text-muted mb-0">Es ist <strong>nicht öffentlich</strong>. Zum Einbetten in eine Seite
+            musst du die Freigabe im Dashboard öffentlich machen.</p>
+        {% endif %}
+      </div>
+    {% else %}
+      <h1 class="h4 mb-2"><i class="bi bi-film"></i> Video hochladen</h1>
+      <p class="mb-1">Titel: <strong>{{ title }}</strong></p>
+      <p class="text-muted small mb-3">
+        Eine <code>.mp4</code>-Datei, höchstens {{ max_mb }}&nbsp;MB. Das Video wird in deinem Konto abgelegt
+        {% if is_public %}und <strong>öffentlich</strong> freigegeben{% else %}und bleibt zunächst privat{% endif %}.
+        Die Adresse gilt 15&nbsp;Minuten und für ein Video.
+      </p>
+      {% if error %}
+        <div class="alert alert-danger py-2" role="alert" data-hs="video-upload-error">{{ error }}</div>
+      {% endif %}
+      <form method="post" enctype="multipart/form-data">
+        <div class="mb-3">
+          <label class="form-label" for="vu-file">Videodatei</label>
+          <input class="form-control" type="file" id="vu-file" name="file" accept=".mp4,video/mp4" required>
+        </div>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-upload"></i> Hochladen</button>
+      </form>
+      <p class="text-muted small mt-3 mb-0">
+        Sind Personen zu sehen oder zu hören, brauchst du ihre Einwilligung.
+      </p>
+    {% endif %}
+    </div>
+  </div>
+</main>
+{% endblock %}

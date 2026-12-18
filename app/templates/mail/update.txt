@@ -1,0 +1,21 @@
+{% autoescape false %}{{ subject }}
+
+Hallo,
+
+{% if kind == "scheduled" %}für {{ app_name }} ist ein Update geplant.
+{% elif kind == "started" %}das Update von {{ app_name }} wurde an den Update-Dienst übergeben und startet jetzt. Die App ist dabei kurz nicht erreichbar.
+{% elif status == "succeeded" %}das Update von {{ app_name }} ist abgeschlossen.
+{% elif status == "rolled_back" %}das Update von {{ app_name }} ist gescheitert; die vorherige Version läuft wieder.
+{% elif status == "cancelled" %}das geplante Update von {{ app_name }} wurde nicht ausgeführt.
+{% elif status == "rejected" %}der Update-Dienst hat das Update von {{ app_name }} abgelehnt.
+{% else %}das Update von {{ app_name }} ist gescheitert. Bitte auf dem Server nachsehen.
+{% endif %}
+{% for label, value in facts %}  {{ label }}: {{ value }}
+{% endfor %}{% if message %}
+{{ message }}
+{% endif %}{% if admin_url %}
+Admin → Wartung: {{ admin_url }}
+{% endif %}
+---
+Diese Mail geht an alle aktiven Admins von {{ app_name }}.
+{% endautoescape %}

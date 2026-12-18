@@ -1,0 +1,968 @@
+{% extends "base.html" %}
+{% block title %}Wartung & Banner — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" style="max-width: 900px;"
+      x-data="wartung()" x-init="load()">
+
+  <h1 class="h3 mb-3"><i class="bi bi-tools"></i> Wartung & Banner</h1>
+
+  <dl class="row small text-muted mb-3" data-hs="build-info">
+    <dt class="col-sm-3">Version</dt><dd class="col-sm-9"><code>{{ build_info.version }}</code></dd>
+    <dt class="col-sm-3">Commit</dt><dd class="col-sm-9"><code>{{ build_info.commit }}</code></dd>
+    <dt class="col-sm-3">Datenbank-Revision</dt><dd class="col-sm-9"><code>{{ build_info.alembic_revision or "–" }}</code></dd>
+  </dl>
+
+  {% if updates_enabled and can('system.updates') %}
+  <!-- ============ Version und Updates (services/updates.py) ============
+       Texte vom Server (Release-Text, Meldungen des Hosts) ausschließlich per x-text, nie als HTML. -->
+  <div class="card mb-4" id="updates" data-hs="updates-card" x-data="updatesCard()" x-init="load()">
+    <div class="card-body">
+      <h2 class="h5 mb-3"><i class="bi bi-arrow-repeat"></i> Version und Updates</h2>
+      <div class="alert alert-danger py-2 small" x-show="error" x-text="error" x-cloak></div>
+      <p class="small text-muted mb-0" x-show="!info && !error">Wird geladen …</p>
+
+      <template x-if="info && !info.updater">
+        <div class="alert alert-secondary py-2 small mb-3" data-hs="updates-missing">
+          <i class="bi bi-info-circle"></i>
+          Kein Update-Dienst eingerichtet. Auf dieser Instanz lassen sich Updates nur auf dem
+          Server einspielen (<code>scripts/deploy.sh</code>).
+        </div>
+      </template>
+
+      <template x-if="info && info.updater">
+        <div>
+          <p class="mb-2">
+            Läuft: <strong x-text="plain(info.current) || info.running_version"></strong>
+            · Kanal <code x-text="info.channel || '–'"></code>
+            · Instanz <code x-text="info.instance || '–'"></code>
+            · <span class="text-muted" x-text="ageText()"></span>
+          </p>
+
+          <div class="alert alert-warning py-2 small" x-show="info.pinned" data-hs="updates-pinned">
+            <i class="bi bi-lock"></i>
+            Diese Instanz ist auf <strong x-text="info.pinned"></strong> festgesetzt. Aufheben nur auf dem Server.
+          </div>
+          <div class="alert alert-light border py-2 small" x-show="!info.has_update_right">
+            <i class="bi bi-eye"></i>
+            Du siehst diese Karte nur lesend. Updates starten dürfen Superadmins
+            (ernannt unter Benutzer oder auf dem Server mit
+            <code>python -m app.cli grant-superadmin &lt;E-Mail&gt;</code>).
+          </div>
+          <div class="alert alert-warning py-2 small" x-show="info.has_update_right && !info.mfa_ready">
+            <i class="bi bi-shield-lock"></i>
+            Für Updates ist die Zwei-Faktor-Anmeldung Pflicht. Richte sie zuerst im
+            <a href="/profil#zwei-faktor">Profil</a> ein.
+          </div>
+
+          <!-- Laufender oder geplanter Auftrag -->
+          <template x-if="info.active">
+            <div class="border rounded p-3 mb-3" data-hs="updates-active">
+              <p class="mb-1">
+                <span class="badge" :class="badgeClass(info.active.status)" x-text="statusLabel(info.active.status)"></span>
+                Update auf <strong x-text="info.active.target_version"></strong>
+                <span x-show="info.active.scheduled_for && info.active.status === 'scheduled'">
+                  am <span x-text="fmt(info.active.scheduled_for)"></span>
+                </span>
+                <span class="text-muted small" x-show="info.active.requested_by">
+                  · von <span x-text="info.active.requested_by"></span>
+                </span>
+              </p>
+              <p class="small mb-1" x-show="info.active.host_step">
+                Schritt: <span x-text="info.active.host_step"></span>
+              </p>
+              <p class="small mb-1 text-muted" x-show="info.active.host_message" x-text="info.active.host_message"></p>
+              <p class="small mb-1" x-show="restarting">
+                <span class="spinner-border spinner-border-sm"></span> App startet neu …
+              </p>
+              <pre class="small bg-body-tertiary p-2 mb-1" style="max-height: 200px; overflow: auto; white-space: pre-wrap;"
+                   x-show="logTail" x-text="logTail"></pre>
+              <button class="btn btn-outline-danger btn-sm mt-2" type="button"
+                      x-show="info.active.cancellable && info.has_update_right" :disabled="busy"
+                      @click="cancelActive()">
+                <i class="bi bi-x-circle"></i> Geplantes Update abbrechen
+              </button>
+            </div>
+          </template>
+
+          <!-- Mögliche Ziele, neueste zuerst -->
+          <p class="small text-muted" x-show="!info.targets.length">Keine neuere Version verfügbar.</p>
+          <ul class="list-group mb-3" x-show="info.targets.length">
+            <template x-for="t in info.targets" :key="t.tag">
+              <li class="list-group-item" :data-hs-target="t.tag">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <strong x-text="t.tag"></strong>
+                  <span class="badge text-bg-warning" x-show="t.prerelease">Vorabversion</span>
+                  <span class="badge text-bg-secondary" x-show="t.step_required"
+                        x-text="'Zwischenstopp nötig: erst ' + plain(t.step_required)"></span>
+                  <span class="badge text-bg-secondary" x-show="!t.allowed && !t.step_required"
+                        x-text="t.blocked_reason === 'pinned' ? 'gesperrt' : 'nicht erlaubt'"></span>
+                  <span class="small text-muted" x-show="t.date" x-text="fmt(t.date)"></span>
+                  <button class="btn btn-link btn-sm p-0" type="button" x-show="t.notes"
+                          @click="openNotes = (openNotes === t.tag ? null : t.tag)"
+                          x-text="openNotes === t.tag ? 'Release-Text ausblenden' : 'Release-Text anzeigen'"></button>
+                  <button class="btn btn-primary btn-sm ms-auto" type="button"
+                          x-show="info.has_update_right"
+                          :disabled="!canStart(t)"
+                          @click="openDialog(t)"
+                          x-text="'Auf ' + plain(t.tag) + ' aktualisieren …'"></button>
+                </div>
+                <pre class="small bg-body-tertiary p-2 mt-2 mb-0" style="max-height: 300px; overflow: auto; white-space: pre-wrap;"
+                     x-show="openNotes === t.tag" x-text="t.notes"></pre>
+
+                <!-- Dialog: jetzt oder geplant -->
+                <template x-if="dialog && dialog.tag === t.tag">
+                  <div class="border-top mt-3 pt-3" data-hs="updates-dialog">
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" :id="'upd-now-' + t.tag" value="now" x-model="dialog.when">
+                      <label class="form-check-label" :for="'upd-now-' + t.tag">Jetzt</label>
+                    </div>
+                    <div class="form-check mb-2">
+                      <input class="form-check-input" type="radio" :id="'upd-at-' + t.tag" value="at" x-model="dialog.when">
+                      <label class="form-check-label" :for="'upd-at-' + t.tag">Geplant</label>
+                    </div>
+                    <div class="mb-2" x-show="dialog.when === 'at'" style="max-width: 280px;">
+                      <label class="form-label small" :for="'upd-at-input-' + t.tag">Datum und Uhrzeit (Ortszeit)</label>
+                      <input type="datetime-local" class="form-control" :id="'upd-at-input-' + t.tag" x-model="dialog.at">
+                    </div>
+                    <div class="form-check mb-2">
+                      <input class="form-check-input" type="checkbox" :id="'upd-banner-' + t.tag" x-model="dialog.banner">
+                      <label class="form-check-label" :for="'upd-banner-' + t.tag">
+                        Hinweis-Banner für alle Nutzer:innen setzen
+                      </label>
+                    </div>
+                    <div class="mb-2" style="max-width: 280px;">
+                      <label class="form-label small" :for="'upd-code-' + t.tag">Code aus der Authenticator-App</label>
+                      <input type="text" class="form-control" :id="'upd-code-' + t.tag" x-model="dialog.code"
+                             inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456">
+                    </div>
+                    <p class="small text-muted mb-2">
+                      Vorher wird die Datenbank gesichert. Eine Rücknahme ist nur über diese Sicherung möglich.
+                    </p>
+                    <div class="alert alert-danger py-2 small" x-show="dialogError" x-text="dialogError"></div>
+                    <div class="d-flex gap-2">
+                      <button class="btn btn-danger btn-sm" type="button" :disabled="busy" @click="submit()"
+                              x-text="dialog.when === 'now' ? 'Update jetzt starten' : 'Update planen'"></button>
+                      <button class="btn btn-outline-secondary btn-sm" type="button" @click="dialog = null">Abbrechen</button>
+                    </div>
+                  </div>
+                </template>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </template>
+
+      <!-- Verlauf der letzten 20 Aufträge -->
+      <template x-if="info && info.history.length">
+        <div>
+          <h3 class="h6">Verlauf</h3>
+          <div class="table-responsive">
+            <table class="table table-sm small mb-0" data-hs="updates-history">
+              <thead>
+                <tr><th>Angefordert</th><th>Ziel</th><th>Von</th><th>Ausgelöst von</th><th>Status</th><th>Meldung</th></tr>
+              </thead>
+              <tbody>
+                <template x-for="h in info.history" :key="h.uuid">
+                  <tr>
+                    <td x-text="fmt(h.requested_at)"></td>
+                    <td x-text="h.target_version"></td>
+                    <td x-text="h.from_version || '–'"></td>
+                    <td x-text="h.requested_by || (h.kind === 'auto' ? 'automatisch' : '–')"></td>
+                    <td><span class="badge" :class="badgeClass(h.status)" x-text="statusLabel(h.status)"></span></td>
+                    <td x-text="h.host_message || ''"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="alert alert-success py-2" x-show="saved" x-cloak style="display:none;">
+    <i class="bi bi-check-circle"></i> <span x-text="savedMsg"></span>
+  </div>
+  <div class="alert alert-danger py-2" x-show="error" x-cloak style="display:none;" x-text="error"></div>
+
+  {% if can('admin.communication') %}
+  {# Der Banner gilt für alle Gruppen — mit Gruppen nur für Superadmins (ADR 0010). #}
+  {% if instance_wide %}
+  <!-- ============ In-App-Banner ============ -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <h2 class="h5 mb-3"><i class="bi bi-megaphone"></i> In-App-Banner</h2>
+      <p class="small text-muted">
+        Wird allen eingeloggten Nutzer:innen für die Dauer des Wartungsfensters
+        oben in der App angezeigt. Auto-Hide nach Ende. Leerer Text deaktiviert
+        den Banner sofort.
+      </p>
+
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small">Start (lokale Zeit)</label>
+          <input type="datetime-local" class="form-control" x-model="banner.start_local">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small">Ende (lokale Zeit)</label>
+          <input type="datetime-local" class="form-control" x-model="banner.end_local">
+        </div>
+        <div class="col-12">
+          <label class="form-label small">Banner-Text (max. 500 Zeichen)</label>
+          <input type="text" class="form-control" maxlength="500" x-model="banner.text"
+                 placeholder="z. B. Update am Mittwoch 18:00–18:30, kurze Downtime möglich.">
+        </div>
+      </div>
+
+      <p class="small mt-3 mb-1">
+        Status:
+        <span x-show="banner.active_now" class="badge text-bg-warning">aktiv</span>
+        <span x-show="!banner.active_now" class="badge text-bg-secondary">inaktiv</span>
+      </p>
+
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary" @click="saveBanner()" :disabled="busy">
+          <i class="bi bi-save"></i> Banner speichern
+        </button>
+        <button class="btn btn-outline-danger" @click="clearBanner()" :disabled="busy">
+          <i class="bi bi-x-circle"></i> Banner sofort entfernen
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- ============ Wartungs-Mail-Broadcast ============ -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <h2 class="h5 mb-3"><i class="bi bi-envelope-paper"></i> Wartungs-Mail an alle aktiven Nutzer:innen</h2>
+      <p class="small text-muted">
+        Aus den unten eingegebenen Feldern wird eine standardisierte Mail
+        generiert (HTML + Plain). Die Mail enthält automatisch einen Hinweis
+        darauf, dass nach dem Update vereinzelt Fehler auftreten können und
+        dass diese gerne zurückgemeldet werden dürfen.
+      </p>
+
+      <div class="row g-2">
+        <div class="col-12">
+          <label class="form-label small">Betreff</label>
+          <input type="text" class="form-control" maxlength="120" x-model="mail.subject">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small">Wartungs-Start (lokale Zeit)</label>
+          <input type="datetime-local" class="form-control" x-model="mail.start_local">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small">Wartungs-Ende (lokale Zeit)</label>
+          <input type="datetime-local" class="form-control" x-model="mail.end_local">
+        </div>
+        <div class="col-12">
+          <label class="form-label small">Zusätzliche Notiz (optional)</label>
+          <textarea class="form-control" rows="3" maxlength="2000" x-model="mail.note"
+                    placeholder="z. B. Im Anschluss an das Update ist ein neues Feature verfügbar."></textarea>
+        </div>
+        {% if groups_can_all %}
+        <div class="col-12">
+          <label class="form-label small">Empfänger</label>
+          <select class="form-select" x-model="mailGroup" @change="lastPreview = null; clogLastPreview = null; loadClogTemplates()" data-hs="broadcast-group">
+            <option value="all">Alle Gruppen</option>
+            {% for g in groups_list %}<option value="{{ g.id }}">Nur Gruppe {{ g.name }}</option>{% endfor %}
+          </select>
+        </div>
+        {% elif groups_enabled %}
+        <div class="col-12 small text-muted" data-hs="broadcast-own-group">
+          Geht an die Konten deiner Gruppe <strong>{{ own_group_name or "—" }}</strong>.
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="d-flex gap-2 mt-3 flex-wrap">
+        <button class="btn btn-outline-secondary" @click="preview()" :disabled="busy">
+          <i class="bi bi-eye"></i> Vorschau
+        </button>
+        <button class="btn btn-outline-primary" @click="sendTest()" :disabled="busy">
+          <i class="bi bi-send"></i> Test an mich
+        </button>
+        <button class="btn btn-danger ms-auto" @click="confirmAndSend()" :disabled="busy">
+          <i class="bi bi-broadcast"></i>
+          An alle senden (<span x-text="lastPreview?.recipient_count ?? '—'"></span>)
+        </button>
+      </div>
+
+      <div x-show="lastPreview" x-cloak class="mt-4">
+        <h3 class="h6">Vorschau</h3>
+        <p class="small text-muted">
+          Diese HTML-Mail wird an <strong x-text="lastPreview?.recipient_count"></strong>
+          Empfänger:innen verschickt.
+        </p>
+        <div class="alert alert-warning small py-2" data-hs="broadcast-over-limit"
+             x-show="lastPreview && lastPreview.remaining_today !== null && lastPreview.remaining_today < lastPreview.recipient_count">
+          Die Tagesgrenze für Mails lässt heute nur noch
+          <strong x-text="lastPreview?.remaining_today"></strong> Mails zu. Diese Rundmail würde
+          abgelehnt. Versuche es morgen oder wende dich an einen Superadmin.
+        </div>
+        <div class="border rounded p-2 bg-body-tertiary" style="max-height: 400px; overflow-y: auto;">
+          <iframe x-ref="previewFrame" style="width:100%; height:380px; border:0; background:white;"></iframe>
+        </div>
+      </div>
+
+      <div x-show="lastResult" x-cloak class="alert alert-info py-2 mt-3">
+        <strong>Versand eingereiht.</strong>
+        <span x-text="'Empfänger: ' + lastResult?.recipient_count"></span> ·
+        <span x-text="'geschätzte Dauer: ~' + lastResult?.estimated_seconds + ' s'"></span>
+        — Status erscheint nach Abschluss unten.
+      </div>
+
+      <div x-show="lastStatus" x-cloak class="alert alert-secondary py-2 mt-3 small">
+        <strong>Letzter Versand:</strong>
+        <span x-text="lastStatus?.subject"></span> ·
+        <span x-text="'gesendet: ' + lastStatus?.sent_count + ' / ' + lastStatus?.recipient_count"></span>
+        <template x-if="lastStatus?.failed_count > 0">
+          <span class="text-danger">· fehlgeschlagen: <span x-text="lastStatus.failed_count"></span></span>
+        </template>
+        <br>
+        <span x-text="'fertig: ' + formatDate(lastStatus?.finished_at)"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Update-Info / Changelog-Mail ============ -->
+  <div class="card mb-4" id="update-info" data-hs="changelog-card">
+    <div class="card-body">
+      <h2 class="h5 mb-3"><i class="bi bi-stars"></i> Update-Info an alle aktiven Nutzer:innen</h2>
+      <p class="small text-muted">
+        Eine Mail über neue Funktionen, nicht über ein Wartungsfenster. Wähle eine
+        gestaltete <strong>Vorlage</strong> zum Release oder schreib selbst einen
+        <strong>Freitext</strong>.
+      </p>
+
+      <div class="row g-2">
+        <div class="col-12">
+          <label class="form-label small" for="clog-template">Inhalt</label>
+          <select id="clog-template" class="form-select" x-model="clog.template"
+                  @change="clogPickTemplate()" data-hs="changelog-template">
+            <template x-for="t in clogTemplates" :key="t.id">
+              <option :value="t.id" :selected="t.id === clog.template" x-text="'Vorlage ' + t.titel"></option>
+            </template>
+            <option value="" :selected="!clog.template">Freitext (eine Zeile je Punkt)</option>
+          </select>
+          <div class="form-text" x-show="clog.template" x-cloak data-hs="changelog-template-hint">
+            Bilder und Gestaltung kommen aus der Vorlage. Funktionen, die hier ausgeschaltet
+            sind, fehlen in der Mail. Den Betreff kannst du ändern.
+          </div>
+        </div>
+        <div class="col-12">
+          <label class="form-label small">Betreff</label>
+          <input type="text" class="form-control" maxlength="120" x-model="clog.subject">
+        </div>
+        <div class="col-12" x-show="!clog.template" data-hs="changelog-body">
+          <label class="form-label small">Neue Funktionen (eine pro Zeile)</label>
+          <div class="form-text mt-0 mb-1">Jede Zeile wird in der Mail ein eigener Aufzählungspunkt.</div>
+          <textarea class="form-control" rows="6" maxlength="4000" x-model="clog.body"
+                    placeholder="z. B.&#10;Jede Kachel ist jetzt einzeln updatebar — neue Version einfach auf die alte ziehen.&#10;ZIP-Import legt pro Ordner eine virtuelle Mappe an.&#10;Mobiles Scrollen der Ordnerliste verbessert."></textarea>
+        </div>
+        {% if groups_can_all %}
+        <div class="col-12">
+          <label class="form-label small">Empfänger</label>
+          <select class="form-select" x-model="mailGroup" @change="lastPreview = null; clogLastPreview = null; loadClogTemplates()" data-hs="broadcast-group">
+            <option value="all">Alle Gruppen</option>
+            {% for g in groups_list %}<option value="{{ g.id }}">Nur Gruppe {{ g.name }}</option>{% endfor %}
+          </select>
+        </div>
+        {% elif groups_enabled %}
+        <div class="col-12 small text-muted" data-hs="broadcast-own-group">
+          Geht an die Konten deiner Gruppe <strong>{{ own_group_name or "—" }}</strong>.
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="d-flex gap-2 mt-3 flex-wrap">
+        <button class="btn btn-outline-secondary" @click="clogPreview()" :disabled="busy">
+          <i class="bi bi-eye"></i> Vorschau
+        </button>
+        <button class="btn btn-outline-primary" @click="clogSendTest()" :disabled="busy">
+          <i class="bi bi-send"></i> Test an mich
+        </button>
+        <button class="btn btn-success ms-auto" @click="clogConfirmAndSend()" :disabled="busy">
+          <i class="bi bi-broadcast"></i>
+          An alle senden (<span x-text="clogLastPreview?.recipient_count ?? '—'"></span>)
+        </button>
+      </div>
+
+      <div x-show="clogLastPreview" x-cloak class="mt-4">
+        <h3 class="h6">Vorschau</h3>
+        <p class="small text-muted">
+          Diese HTML-Mail wird an <strong x-text="clogLastPreview?.recipient_count"></strong>
+          Empfänger:innen verschickt.
+        </p>
+        <div class="alert alert-warning small py-2" data-hs="changelog-over-limit"
+             x-show="clogLastPreview && clogLastPreview.remaining_today !== null && clogLastPreview.remaining_today < clogLastPreview.recipient_count">
+          Die Tagesgrenze für Mails lässt heute nur noch
+          <strong x-text="clogLastPreview?.remaining_today"></strong> Mails zu. Diese Rundmail würde
+          abgelehnt. Versuche es morgen oder wende dich an einen Superadmin.
+        </div>
+        <div class="border rounded p-2 bg-body-tertiary" style="max-height: 400px; overflow-y: auto;">
+          <iframe x-ref="clogPreviewFrame" style="width:100%; height:380px; border:0; background:white;"></iframe>
+        </div>
+      </div>
+
+      <div x-show="clogLastResult" x-cloak class="alert alert-info py-2 mt-3">
+        <strong>Versand eingereiht.</strong>
+        <span x-text="'Empfänger: ' + clogLastResult?.recipient_count"></span> ·
+        <span x-text="'geschätzte Dauer: ~' + clogLastResult?.estimated_seconds + ' s'"></span>
+        — Status erscheint nach Abschluss unten.
+      </div>
+
+      <div x-show="clogLastStatus" x-cloak class="alert alert-secondary py-2 mt-3 small">
+        <strong>Letzter Versand:</strong>
+        <span x-text="clogLastStatus?.subject"></span> ·
+        <span x-text="'gesendet: ' + clogLastStatus?.sent_count + ' / ' + clogLastStatus?.recipient_count"></span>
+        <template x-if="clogLastStatus?.failed_count > 0">
+          <span class="text-danger">· fehlgeschlagen: <span x-text="clogLastStatus.failed_count"></span></span>
+        </template>
+        <br>
+        <span x-text="'fertig: ' + formatDate(clogLastStatus?.finished_at)"></span>
+      </div>
+    </div>
+  </div>
+
+  {% endif %}
+
+  {% if can('system.maintenance') %}
+  <!-- ============ Vorschaubilder ============ -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <h2 class="h5 mb-3"><i class="bi bi-image"></i> Vorschaubilder</h2>
+      <p class="small text-muted">
+        Für jede Seite erzeugt der Server automatisch ein Bild für die Kachel im
+        Dashboard. „Alle neu erzeugen“ reiht sämtliche Seiten erneut ein — etwa
+        nach einem Update des Renderers. Vorhandene Bilder bleiben sichtbar, bis
+        das neue fertig ist.
+      </p>
+      <template x-if="previews">
+        <div>
+          <div class="alert alert-secondary py-2" x-show="!previews.enabled">
+            <i class="bi bi-info-circle"></i> Automatische Vorschaubilder sind auf dieser Instanz
+            ausgeschaltet (<code>PREVIEWS_ENABLED</code> bzw. <code>RENDERER_TOKEN</code> in der <code>.env</code>).
+          </div>
+          <p class="mb-2">
+            <span class="badge" :class="previews.renderer_ok ? 'text-bg-success' : 'text-bg-warning'"
+                  x-text="previews.renderer_ok ? 'Renderer erreichbar' : 'Renderer nicht erreichbar'"></span>
+            <span class="ms-2">offen <strong x-text="previews.pending"></strong></span>
+            <span class="ms-2">fertig <strong x-text="previews.ready"></strong></span>
+            <span class="ms-2">fehlgeschlagen <strong x-text="previews.failed"></strong></span>
+          </p>
+          <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary btn-sm" type="button" @click="loadPreviews()">
+              <i class="bi bi-arrow-clockwise"></i> Aktualisieren
+            </button>
+            <button class="btn btn-outline-primary btn-sm" type="button" @click="rebuildPreviews()"
+                    :disabled="busy || !previews.enabled">
+              <i class="bi bi-images"></i> Alle neu erzeugen
+            </button>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+  {% endif %}
+</main>
+
+<script>
+// Karte „Version und Updates“.
+function updatesCard() {
+  const LABELS = {
+    scheduled: 'Geplant', queued: 'Übergeben', running: 'Läuft', succeeded: 'Erfolgreich',
+    failed: 'Fehlgeschlagen', rolled_back: 'Zurückgenommen', rejected: 'Abgelehnt', cancelled: 'Abgebrochen',
+  };
+  const BADGES = {
+    scheduled: 'text-bg-info', queued: 'text-bg-primary', running: 'text-bg-primary',
+    succeeded: 'text-bg-success', failed: 'text-bg-danger', rolled_back: 'text-bg-warning',
+    rejected: 'text-bg-danger', cancelled: 'text-bg-secondary',
+  };
+  return {
+    info: null, error: '', busy: false, openNotes: null,
+    dialog: null, dialogError: '',
+    timer: null, restarting: false, logTail: '',
+
+    plain(tag) { return tag ? String(tag).replace(/^v/, '') : ''; },
+    statusLabel(s) { return LABELS[s] || s; },
+    badgeClass(s) { return BADGES[s] || 'text-bg-secondary'; },
+    fmt(iso) {
+      if (!iso) return '–';
+      try { return new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }); }
+      catch (e) { return iso; }
+    },
+    ageText() {
+      const m = this.info && this.info.age_minutes;
+      if (m === null || m === undefined) return 'Stand der Liste unbekannt';
+      if (m < 1) return 'Stand der Liste: gerade eben';
+      if (m < 120) return 'Stand der Liste: vor ' + m + ' Min.';
+      return 'Stand der Liste: vor ' + Math.round(m / 60) + ' Std.';
+    },
+    canStart(t) {
+      return !!(this.info && this.info.can_update && t.allowed && !this.info.pinned
+        && !this.info.active && !this.info.request_pending && !this.busy);
+    },
+
+    async load() {
+      this.error = '';
+      try {
+        const r = await HS.fetch('/api/v1/admin/updates');
+        const j = await r.json();
+        if (!r.ok) { this.error = (j.error && j.error.message) || 'Konnte den Update-Stand nicht laden.'; return; }
+        this.info = j.data;
+      } catch (e) {
+        this.error = 'Konnte den Update-Stand nicht laden.';
+        return;
+      }
+      const a = this.info.active;
+      if (a && (a.status === 'queued' || a.status === 'running')) this.poll();
+    },
+
+    // Vorschlag „heute 02:00“, sonst „morgen 02:00“ (mindestens 5 Minuten Vorlauf).
+    suggestAt() {
+      const d = new Date();
+      const s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 2, 0);
+      if (s.getTime() < d.getTime() + 5 * 60 * 1000) s.setDate(s.getDate() + 1);
+      const pad = n => String(n).padStart(2, '0');
+      return s.getFullYear() + '-' + pad(s.getMonth() + 1) + '-' + pad(s.getDate()) + 'T02:00';
+    },
+
+    openDialog(t) {
+      this.dialogError = '';
+      this.dialog = { tag: t.tag, when: 'now', at: this.suggestAt(), banner: true, code: '' };
+    },
+
+    async submit() {
+      if (!this.dialog) return;
+      this.busy = true; this.dialogError = '';
+      const body = {
+        target: this.dialog.tag, when: this.dialog.when, banner: !!this.dialog.banner,
+        code: (this.dialog.code || '').replace(/\s/g, ''),
+      };
+      if (this.dialog.when === 'at') body.at = this.dialog.at;
+      try {
+        const r = await HS.fetch('/api/v1/admin/updates', { method: 'POST', json: body });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          this.dialogError = (j.error && j.error.message) || 'Das Update konnte nicht angestoßen werden.';
+          return;
+        }
+        this.dialog = null;
+        await this.load();
+      } catch (e) {
+        this.dialogError = 'Das Update konnte nicht angestoßen werden.';
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async cancelActive() {
+      const a = this.info && this.info.active;
+      if (!a || !confirm('Geplantes Update auf ' + a.target_version + ' abbrechen?')) return;
+      this.busy = true; this.error = '';
+      try {
+        const r = await HS.fetch('/api/v1/admin/updates/' + a.uuid, { method: 'DELETE' });
+        if (!r.ok) {
+          const j = await r.json().catch(() => ({}));
+          this.error = (j.error && j.error.message) || 'Abbrechen fehlgeschlagen.';
+        }
+        await this.load();
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    // Fortschritt alle 3 s. Verschwindet die App (Neustart), wird /healthz
+    // abgefragt und neu geladen, sobald dort die Zielversion läuft.
+    poll() {
+      if (this.timer) return;
+      this.timer = setInterval(() => this.pollOnce(), 3000);
+    },
+
+    async pollOnce() {
+      const a = this.info && this.info.active;
+      if (!a) { clearInterval(this.timer); this.timer = null; return; }
+      if (this.restarting) {
+        try {
+          const r = await fetch('/healthz', { cache: 'no-store' });
+          if (!r.ok) return;
+          const h = await r.json();
+          if (h.version === this.plain(a.target_version)) { location.reload(); return; }
+          this.restarting = false;
+        } catch (e) { return; }
+      }
+      try {
+        const r = await fetch('/api/v1/admin/updates/' + a.uuid, { credentials: 'same-origin', cache: 'no-store' });
+        if (!r.ok) {
+          if (r.status >= 500) this.restarting = true;
+          return;
+        }
+        const j = await r.json();
+        this.info.active = j.data;
+        this.logTail = j.data.log_tail || '';
+        if (!['scheduled', 'queued', 'running'].includes(j.data.status)) {
+          clearInterval(this.timer); this.timer = null;
+          await this.load();
+        }
+      } catch (e) {
+        this.restarting = true;
+      }
+    },
+  };
+}
+</script>
+
+<script>
+function wartung() {
+  return {
+    banner: { text: '', start_local: '', end_local: '', active_now: false },
+    mail: { subject: 'Wartungs-Update — kurze Downtime', start_local: '', end_local: '', note: '' },
+    clog: { subject: 'Neue Funktionen bei HTMLShare', body: '', template: '' },
+    clogTemplates: [],
+    lastPreview: null,
+    lastResult: null,
+    lastStatus: null,
+    clogLastPreview: null,
+    clogLastResult: null,
+    clogLastStatus: null,
+    previews: null,
+    saved: false,
+    savedMsg: '',
+    error: '',
+    busy: false,
+
+    async load() {
+      try {
+        const [bR, sR, cR] = await Promise.all([
+          fetch('/api/v1/admin/maintenance/banner', { credentials: 'same-origin' }).then(r => r.json()),
+          fetch('/api/v1/admin/maintenance/broadcast/status', { credentials: 'same-origin' }).then(r => r.json()),
+          fetch('/api/v1/admin/maintenance/changelog/status', { credentials: 'same-origin' }).then(r => r.json()),
+        ]);
+        this.banner.text = bR.data.text || '';
+        this.banner.start_local = isoToLocalInput(bR.data.start_at);
+        this.banner.end_local = isoToLocalInput(bR.data.end_at);
+        this.banner.active_now = bR.data.active_now;
+        this.lastStatus = sR.data.last;
+        this.clogLastStatus = cR.data.last;
+      } catch (e) {
+        this.error = 'Konnte Wartungs-Daten nicht laden.';
+      }
+      this.loadPreviews();
+      this.loadClogTemplates();
+    },
+
+    // Gestaltete Vorlagen: die neueste ist
+    // vorausgewählt; ohne Vorlage bleibt „Freitext“.
+    async loadClogTemplates() {
+      try {
+        const q = this.mailGroup ? ('?group=' + encodeURIComponent(this.mailGroup)) : '';
+        const r = await fetch('/api/v1/admin/maintenance/changelog/templates' + q, { credentials: 'same-origin' });
+        const j = await r.json();
+        this.clogTemplates = r.ok ? (j.data || []) : [];
+      } catch (e) {
+        this.clogTemplates = [];
+      }
+      const ids = this.clogTemplates.map(t => t.id);
+      if (!ids.includes(this.clog.template)) {
+        this.clog.template = ids.length ? ids[0] : '';
+        this.clogPickTemplate();
+      }
+    },
+
+    clogPickTemplate() {
+      this.clogLastPreview = null;
+      const t = this.clogTemplates.find(x => x.id === this.clog.template);
+      if (t) this.clog.subject = t.betreff;
+    },
+
+    async loadPreviews() {
+      try {
+        const r = await fetch('/api/v1/admin/maintenance/previews', { credentials: 'same-origin' });
+        if (r.ok) this.previews = (await r.json()).data;
+      } catch (e) { /* Karte bleibt leer */ }
+    },
+
+    async rebuildPreviews() {
+      if (!confirm('Alle Vorschaubilder neu erzeugen? Das läuft im Hintergrund und kann je nach Anzahl der Seiten eine Weile dauern.')) return;
+      this.busy = true; this.error = '';
+      try {
+        const r = await fetch('/api/v1/admin/maintenance/previews/rebuild', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'X-CSRF-Token': this.csrf() },
+        });
+        if (!r.ok) throw new Error();
+        const j = await r.json();
+        this.savedMsg = j.data.queued + ' Seiten neu eingereiht.';
+        this.saved = true;
+        setTimeout(() => { this.saved = false; }, 4000);
+        await this.loadPreviews();
+      } catch (e) {
+        this.error = 'Konnte die Vorschaubilder nicht neu einreihen.';
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    csrf() {
+      return (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || ['', ''])[1];
+    },
+
+    formatDate(iso) {
+      if (!iso) return '—';
+      try { return new Date(iso).toLocaleString('de-DE'); } catch (e) { return iso; }
+    },
+
+    async saveBanner() {
+      this.busy = true;
+      this.error = '';
+      this.saved = false;
+      try {
+        const body = {
+          text: this.banner.text || '',
+          start_at: this.banner.start_local ? new Date(this.banner.start_local).toISOString() : null,
+          end_at: this.banner.end_local ? new Date(this.banner.end_local).toISOString() : null,
+        };
+        const r = await fetch('/api/v1/admin/maintenance/banner', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': decodeURIComponent(this.csrf()),
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(body),
+        });
+        if (r.status === 204) {
+          this.savedMsg = 'Gespeichert.';
+          this.saved = true;
+          setTimeout(() => this.saved = false, 2500);
+          await this.load();
+        } else {
+          const j = await r.json().catch(() => ({}));
+          this.error = j.error?.message || 'Banner-Speichern fehlgeschlagen.';
+        }
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async clearBanner() {
+      if (!confirm('Banner sofort entfernen?')) return;
+      this.banner.text = '';
+      this.banner.start_local = '';
+      this.banner.end_local = '';
+      await this.saveBanner();
+    },
+
+    // Gruppen (ADR 0010): leer = eigene Gruppe, 'all' oder eine ID nur für Superadmins.
+    mailGroup: {{ ('all' if groups_can_all else '') | tojson }},
+
+    _mailPayload() {
+      return {
+        group: this.mailGroup || null,
+        subject: this.mail.subject,
+        window_start: this.mail.start_local ? new Date(this.mail.start_local).toISOString() : null,
+        window_end: this.mail.end_local ? new Date(this.mail.end_local).toISOString() : null,
+        note: this.mail.note || null,
+      };
+    },
+
+    async preview() {
+      this.busy = true;
+      this.error = '';
+      try {
+        const r = await fetch('/api/v1/admin/maintenance/broadcast/preview', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': decodeURIComponent(this.csrf()),
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(this._mailPayload()),
+        });
+        const j = await r.json();
+        if (!r.ok) {
+          this.error = j.error?.message || 'Vorschau fehlgeschlagen.';
+          return;
+        }
+        this.lastPreview = j.data;
+        this.$nextTick(() => {
+          const fr = this.$refs.previewFrame;
+          if (fr) fr.srcdoc = j.data.html;
+        });
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async sendTest() {
+      this.busy = true;
+      this.error = '';
+      try {
+        const r = await fetch('/api/v1/admin/maintenance/broadcast/test', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': decodeURIComponent(this.csrf()),
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(this._mailPayload()),
+        });
+        const j = await r.json();
+        if (!r.ok) {
+          this.error = j.error?.message || 'Test fehlgeschlagen.';
+          return;
+        }
+        if (!j.data.sent) {
+          this.error = j.data.error || 'Test wurde nicht versendet.';
+        } else {
+          this.savedMsg = 'Test-Mail an dich verschickt.';
+          this.saved = true;
+          setTimeout(() => this.saved = false, 2500);
+        }
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async confirmAndSend() {
+      const count = this.lastPreview?.recipient_count ?? '?';
+      if (!confirm('Wartungs-Mail an ' + count + ' Nutzer:innen senden?\n\n' +
+                   'Diese Aktion kann nicht abgebrochen werden.')) return;
+      this.busy = true;
+      this.error = '';
+      try {
+        const r = await fetch('/api/v1/admin/maintenance/broadcast/send', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': decodeURIComponent(this.csrf()),
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(this._mailPayload()),
+        });
+        const j = await r.json();
+        if (!r.ok) {
+          this.error = j.error?.message || 'Versand fehlgeschlagen.';
+          return;
+        }
+        this.lastResult = j.data;
+        // Status erst nach Background-Lauf neu pollen — wir geben 5s Bonus.
+        setTimeout(() => this.load(), 5000);
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    // --- Update-Info / Changelog ---
+    _clogPayload() {
+      return {
+        subject: this.clog.subject,
+        body: this.clog.template ? '' : (this.clog.body || ''),
+        group: this.mailGroup || null,
+        template: this.clog.template || null,
+      };
+    },
+
+    async clogPreview() {
+      this.busy = true;
+      this.error = '';
+      try {
+        const r = await fetch('/api/v1/admin/maintenance/changelog/preview', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': decodeURIComponent(this.csrf()),
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(this._clogPayload()),
+        });
+        const j = await r.json();
+        if (!r.ok) {
+          this.error = j.error?.message || 'Vorschau fehlgeschlagen.';
+          return;
+        }
+        this.clogLastPreview = j.data;
+        this.$nextTick(() => {
+          const fr = this.$refs.clogPreviewFrame;
+          if (fr) fr.srcdoc = j.data.html;
+        });
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async clogSendTest() {
+      this.busy = true;
+      this.error = '';
+      try {
+        const r = await fetch('/api/v1/admin/maintenance/changelog/test', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': decodeURIComponent(this.csrf()),
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(this._clogPayload()),
+        });
+        const j = await r.json();
+        if (!r.ok) {
+          this.error = j.error?.message || 'Test fehlgeschlagen.';
+          return;
+        }
+        if (!j.data.sent) {
+          this.error = j.data.error || 'Test wurde nicht versendet.';
+        } else {
+          this.savedMsg = 'Test-Mail an dich verschickt.';
+          this.saved = true;
+          setTimeout(() => this.saved = false, 2500);
+        }
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async clogConfirmAndSend() {
+      const count = this.clogLastPreview?.recipient_count ?? '?';
+      if (!confirm('Update-Info an ' + count + ' Nutzer:innen senden?\n\n' +
+                   'Diese Aktion kann nicht abgebrochen werden.')) return;
+      this.busy = true;
+      this.error = '';
+      try {
+        const r = await fetch('/api/v1/admin/maintenance/changelog/send', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': decodeURIComponent(this.csrf()),
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(this._clogPayload()),
+        });
+        const j = await r.json();
+        if (!r.ok) {
+          this.error = j.error?.message || 'Versand fehlgeschlagen.';
+          return;
+        }
+        this.clogLastResult = j.data;
+        setTimeout(() => this.load(), 5000);
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+
+function isoToLocalInput(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+    + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+</script>
+{% endblock %}

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Zähler mit Neustart</title></head>
+<body>
+<h1>Zähler</h1>
+<p>Stand: <span id="n">0</span></p>
+<button id="plus">Eins mehr</button>
+<button id="neu">Neu starten</button>
+<script>
+// „Neu starten“ lädt die Seite neu — beim Abspielen darf daraus keine
+// Endlosschleife werden.
+let n = 0;
+document.getElementById("plus").onclick = () => { n++; document.getElementById("n").textContent = n; };
+document.getElementById("neu").onclick = () => { location.reload(); };
+</script>
+</body></html>

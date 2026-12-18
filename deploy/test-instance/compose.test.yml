@@ -1,0 +1,99 @@
+# Test-Instanz `test` — Anleitung docs/release.md, Abschnitt „Test-Instanz“.
+#
+# Ergänzt docker-compose.yml und wird über COMPOSE_FILE in der .env des Stacks
+# eingebunden (Vorlage: deploy/test-instance/env.test.example). deploy.sh und
+# der Update-Dienst rufen nur `docker compose` auf und brauchen deshalb
+# nichts Besonderes.
+#
+#   - zwei Tailscale-Sidecars als eigene Tailnet-Geräte (`TS_TAG`), je
+#     mit `tailscale serve` (HTTPS, Zertifikat von Tailscale) auf die App:
+#     Oberfläche und Seiten bekommen so zwei Hostnamen wie in Produktion
+#   - Mailpit fängt jede Mail ab; es leitet nichts weiter (kein MP_SMTP_RELAY_*)
+#   - die App nur an 127.0.0.1 (Healthcheck von deploy.sh), sonst nur über
+#     die Sidecars
+#   - HTMLSHARE_DEMO_SEED=1 erlaubt `python -m app.cli seed-demo`
+#
+# Die Sidecars haben feste Adressen in `tsproxy` (.2, .3); genau diese stehen
+# in TRUSTED_PROXIES. Die App hat dort ebenfalls eine feste (.4). `tailscale serve` reicht den Host-Header unverändert
+# weiter und setzt X-Forwarded-For (Tailnet-IP des Aufrufers) und
+# X-Forwarded-Proto=https.
+
+services:
+  app:
+    environment:
+      HTMLSHARE_DEMO_SEED: "1"
+    ports: !override
+      - "127.0.0.1:${APP_PORT:-18000}:8000"
+    networks:
+      # Feste Adresse auch für die App: Ohne sie nimmt Docker beim Start die
+      # erste freie (.2), und der Sidecar ts-share startet nicht mehr
+      # („Address already in use“, beim ersten Start beobachtet).
+      tsproxy:
+        ipv4_address: 10.250.30.4
+
+  ts-share:
+    image: tailscale/tailscale:${TAILSCALE_TAG:-v1.104.4}
+    container_name: ${COMPOSE_PROJECT_NAME}-ts-share
+    hostname: ${TS_SHARE_NAME:-htmlshare-test}
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment: &ts-env
+      TS_AUTHKEY: ${TS_AUTHKEY_SHARE:-}
+      TS_HOSTNAME: ${TS_SHARE_NAME:-htmlshare-test}
+      # Ohne passenden Tag im Key bricht die Anmeldung ab, statt das Gerät
+      # unter einem Benutzer (= voller Zugriff ins Tailnet) anzumelden.
+      TS_EXTRA_ARGS: --advertise-tags=${TS_TAG:-tag:htmlshare-test}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+      TS_ACCEPT_DNS: "false"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ts-share-state:/var/lib/tailscale
+      - ./deploy/test-instance/serve.json:/config/serve.json:ro
+    networks:
+      tsproxy:
+        ipv4_address: 10.250.30.2
+
+  ts-pages:
+    image: tailscale/tailscale:${TAILSCALE_TAG:-v1.104.4}
+    container_name: ${COMPOSE_PROJECT_NAME}-ts-pages
+    hostname: ${TS_PAGES_NAME:-htmlshare-test-pages}
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      <<: *ts-env
+      TS_AUTHKEY: ${TS_AUTHKEY_PAGES:-}
+      TS_HOSTNAME: ${TS_PAGES_NAME:-htmlshare-test-pages}
+    volumes:
+      - ts-pages-state:/var/lib/tailscale
+      - ./deploy/test-instance/serve.json:/config/serve.json:ro
+    networks:
+      tsproxy:
+        ipv4_address: 10.250.30.3
+
+  mailpit:
+    image: axllent/mailpit:${MAILPIT_TAG:-v1.29}
+    container_name: ${COMPOSE_PROJECT_NAME}-mailpit
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: "500"
+    networks:
+      - internal
+    ports:
+      # Oberfläche: die VM ist nur über Tailscale erreichbar (NAT-Bridge).
+      - "${MAILPIT_UI_PORT:-18025}:8025"
+      # SMTP für die Mail des Update-Dienstes auf dem Host (SMTP_URL).
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-11025}:1025"
+
+networks:
+  tsproxy:
+    ipam:
+      config:
+        - subnet: 10.250.30.0/29
+
+volumes:
+  ts-share-state:
+  ts-pages-state:

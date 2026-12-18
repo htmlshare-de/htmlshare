@@ -1,0 +1,314 @@
+[
+  {
+    "datei": "schnellstart-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Dashboard im Standardmodus mit Ordnerleiste links (Ordner „Erdkunde 7b“), Suchfeld, Knopf „Hochladen“, Ablagefläche und mindestens drei Kacheln (u. a. „Hauptstädte Europas“). Rundgang vorher beenden.",
+    "schritte": ["Als Lehrkraft anmelden", "/dashboard öffnen", "Rundgang schließen, falls er startet", "Warten, bis die Kacheln geladen sind"],
+    "selektoren": ["aside#hl-sidebar", "[data-tour=upload]", "[data-tour=dropzone]", "section.hl-main .row.g-3 .card"],
+    "hervorheben": "[data-tour=upload]"
+  },
+  {
+    "datei": "schnellstart-2.png",
+    "route": "/dashboard",
+    "beschreibung": "Kachel „Hauptstädte Europas“ (öffentliche Freigabe) mit geöffnetem ⋮-Menü: Öffnen, QR-Code, Link kopieren, Eigenschaften, Einbetten, Neue Version hochladen, Neue Version aus Code, Versionen, In Papierkorb.",
+    "schritte": ["/dashboard öffnen", "Kachel-Menü ⋮ der Seite „Hauptstädte Europas“ öffnen"],
+    "selektoren": ["section.hl-main .row.g-3 .card:has(h3:text-is('Hauptstädte Europas')) .dropdown > button[data-bs-toggle=dropdown]", "section.hl-main .row.g-3 .card .dropdown-menu.show"],
+    "hervorheben": "section.hl-main .row.g-3 .card .dropdown-menu.show"
+  },
+  {
+    "datei": "hochladen-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Aufgeklapptes Menü neben „Hochladen“ im Expertenmodus mit „Datei hochladen“, „HTML-Code einfügen Strg+V“ und „Paket / ZIP importieren“; darunter die Ablagefläche.",
+    "schritte": ["Expertenmodus einschalten", "/dashboard öffnen", "Pfeil neben „Hochladen“ klicken"],
+    "selektoren": ["#hs-ui-mode", "[data-tour=upload] button.dropdown-toggle-split", "[data-tour=upload-menu]", "[data-tour=dropzone]"],
+    "hervorheben": "[data-tour=upload-menu]"
+  },
+  {
+    "datei": "hochladen-2.png",
+    "route": "/dashboard",
+    "beschreibung": "Dialog „HTML-Code veröffentlichen“ mit Titel „Hauptstädte Europas“, Ordner „Erdkunde 7b“, Häkchen „Öffentlich“, Reiter „Code“ aktiv und eingefügtem Beispiel-HTML.",
+    "schritte": ["Pfeil neben „Hochladen“ klicken", "„HTML-Code einfügen“ wählen", "Titel eintragen, Ordner wählen", "Beispiel-HTML ins Textfeld einfügen"],
+    "selektoren": ["[data-tour=upload] button.dropdown-toggle-split", "[data-tour=upload-menu] button.dropdown-item:has(i.bi-code-slash)", "#paste-title", "#paste-folder", "#paste-public", "textarea[x-ref=pasteCode]"],
+    "hervorheben": null
+  },
+  {
+    "datei": "ordner-und-tags-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Linke Leiste im Expertenmodus: Karte „Ordner“ mit „Alle Seiten“, „Papierkorb“ und Ordnerbaum („Erdkunde 7b“ aufgeklappt mit Unterordner „Europa“), Karte „Freigaben“, Karte „Tags“ mit zwei Tags („Klassenarbeit“, „Station“).",
+    "schritte": ["Expertenmodus einschalten", "/dashboard öffnen", "Ordner „Erdkunde 7b“ aufklappen"],
+    "selektoren": ["aside#hl-sidebar", "aside#hl-sidebar .hl-folder-row", "aside#hl-sidebar button[title='Neuer Ordner']", "[data-hs=tags-card]"],
+    "hervorheben": "aside#hl-sidebar button[title='Neuer Ordner']"
+  },
+  {
+    "datei": "freigaben-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Eigenschaften-Dialog der Seite „Hauptstädte Europas“, Reiter „Freigaben“: zwei Freigaben („Klasse 7a“ öffentlich, „Klasse 7b“ öffentlich mit Passwort-Symbol und Ablaufdatum), Zähler „2 von 20 Freigaben“, Knopf „Neue Freigabe“.",
+    "schritte": ["Kachel-Menü ⋮ der Seite öffnen", "„Eigenschaften“ klicken", "Reiter „Freigaben“ wählen"],
+    "selektoren": ["section.hl-main .row.g-3 .card .dropdown > button[data-bs-toggle=dropdown]", ".dropdown-menu.show button.dropdown-item:has(i.bi-sliders)", ".modal .nav-tabs .nav-link:text-is('Freigaben')", ".modal .list-group .list-group-item"],
+    "hervorheben": ".modal .list-group"
+  },
+  {
+    "datei": "freigaben-2.png",
+    "route": "/freigaben",
+    "beschreibung": "Seite „Freigaben“ mit Tabelle (Element, Freigabe-Name, URL, Ablauf): je eine Zeile mit grünem, gelbem (in ≤ 14 Tagen), rotem (abgelaufen) und grauem (unbegrenzt) Etikett, Knopf „+1 Jahr“.",
+    "schritte": ["/freigaben öffnen"],
+    "selektoren": ["main table.table", "tr[id^=freigabe-]", "tr[id^=freigabe-] button.btn-outline-primary"],
+    "hervorheben": "tr[id^=freigabe-] button.btn-outline-primary"
+  },
+  {
+    "datei": "versionen-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Dialog „Versionen“ einer Seite mit drei Versionen; v3 grün markiert mit Etikett „aktiv“, v1 und v2 mit Knopf „Wiederherstellen“, Spalte „Check“ sichtbar (Datenschutz-Check eingeschaltet).",
+    "schritte": ["Kachel-Menü ⋮ einer Seite mit mehreren Versionen öffnen", "„Versionen“ klicken"],
+    "selektoren": ["section.hl-main .row.g-3 .card .dropdown > button[data-bs-toggle=dropdown]", ".dropdown-menu.show button.dropdown-item:has(i.bi-clock-history)", ".modal table tr.table-success", ".modal table button.btn-outline-primary"],
+    "hervorheben": ".modal table button.btn-outline-primary"
+  },
+  {
+    "datei": "eingaben-speichern-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Freigabe-Editor („Freigabe bearbeiten“) im Eigenschaften-Dialog, Expertenmodus, Funktion eingeschaltet: Auswahl „Eingaben der Schüler:innen speichern“ (Beta) mit gewählter Stufe „Weitermachen und Einsammeln“ und Erklärtext.",
+    "schritte": ["Expertenmodus einschalten", "Kachel-Menü ⋮ öffnen → „Eigenschaften“", "Reiter „Freigaben“ wählen", "Stift an der Freigabe klicken", "Stufe „Weitermachen und Einsammeln“ wählen"],
+    "selektoren": [".modal .nav-tabs .nav-link:text-is('Freigaben')", ".modal .list-group-item button[title='Bearbeiten']", "#sm-public", "#sm-responses"],
+    "hervorheben": "#sm-responses"
+  },
+  {
+    "datei": "eingaben-speichern-2.png",
+    "route": "/ergebnisse/{share_id}",
+    "beschreibung": "Seite „Ergebnisse“ einer normalen HTML-Seite (kein SCORM) mit Stufe „Einsammeln“ und mindestens drei gespeicherten Ständen: Spalten Code, Zuletzt geändert, Abgegeben, Punkte, Version; Knöpfe Aktualisieren, Export CSV, Export JSON, Alle löschen.",
+    "schritte": ["Als Schüler:in auf dem Seiten-Host /p/{slug} drei Stände erzeugen (drei Browser-Kontexte)", "Als Lehrkraft /ergebnisse/{share_id} öffnen"],
+    "selektoren": ["main table.table", "a[href*='responses/export?format=csv']", "a[href*='responses/export?format=json']", "main table button.btn-outline-primary"],
+    "hervorheben": "a[href*='responses/export?format=csv']"
+  },
+  {
+    "datei": "postkorb-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Dialog „An Kolleg:innen senden“ mit der Seite „Hauptstädte Europas“, zwei gewählten Empfänger:innen (erfundene Namen), geöffneter Personenliste und Nachricht „Für die 7b — gern anpassen!“.",
+    "schritte": ["Expertenmodus einschalten", "Kachel-Menü ⋮ öffnen", "„An Kolleg:in senden …“ klicken", "Ins Feld „An“ klicken und zwei Personen wählen", "Nachricht eintragen"],
+    "selektoren": [".dropdown-menu.show button.dropdown-item:has(i.bi-send)", "#send-search", "#send-people", "#send-note"],
+    "hervorheben": "#send-search"
+  },
+  {
+    "datei": "postkorb-2.png",
+    "route": "/postkorb",
+    "beschreibung": "Postkorb, Reiter „Eingang“, mit einer offenen Sendung (Ordner „Erdkunde 7b“ von einer Kollegin, mit Nachricht), aufgeklapptem „Inhalt anzeigen“, Auswahl „Ablegen in“ und den Knöpfen „Annehmen“ und „Ablehnen“.",
+    "schritte": ["Mit einem zweiten Konto einen Ordner an das Konto senden", "Als Empfänger:in /postkorb öffnen", "„Inhalt anzeigen“ klicken"],
+    "selektoren": ["#hs-postkorb-link", "main .nav-tabs .nav-link", "main .card select[id^=target-]", "main .card button.btn-success"],
+    "hervorheben": "main .card button.btn-success"
+  },
+  {
+    "datei": "export-import-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Dialog „Links zwischen den Seiten reparieren?“ direkt nach dem Import eines Pakets, dessen Seiten aufeinander verweisen; Knöpfe „Später“ und „Links reparieren“.",
+    "schritte": ["Expertenmodus einschalten", "Pfeil neben „Hochladen“ → „Paket / ZIP importieren“", "Paket (.htmlshare.zip) mit untereinander verlinkten Seiten wählen", "Auf den Dialog warten"],
+    "selektoren": ["[data-tour=upload-menu] button.dropdown-item:has(i.bi-folder-symlink)", "input[x-ref=zipInput]", "[data-testid=relink-modal]", "[data-testid=relink-modal] .btn-primary"],
+    "hervorheben": "[data-testid=relink-modal] .btn-primary"
+  },
+  {
+    "datei": "sicherung-1.png",
+    "route": "/profil",
+    "beschreibung": "Profil, Karte „Sicherung“ (Anker #sicherung): Häkchen unter „Zusätzlich sichern“, Knopf „Sicherung erstellen“ und eine fertige Sicherung in der Liste mit „Herunterladen“ und „Löschen“.",
+    "schritte": ["/profil#sicherung öffnen", "„Sicherung erstellen“ klicken und warten, bis der Status „fertig“ ist", "Zur Karte scrollen"],
+    "selektoren": ["#sicherung", "[data-hs=backup-extras]", "[data-hs=backup-create]", "[data-hs=backup-download]"],
+    "hervorheben": "[data-hs=backup-create]"
+  },
+  {
+    "datei": "sicherung-2.png",
+    "route": "/profil",
+    "beschreibung": "Abschnitt „Sicherung einspielen“ mit der „Vorschau — noch ist nichts eingespielt“: Zahl der Seiten, Ordner, Freigaben, Speicher, Auswahl „Wohin?“ und Knopf „Jetzt einspielen“.",
+    "schritte": ["/profil#sicherung öffnen", "Unter „Sicherung einspielen“ eine zuvor heruntergeladene Sicherungsdatei wählen", "Auf die Vorschau warten"],
+    "selektoren": ["[data-hs=backup-import]", "[data-hs=backup-import-file]", "[data-hs=backup-import-preview]", "[data-hs=backup-import-mode-folder]", "[data-hs=backup-import-apply]"],
+    "hervorheben": "[data-hs=backup-import-preview]"
+  },
+  {
+    "datei": "scorm-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Dashboard im Expertenmodus bei breitem Fenster (≥ 1200 px, damit die Beschriftung „SCORM-Paket“ sichtbar ist) mit einer SCORM-Kachel (Etikett „SCORM · 4“).",
+    "schritte": ["Expertenmodus einschalten", "Ein SCORM-Paket mit mehreren Lerneinheiten hochladen", "/dashboard öffnen"],
+    "selektoren": ["[data-tour=scorm]", "input[x-ref=scormInput]", "section.hl-main .card .badge.text-bg-info"],
+    "hervorheben": "[data-tour=scorm]"
+  },
+  {
+    "datei": "scorm-2.png",
+    "route": "/p/{slug}",
+    "beschreibung": "Schüleransicht auf dem Seiten-Host: Abspielseite eines SCORM-Pakets mit mehreren Lerneinheiten, Freigabe mit Stufe „Weitermachen“; Leiste mit Titel, Fortschritt, Knopf „Code“, „Zurück“/„Weiter“ und Inhaltsverzeichnis links. Ohne Anmeldung öffnen.",
+    "schritte": ["Abgemeldet (eigener Browser-Kontext) /p/{slug} des SCORM-Pakets auf dem Seiten-Host öffnen", "Erste Lerneinheit starten"],
+    "selektoren": ["#hs-player", "#hs-toc", "#hs-code-btn", "#hs-nav", "#hs-progress"],
+    "hervorheben": "#hs-toc"
+  },
+  {
+    "datei": "ki-1.png",
+    "route": "/hilfe/ki-prompt",
+    "beschreibung": "Seite „Seite von einer KI bauen lassen“ mit den Knöpfen „Als .txt“ und „Prompt kopieren“, der Liste in drei Schritten und dem Anfang des Prompt-Textes.",
+    "schritte": ["/hilfe/ki-prompt öffnen"],
+    "selektoren": ["#ki-prompt-copy", "a[href='/hilfe/ki-prompt.txt']", "#ki-prompt-text"],
+    "hervorheben": "#ki-prompt-copy"
+  },
+  {
+    "datei": "ki-2.png",
+    "route": "/einstellungen",
+    "beschreibung": "Seite „KI & Verbindungen“ im Standardmodus, MCP eingeschaltet: Karte „Mit KI-Assistenten verbinden“ mit drei Schritten (Adresse mit Knopf „Kopieren“, Link „claude.ai → Connectors“, Verbinden) und Karte „Verbundene Apps“.",
+    "schritte": ["Standardmodus", "/einstellungen#ki-assistenten öffnen"],
+    "selektoren": ["#ki-assistenten", "[data-hs=mcp-connect]", "[data-hs=mcp-steps]", "[data-hs=mcp-url]", "[data-hs=oauth-connections]"],
+    "hervorheben": "[data-hs=mcp-steps]"
+  },
+  {
+    "datei": "ki-3.png",
+    "route": "/dashboard",
+    "beschreibung": "Bericht des Datenschutz-Checks zur Seite „Klassenarbeit Europa – Lehrkraft“: rotes Etikett „Achtung“, oben der Abschnitt „Material für Lehrkräfte“ mit Erklärung und den gefundenen Begriffen.",
+    "schritte": ["Dashboard, Ordner „Erdkunde 7b“", "an der Kachel auf das rote Schild-Symbol klicken"],
+    "selektoren": ["[data-hs=privacy-content]"],
+    "hervorheben": "[data-hs=privacy-content]"
+  },
+  {
+    "datei": "ki-4.png",
+    "route": "/dashboard",
+    "beschreibung": "Eigenschaften der Seite „Klassenarbeit Europa – Lehrkraft“, Reiter „Freigaben“, Freigabe in Bearbeitung: rote Rückfrage „Diese Seite enthält vermutlich Material für Lehrkräfte“ mit den Knöpfen „Zurück“ und „Trotzdem öffentlich freigeben“.",
+    "schritte": ["Eigenschaften der Seite öffnen, Reiter „Freigaben“", "Freigabe „Standard“ bearbeiten, „öffentlich“ ankreuzen", "„Speichern“ klicken (nicht bestätigen)"],
+    "selektoren": ["[data-hs=teacher-confirm]", "#sm-public"],
+    "hervorheben": "[data-hs=teacher-confirm]"
+  },
+  {
+    "datei": "ki-5.png",
+    "route": "http://ki-chat.demo.example.org/",
+    "beschreibung": "Nachgestellter KI-Chat (scripts/doku-videos/ki-chat.html, keine echte KI, keine Marke): Auf die Bitte um eine Ordnerstruktur schlägt der Assistent zwei Ordner mit je drei Seiten vor und fragt „Soll ich das so machen?“. Nur Demo-Seiten von lehrkraft1.",
+    "schritte": ["Demo-Seiten zum Sortieren anlegen (ki_sort_fresh)", "Nachgestellten Chat öffnen und mit „HTMLShare“ verbinden", "Frage nach einer Ordnerstruktur absenden", "Vorschlag des Assistenten einblenden", "Seite aufnehmen, Demo-Seiten wieder entfernen"],
+    "selektoren": ["#input", "#send"],
+    "hervorheben": ""
+  },
+  {
+    "datei": "ki-6.png",
+    "route": "/oauth/authorize",
+    "beschreibung": "Dialog „App verbinden“ für den erfundenen Client „KI-Assistent (Beispiel)“ mit fünf angehakten Rechten, darunter folders:read und folders:write, und den Knöpfen „Ablehnen“ und „Erlauben“. Der Client ist nachgestellt (Rückruf-Adresse ki-assistent.example), es wird nichts verbunden.",
+    "schritte": ["Als Lehrkraft anmelden", "Über /oauth/register einen Beispiel-Client anlegen", "/oauth/authorize mit diesem Client öffnen", "Warten, bis die Rechte angezeigt werden (nicht bestätigen)"],
+    "selektoren": ["[data-hs=oauth-consent]", "[id='oc-folders:write']"],
+    "hervorheben": "[data-hs=oauth-consent] .border.rounded"
+  },
+  {
+    "datei": "api-tokens-1.png",
+    "route": "/einstellungen",
+    "beschreibung": "Abschnitt „API-Tokens“ der Seite „KI & Verbindungen“ im Expertenmodus: Formular „Neuen Token anlegen“ mit Bezeichnung „Skript Wochenplan“, Gültigkeit „90 Tage“, angehaktem Scope pages:upload und Knopf „Token erstellen“. Kein echter Token im Bild.",
+    "schritte": ["Expertenmodus einschalten", "/einstellungen öffnen", "Bezeichnung eintragen, Gültigkeit wählen, Scope pages:upload anhaken (nicht absenden)"],
+    "selektoren": ["[data-hs=nav-api-tokens]", "[data-hs=token-create]", "[data-hs=token-create] input[type=text]", "#sc-pages\\:upload", "[data-hs=token-create] button[type=submit]"],
+    "hervorheben": "[data-hs=token-create]"
+  },
+  {
+    "datei": "profil-1.png",
+    "route": "/profil",
+    "beschreibung": "Profil, oberer Teil: Karte „Stammdaten“ mit Vorname, Nachname (erfunden), E-Mail, Rolle „Lehrkraft“, Speicherkontingent und „Konto seit“; darunter der Anfang der Karte „Passwort wechseln“.",
+    "schritte": ["/profil öffnen"],
+    "selektoren": ["#pf-first", "#pf-last", "main .card:first-of-type"],
+    "hervorheben": null
+  },
+  {
+    "datei": "befristetes-konto-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Dashboard eines befristeten Kontos (läuft in zehn Tagen ab) im Standardmodus: oben das rote Banner „Dein Konto läuft am … ab (in 10 Tagen)“ mit dem Link „Jetzt Sicherung erstellen“ und dem Zusatztext der Administration.",
+    "schritte": ["Als „Paul Kramer“ anmelden (Konto gültig bis heute + 10 Tage, von prep.py gesetzt)", "/dashboard im Standardmodus öffnen", "Warten, bis das Banner sichtbar ist"],
+    "selektoren": ["[data-hs=account-expiry-banner]", "[data-hs=account-expiry-banner] a.alert-link"],
+    "hervorheben": "[data-hs=account-expiry-banner]"
+  },
+  {
+    "datei": "befristetes-konto-2.png",
+    "route": "/konto-abgelaufen",
+    "beschreibung": "Seite „Dein Konto ist abgelaufen“ eines gesperrten Kontos: Datum der Löschung, Zusatztext der Administration, Knöpfe „Sicherung herunterladen“ und „Sicherung neu erstellen“, darunter „Abmelden“.",
+    "schritte": ["Als „Greta Sommer“ anmelden (von prep.py wegen Ablauf gesperrt)", "Die Anmeldung führt auf /konto-abgelaufen", "Warten, bis „Sicherung herunterladen“ sichtbar ist"],
+    "selektoren": ["[data-hs=account-expired]", "[data-testid=expired-purge]", "[data-testid=expired-note]", "[data-testid=expired-download]", "[data-testid=expired-create]"],
+    "hervorheben": "[data-testid=expired-download]"
+  },
+  {
+    "datei": "modus-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Geöffnetes Konto-Menü oben rechts im Standardmodus mit dem Schalter „Expertenmodus – mehr Funktionen anzeigen“ (aus), darunter „Profil“ und „Abmelden“.",
+    "schritte": ["/dashboard im Standardmodus öffnen", "Oben rechts auf den Namen klicken"],
+    "selektoren": ["[data-tour=account] > a.dropdown-toggle", "[data-hs=ui-mode]", "#hs-ui-mode", "[data-hs=ui-mode-hint]"],
+    "hervorheben": "[data-hs=ui-mode]"
+  },
+  {
+    "datei": "schueleransicht-1.png",
+    "route": "/p/{slug}",
+    "beschreibung": "Schüleransicht auf dem Seiten-Host: Passwortabfrage einer passwortgeschützten Freigabe der Seite „Hauptstädte Europas“ („Diese Seite ist passwortgeschützt.“, Feld „Passwort“, Knopf „Seite öffnen“). Ohne Anmeldung öffnen.",
+    "schritte": ["Freigabe mit Passwort anlegen", "Abgemeldet (eigener Browser-Kontext) /p/{slug} auf dem Seiten-Host öffnen"],
+    "selektoren": ["form[action$='/unlock']", "#password", "form[action$='/unlock'] button[type=submit]"],
+    "hervorheben": null
+  },
+  {
+    "datei": "schueleransicht-2.png",
+    "route": "/p/{slug}",
+    "beschreibung": "Schüleransicht auf dem Seiten-Host: Seite mit Formularfeldern, Freigabe mit Stufe „Weitermachen“; nach einer Eingabe ist unten rechts die Marke aufgeklappt („Deine Eingaben werden gespeichert“, Code, „Persönlichen Link kopieren“, Feld für anderen Code). Die Marke liegt in einem Shadow-DOM (app/static/js/htmlshare-data.js), Selektoren dort beim Bau des Skripts prüfen.",
+    "schritte": ["Abgemeldet (eigener Browser-Kontext) /p/{slug} auf dem Seiten-Host öffnen", "In ein Formularfeld etwas eintippen", "Warten, bis die Marke „Gespeichert“ meldet", "Marke unten rechts anklicken"],
+    "selektoren": ["input, textarea", ".pill", ".panel"],
+    "hervorheben": null
+  },
+  {
+    "datei": "freigaben-3.png",
+    "route": "/freigaben",
+    "beschreibung": "Seite „Freigaben“: Die gesperrte Freigabe „Dauerlink“ steht oben mit rotem Etikett „von der Administration gesperrt“ und dem Grund; in der Spalte „Ablauf“ steht „Adresse zeigt eine Hinweisseite“",
+    "schritte": ["Als Superadmin die Freigabe „Dauerlink“ der Seite „Flüsse in Deutschland“ sperren", "Als Lehrkraft /freigaben öffnen", "Seite aufnehmen", "Sperre aufheben"],
+    "selektoren": ["tr[id^=freigabe-]", "[data-hs=\"share-blocked-badge\"]", "[data-hs=\"share-blocked-reason\"]"],
+    "hervorheben": "[data-hs=\"share-blocked-badge\"]"
+  },
+  {
+    "datei": "haeufige-fragen-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Dashboard der Lehrkraft mit rotem Band „Deine Schule ist vorübergehend im Lesemodus“",
+    "schritte": ["Als Superadmin Gruppen einschalten und „Kollegium St. Beispiel“ auf „Nur lesen“ sperren", "Als Lehrkraft das Dashboard öffnen", "Seite aufnehmen", "Sperre aufheben, Gruppen wieder ausschalten"],
+    "selektoren": ["[data-hs=\"group-locked-banner\"]"],
+    "hervorheben": "[data-hs=\"group-locked-banner\"]"
+  },
+  {
+    "datei": "linksammlung-1.png",
+    "route": "/dashboard?bereich=links",
+    "beschreibung": "Dashboard im Bereich „Linksammlung“: links die Link-Ordner mit aufgeklapptem Ordner „Mathe“, rechts die Kacheln der Links mit Vorschaubild",
+    "schritte": ["Linksammlung von Lena Berger frisch aufbauen (Ordner, Links auf Demo-Seiten und Beispiel-Domains), auf die Vorschaubilder warten", "Als Lehrkraft /dashboard?bereich=links öffnen", "Ordner „Mathe“ aufklappen", "Seite aufnehmen"],
+    "selektoren": ["[data-hs=\"links-entry\"]", "[data-hs=\"links-area\"]", "[data-hs=\"link-folder-row\"]", "[data-hs=\"link-tile\"]"],
+    "hervorheben": "[data-hs=\"links-entry\"]"
+  },
+  {
+    "datei": "linksammlung-2.png",
+    "route": "/dashboard?bereich=links",
+    "beschreibung": "Dialog „Link hinzufügen“ mit Adresse, Titel, Notiz und gewähltem Ordner „Mathe“",
+    "schritte": ["Linksammlung von Lena Berger frisch aufbauen (Ordner, Links auf Demo-Seiten und Beispiel-Domains), auf die Vorschaubilder warten", "Als Lehrkraft /dashboard?bereich=links öffnen", "Auf „Link hinzufügen“ klicken", "Adresse, Titel und Notiz eintragen, Ordner „Mathe“ wählen", "Dialog aufnehmen, nicht speichern"],
+    "selektoren": ["[data-hs=\"link-add\"]", "[data-hs=\"link-modal\"]", "#lk-urls", "#lk-title", "#lk-note", "#lk-folder"],
+    "hervorheben": "[data-hs=\"link-modal\"] button[type=submit]"
+  },
+  {
+    "datei": "linksammlung-3.png",
+    "route": "/dashboard?bereich=links",
+    "beschreibung": "Dialog „Link bearbeiten“ mit der Auswahl „Bild der Kachel“",
+    "schritte": ["Linksammlung von Lena Berger frisch aufbauen (Ordner, Links auf Demo-Seiten und Beispiel-Domains), auf die Vorschaubilder warten", "Als Lehrkraft /dashboard?bereich=links öffnen", "Im ⋮-Menü der Kachel „Übungsportal Bruchrechnen“ auf „Bearbeiten, verschieben, Bild …“ klicken", "Dialog aufnehmen, nicht speichern"],
+    "selektoren": ["[data-hs=\"link-tile\"]", "[data-hs=\"link-modal\"]", "#lk-image-mode"],
+    "hervorheben": "#lk-image-mode"
+  },
+  {
+    "datei": "videos-1.png",
+    "route": "/dashboard",
+    "beschreibung": "Dashboard im Ordner „Videos“ mit der Kachel eines Videos (Zeichen „Video“) und einer Seite",
+    "schritte": ["Als Lehrkraft das Dashboard öffnen", "Ordner „Videos“ wählen", "Seite aufnehmen"],
+    "selektoren": ["span[title^='Video']"],
+    "hervorheben": "span[title^='Video']"
+  },
+  {
+    "datei": "videos-2.png",
+    "route": "/dashboard",
+    "beschreibung": "Geöffnetes ⋮-Menü der Video-Kachel mit dem Eintrag „Einbettcode kopieren“",
+    "schritte": ["Als Lehrkraft das Dashboard öffnen", "Ordner „Videos“ wählen", "⋮-Menü der Kachel „Der Wasserkreislauf (Video)“ öffnen", "Seite aufnehmen"],
+    "selektoren": ["[data-hs=\"menu-video-embed\"]"],
+    "hervorheben": "[data-hs=\"menu-video-embed\"]"
+  },
+  {
+    "datei": "videos-3.png",
+    "route": "/p/<slug>",
+    "beschreibung": "Lernseite „Der Wasserkreislauf“ aus Sicht der Schüler:innen mit eingebautem Video und zwei Aufgaben",
+    "schritte": ["Ohne Anmeldung den Link der Seite „Der Wasserkreislauf“ öffnen", "Im Video auf Sekunde 3 springen", "Seite aufnehmen"],
+    "selektoren": ["video"],
+    "hervorheben": "video"
+  },
+  {
+    "datei": "videos-4.png",
+    "route": "/dashboard",
+    "beschreibung": "Dialog „An Kolleg:innen senden“ für eine Seite mit eingebautem Video: Hinweis auf das Video und Haken „Mitsenden (empfohlen)“",
+    "schritte": ["Als Lehrkraft das Dashboard öffnen", "Ordner „Videos“ wählen", "⋮-Menü der Seite „Der Wasserkreislauf“ → „An Kolleg:in senden …“", "Eine Empfängerin wählen", "Seite aufnehmen"],
+    "selektoren": ["[data-hs=\"send-videos\"]", "#send-with-videos"],
+    "hervorheben": "[data-hs=\"send-videos\"]"
+  }
+]

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Konto anlegen — {{ app_name }}{% endblock %}
+{% block body %}
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 520px; width: 100%;">
+    <div class="card-body p-4"
+         x-data="{ withLogin: {{ 'true' if values.get('email') else 'false' }} }">
+      <h1 class="h4 mb-1">Konto anlegen</h1>
+      <p class="text-muted small mb-4">
+        Einladung: <strong>{{ invite.label }}</strong> · {{ invite.storage_mb }} MB Speicher
+      </p>
+      {% if group_name %}
+      <p class="small mb-3" data-testid="join-group">
+        <i class="bi bi-people"></i> Du trittst der Gruppe <strong>{{ group_name }}</strong> bei.
+      </p>
+      {% endif %}
+      {% if invite.account_valid_until %}
+      <div class="alert alert-info small py-2" role="note" data-testid="join-valid-until">
+        <i class="bi bi-calendar-event"></i>
+        <strong>Dieses Konto gilt bis {{ invite.account_valid_until.strftime('%d.%m.%Y') }}.</strong>
+        Danach wird es gesperrt. Deine Seiten kannst du dann noch als Sicherung
+        herunterladen, bevor sie gelöscht werden.
+      </div>
+      {% endif %}
+
+      {% if error %}
+      <div class="alert alert-danger py-2" role="alert">
+        <i class="bi bi-exclamation-triangle"></i> {{ error }}
+      </div>
+      {% endif %}
+
+      <form method="post" action="/auth/join/{{ code }}" novalidate>
+        <div class="row g-2 mb-3">
+          <div class="col-sm-6">
+            <div class="form-floating">
+              <input type="text" class="form-control {% if error_field == 'first_name' %}is-invalid{% endif %}"
+                     id="first_name" name="first_name" placeholder="Vorname" required maxlength="80"
+                     autocomplete="given-name" value="{{ values.get('first_name', '') }}" autofocus>
+              <label for="first_name">Vorname</label>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="form-floating">
+              <input type="text" class="form-control {% if error_field == 'last_name' %}is-invalid{% endif %}"
+                     id="last_name" name="last_name" placeholder="Nachname" required maxlength="80"
+                     autocomplete="family-name" value="{{ values.get('last_name', '') }}">
+              <label for="last_name">Nachname</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" id="withLogin" x-model="withLogin">
+          <label class="form-check-label" for="withLogin">
+            E-Mail und Passwort hinterlegen <span class="text-muted">(freiwillig)</span>
+          </label>
+        </div>
+
+        <div class="alert alert-warning small py-2" role="note" x-show="!withLogin">
+          <i class="bi bi-exclamation-triangle"></i>
+          <strong>Ohne E-Mail und Passwort kannst du dich später nicht wieder anmelden.</strong>
+          Dein Konto und deine Seiten bleiben nur so lange erreichbar, wie dieser
+          Browser angemeldet bleibt (bis zu 30 Tage nach der letzten Nutzung).
+          Du kannst die Zugangsdaten jederzeit im Profil nachtragen.
+        </div>
+
+        <div x-show="withLogin" x-cloak>
+          <p class="small text-muted mb-2">
+            Mit E-Mail und Passwort meldest du dich später wieder an — auch auf
+            einem anderen Gerät. Es wird keine Bestätigungsmail verschickt.
+          </p>
+          <div class="form-floating mb-2">
+            <input type="email" class="form-control {% if error_field == 'email' %}is-invalid{% endif %}"
+                   id="email" name="email" placeholder="E-Mail" autocomplete="email"
+                   value="{{ values.get('email', '') }}" :disabled="!withLogin">
+            <label for="email">E-Mail</label>
+          </div>
+          <div class="form-floating mb-2">
+            <input type="password" class="form-control {% if error_field == 'password' %}is-invalid{% endif %}"
+                   id="password" name="password" placeholder="Passwort" minlength="10"
+                   autocomplete="new-password" :disabled="!withLogin">
+            <label for="password">Passwort (mind. 10 Zeichen)</label>
+          </div>
+          <div class="form-floating mb-3">
+            <input type="password" class="form-control {% if error_field == 'password_repeat' %}is-invalid{% endif %}"
+                   id="password_repeat" name="password_repeat" placeholder="Passwort wiederholen"
+                   autocomplete="new-password" :disabled="!withLogin">
+            <label for="password_repeat">Passwort wiederholen</label>
+          </div>
+        </div>
+
+        <details class="mb-2 small">
+          <summary>Nutzungsbedingungen lesen</summary>
+          <pre class="border rounded p-2 mt-2 bg-body-tertiary" style="white-space: pre-wrap; max-height: 16rem; overflow:auto;">{{ terms_text }}</pre>
+        </details>
+        <div class="form-check mb-3">
+          <input class="form-check-input {% if error_field == 'accept_terms' %}is-invalid{% endif %}"
+                 type="checkbox" id="accept_terms" name="accept_terms" value="1" required>
+          <label class="form-check-label" for="accept_terms">
+            Ich habe die Nutzungsbedingungen gelesen und stimme ihnen zu.
+          </label>
+        </div>
+
+        <button class="btn btn-primary w-100" type="submit">
+          Konto anlegen und loslegen
+        </button>
+      </form>
+      <p class="text-muted small mt-3 mb-0 text-center">
+        Schon ein Konto? <a href="/anmelden">Anmelden</a>
+      </p>
+    </div>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,151 @@
+{# Wiederverwendbare Top-Navigation für alle eingeloggten Seiten. #}
+<nav class="navbar navbar-expand-md bg-body-tertiary border-bottom sticky-top">
+  <div class="container-fluid">
+    <a class="navbar-brand d-flex align-items-center" href="/dashboard">
+      <img src="/branding/icon-192.png" alt="" width="24" height="24" class="me-2 rounded">
+      <span>{{ app_name }}</span>
+    </a>
+    {% if show("ui.feedback") %}
+    {# Feedback: auf dem Handy neben dem
+       Menü-Knopf, nicht im eingeklappten Menü versteckt. #}
+    <button type="button" class="btn btn-link nav-link d-md-none ms-auto me-2 fs-5 hs-feedback-open"
+            data-bs-toggle="modal" data-bs-target="#hs-feedback-modal"
+            data-hs="nav-feedback-mobile" title="Feedback"
+            aria-label="Feedback">
+      <i class="bi bi-chat-square-heart"></i>
+    </button>
+    {% endif %}
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item">
+          <a class="nav-link" href="/dashboard"><i class="bi bi-grid"></i> Dashboard</a>
+        </li>
+        {# Standardmodus: Postkorb nur mit „Senden“ —
+           oder solange Sendungen im Eingang warten. #}
+        {% if nav_postkorb %}
+        <li class="nav-item">
+          {# data-hs-drop: auf dem Dashboard Ablagefläche für Kacheln/Ordner → Senden-Modal (dashboard.js). #}
+          <a class="nav-link" href="/postkorb" title="Von Kolleg:innen erhaltenes Material" data-tour="postkorb"
+             data-hs-drop="postkorb" id="hs-postkorb-link">
+            <i class="bi bi-inbox"></i> Postkorb
+            <span class="badge rounded-pill text-bg-primary ms-1 d-none" id="hs-inbox-badge"></span>
+          </a>
+        </li>
+        {% endif %}
+        {% if nav_api_tokens %}
+        <li class="nav-item">
+          <a class="nav-link" href="/einstellungen" data-hs="nav-api-tokens"><i class="bi bi-plug"></i> KI &amp; Verbindungen</a>
+        </li>
+        {% endif %}
+        {% if user.role in ("admin", "superadmin") %}
+        {# Menüpunkte je Recht (ADR 0009). #}
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#"><i class="bi bi-shield-lock"></i> Admin</a>
+          <ul class="dropdown-menu">
+            {% if can("admin.users") %}<li><a class="dropdown-item" href="/admin/users"><i class="bi bi-people"></i> Benutzer</a></li>{% endif %}
+            {% if can("system.groups") %}<li><a class="dropdown-item" href="/admin/gruppen"><i class="bi bi-collection"></i> Gruppen</a></li>
+            {% elif groups_enabled and can("admin.group_settings") %}<li><a class="dropdown-item" href="/admin/gruppen"><i class="bi bi-collection"></i> Meine Gruppe</a></li>{% endif %}
+            {% if can("admin.signup_codes") %}<li><a class="dropdown-item" href="/admin/einladungen"><i class="bi bi-qr-code"></i> Einladungscodes</a></li>{% endif %}
+            {% if can("admin.permissions") or can("system.permissions") %}<li><a class="dropdown-item" href="/admin/permissions"><i class="bi bi-shield-check"></i> Berechtigungen</a></li>{% endif %}
+            {% if can("admin.reports") %}<li><a class="dropdown-item" href="/admin/meldungen"><i class="bi bi-flag"></i> Meldungen{% if reports_open %} <span class="badge rounded-pill text-bg-danger ms-1" data-hs="nav-reports-badge">{{ reports_open }}</span>{% endif %}</a></li>{% endif %}
+            {% if can("admin.audit") %}<li><a class="dropdown-item" href="/admin/audit"><i class="bi bi-list-check"></i> Audit-Log</a></li>{% endif %}
+            {% if can("admin.settings") %}<li><a class="dropdown-item" href="/admin/settings"><i class="bi bi-sliders"></i> Einstellungen</a></li>{% endif %}
+            {% if can("system.settings") %}<li><a class="dropdown-item" href="/admin/system"><i class="bi bi-hdd-network"></i> System <span class="badge rounded-pill text-bg-warning ms-1 d-none" id="hs-limits-badge" data-hs="nav-limits-badge"></span></a></li>{% endif %}
+            {% if can("system.partner_apps") or can("admin.partner_links") %}<li><a class="dropdown-item" href="/admin/partner"><i class="bi bi-plug"></i> Partner-Apps</a></li>{% endif %}
+            {% if can("admin.communication") or can("system.maintenance") %}
+            <li><hr class="dropdown-divider"></li>
+            {% if can("admin.communication") and instance_wide %}<li><a class="dropdown-item" href="/admin/nutzungsbedingungen"><i class="bi bi-file-earmark-text"></i> Nutzungsbedingungen</a></li>{% endif %}
+            <li><a class="dropdown-item" href="/admin/wartung"><i class="bi bi-tools"></i> Wartung &amp; Banner</a></li>
+            {% endif %}
+          </ul>
+        </li>
+        {% endif %}
+      </ul>
+      <ul class="navbar-nav">
+        {# Hilfe-Menü, vier Einträge: Hilfe zu dieser Seite, alle Hilfethemen, Rundgang,
+           Was ist neu? (Seite „Neuigkeiten“; dort auch der Rundgang zu Neuem).
+           Darunter je nach Instanz KI-Einträge, Impressum, Datenschutz und der
+           Link auf den Quellcode (AGPL §13, Einstellung source_url).
+           „Neuigkeiten“ und „Anleitung als Text“ stehen in den Hilfethemen.
+           Auf dem Dashboard fängt tour.js „Rundgang starten“ ab und startet ohne Reload. #}
+        {% set tour_uptodate = user.tour_seen_version is not none and user.tour_seen_version >= (tour_version or 1) %}
+        <li class="nav-item dropdown" data-tour="help">
+          <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#" role="button"
+             aria-expanded="false" title="Hilfe">
+            <i class="bi bi-question-circle"></i> <span class="d-md-none">Hilfe</span>
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="/hilfe/zu?pfad={{ request.url.path|urlencode }}" data-hs="nav-hilfe-seite">
+              <i class="bi bi-question-circle"></i> Hilfe zu dieser Seite</a></li>
+            <li><a class="dropdown-item" href="/hilfe/themen" data-hs="nav-hilfe-themen"><i class="bi bi-life-preserver"></i> Alle Hilfethemen</a></li>
+            <li><a class="dropdown-item" href="/dashboard?tour=full" data-tour-start="full">
+              <i class="bi bi-signpost-2"></i> Rundgang starten</a></li>
+            <li><a class="dropdown-item" href="/hilfe/neu" data-hs="nav-hilfe-neu">
+              <i class="bi bi-stars"></i> Was ist neu?{% if not tour_uptodate %}
+              <span class="badge rounded-pill text-bg-primary ms-1" data-hs="nav-neu-badge">neu</span>{% endif %}</a></li>
+            {% set nav_mcp = api_tokens_enabled and mcp_enabled and show("ui.mcp") %}
+            {% if show("ui.ki_prompt") or nav_mcp or has_imprint or has_privacy %}<li><hr class="dropdown-divider"></li>{% endif %}
+            {% if show("ui.ki_prompt") %}<li><a class="dropdown-item" href="/hilfe/ki-prompt"><i class="bi bi-robot"></i> KI-Prompt für neue Seiten</a></li>{% endif %}
+            {% if nav_mcp %}<li><a class="dropdown-item" href="/einstellungen#ki-assistenten" data-hs="nav-hilfe-mcp"><i class="bi bi-plug"></i> KI-Assistent verbinden</a></li>{% endif %}
+            {% if has_imprint or has_privacy or source_url %}<li><hr class="dropdown-divider"></li>{% endif %}
+            {% if has_imprint %}<li><a class="dropdown-item" href="/impressum"><i class="bi bi-info-circle"></i> Impressum</a></li>{% endif %}
+            {% if has_privacy %}<li><a class="dropdown-item" href="/datenschutz"><i class="bi bi-shield-lock"></i> Datenschutz</a></li>{% endif %}
+            {% if source_url %}<li><a class="dropdown-item" href="{{ source_url }}" target="_blank" rel="noopener" data-hs="nav-quellcode"><i class="bi bi-code-slash"></i> Quellcode (AGPL)</a></li>{% endif %}
+          </ul>
+        </li>
+        {% if show("ui.feedback") %}
+        <li class="nav-item d-none d-md-block">
+          <button type="button" class="btn btn-link nav-link hs-feedback-open"
+                  data-bs-toggle="modal" data-bs-target="#hs-feedback-modal"
+                  data-hs="nav-feedback" data-tour="feedback" title="Feedback">
+            <i class="bi bi-chat-square-heart"></i> <span class="d-lg-inline d-none">Feedback</span>
+          </button>
+        </li>
+        {% endif %}
+        <li class="nav-item">
+          <button id="hl-theme-toggle" class="btn btn-link nav-link" title="Theme umschalten">
+            <i class="bi bi-circle-half"></i>
+          </button>
+        </li>
+        <li class="nav-item dropdown" data-tour="account">
+          <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">
+            <i class="bi bi-person-circle"></i> {{ user.display_name }}
+            {% if backup_pickup %}
+            {# Rote Markierung: automatische Sicherung fertig, noch nicht abgeholt. #}
+            <span class="badge rounded-pill text-bg-danger ms-1" data-hs="nav-backup-dot"
+                  title="Neue Sicherung bereit — noch nicht heruntergeladen">
+              <i class="bi bi-archive-fill"></i><span class="visually-hidden">Neue Sicherung bereit</span>
+            </span>
+            {% endif %}
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end">
+            {# Standard- und Expertenmodus: nur Anzeige,
+               kein Recht. Speichert am Konto und lädt neu (app.js). #}
+            <li class="px-3 py-2" data-hs="ui-mode">
+              <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="hs-ui-mode"
+                       {% if ui_mode == "expert" %}checked{% endif %}
+                       aria-describedby="hs-ui-mode-hint"
+                       onchange="HS.setUiMode(this.checked ? 'expert' : 'standard', this)">
+                <label class="form-check-label text-nowrap" for="hs-ui-mode">Expertenmodus</label>
+                <div class="small text-body-secondary text-nowrap" id="hs-ui-mode-hint">mehr Funktionen anzeigen</div>
+              </div>
+            </li>
+            <li><hr class="dropdown-divider"></li>
+            {% if backup_pickup %}
+            <li><a class="dropdown-item text-danger fw-semibold" href="/profil#sicherung" data-hs="nav-backup-pickup">
+              <i class="bi bi-archive-fill"></i> Sicherung abholen</a></li>
+            <li><hr class="dropdown-divider"></li>
+            {% endif %}
+            <li><a class="dropdown-item" href="/profil"><i class="bi bi-person"></i> Profil</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><button class="dropdown-item" onclick="HS.logout()"><i class="bi bi-box-arrow-right"></i> Abmelden</button></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>

@@ -1,0 +1,148 @@
+{#- Regel-Abschnitte 1–8 der HTMLShare-Regeln. Eine Quelle für den Kontextprompt
+    (ki-seite.txt.j2) und den Skill „lernseite-bauen“ (templates/skills/,
+    services/mcp_skills.py). Muss nachgezogen werden, wenn sich Auslieferung oder
+    Upload ändern, siehe Kopf von ki-seite.txt.j2. -#}
+{%- set n_links = 6 -%}
+{%- set n_save = 7 -%}
+{%- set n_print = 8 if responses_enabled else 7 -%}
+{%- set n_class = n_print + 1 -%}
+## 1. Form der Abgabe
+- Am liebsten EINE einzige Datei `index.html`: HTML, CSS (<style>) und
+  JavaScript (<script>) stehen alle in dieser Datei.
+- Nur wenn es nötig ist (z. B. viele Bilder oder Töne): ein ZIP-Ordner mit
+  `index.html` ganz oben (nicht in einem Unterordner) und den übrigen
+  Dateien daneben. Verweise auf sie immer RELATIV
+  (`bilder/hund.png`, nicht `/bilder/hund.png` und nicht `C:\…`).
+- Kein Ordner darf `{{ reserved_dir }}` heißen.
+- Höchstgröße: {{ max_mb }} MB pro Datei, ein ZIP entpackt höchstens {{ max_mb * 4 }} MB.
+  Bilder deshalb klein halten (WebP/JPG, höchstens ca. 1600 px breit).
+- Liefere mir die vollständige Datei in einem Stück, ohne Auslassungen
+  wie „… restlicher Code wie oben …“.
+
+## 2. Es gibt KEINEN Server-Code
+HTMLShare führt nur aus, was im Browser läuft. Deshalb NICHT verwenden:
+- PHP, Python, Node.js, Datenbanken, `.htaccess`, Build-Schritte (npm, Vite, React-Build).
+  React/Vue usw. höchstens als fertig eingebundenes Skript, besser ganz ohne.
+- `<form action="…" method="post">` oder `fetch()` an einen eigenen Server:
+  da ist keiner, der antwortet.
+- Formular- oder Speicherdienste von Dritten (Google Forms, Formspree,
+  Firebase, Supabase, E-Mail-Versand, Webhooks): verboten wegen Datenschutz.
+- Anmeldung, Passwörter, Benutzerkonten: gibt es auf der Seite nicht.
+  (Einen Passwortschutz kann ich selbst in HTMLShare einschalten.)
+
+## 3. Alles möglichst lokal (Datenschutz, Schul-WLAN)
+- Keine Tracker, keine Analytics, keine Werbung, keine eingebetteten
+  Social-Media-Knöpfe.
+- Keine Google Fonts oder andere Web-Schriften aus dem Netz. Nimm
+  Systemschriften (`system-ui, sans-serif`).
+- Icons und Grafiken als Emoji, inline-SVG oder eingebettetes Bild.
+- Eine externe Bibliothek nur, wenn es wirklich nicht anders geht. Dann
+  nur über `https://` von cdn.jsdelivr.net oder cdnjs.cloudflare.com, mit
+  fester Versionsnummer. Sag mir dazu, welche du benutzt und warum.
+- Adressen mit `http://` (ohne s) werden blockiert. Nie verwenden.
+- Die Seite soll auch funktionieren, wenn eine externe Quelle nicht lädt.
+
+## 4. Speichern im Browser
+- Alle Seiten aller Lehrkräfte laufen unter derselben Adresse
+  ({{ pages_host }}). `localStorage`, `sessionStorage`, IndexedDB und
+  Cookies teilen sie sich: Ein Skript in einer anderen Seite kann lesen
+  und ändern, was deine Seite dort ablegt.
+- Speichere deshalb Antworten, Punkte und Ergebnisse der Schüler:innen
+  NIE selbst im Browser.
+{%- if responses_enabled %} Dafür gibt es eine eingebaute Funktion,
+  siehe Abschnitt {{ n_save }}.
+{%- endif %}
+- Harmloses (z. B. Hell/Dunkel-Einstellung, welche Aufgabe gerade dran
+  ist) darfst du im Browser speichern, dann nur mit einem eindeutigen
+  Schlüssel-Präfix (z. B. `bruchquiz-7b-2026:`). Die Seite muss auch ohne
+  gespeicherten Stand funktionieren.
+{%- if responses_enabled %}
+- Auf einem anderen Gerät oder im privaten Fenster ist so ein Stand weg.
+{%- else %}
+- Auf einem anderen Gerät oder im privaten Fenster ist so ein Stand weg.
+  Eingaben auf dem Server speichern kann HTMLShare hier nicht.
+{%- endif %}
+
+## 5. Nur für die Klasse, nichts für die Lehrkraft
+Alles, was in der Seite steht, kann jede:r lesen, der den Link hat, auch
+über den Quelltext. Verstecken oder mit einem Passwort in der Seite
+schützen geht nicht.
+- Kein Bereich für Lehrkräfte, keine Lösungen zu Tests oder Klassenarbeiten,
+  kein Notenschlüssel, keine Klassenübersicht, kein „Lehrerpasswort“.
+  Lösungen zur Selbstkontrolle der Aufgaben sind in Ordnung.
+- Brauche ich Material nur für mich, baue dafür eine ZWEITE, getrennte
+  Datei und sag mir dazu, dass ich sie nicht an die Klasse weitergeben darf.
+- Keine selbstgebauten Abgabe-Codes oder Export-Texte, mit denen Antworten
+  zu mir kommen sollen. So ein Code ist nicht verschlüsselt.
+{%- if responses_enabled %} Dafür gibt es die eingebaute Funktion in
+  Abschnitt {{ n_save }}.
+{%- else %} Sag mir stattdessen, dass HTMLShare hier keine Antworten
+  einsammeln kann.
+{%- endif %}
+- Ein Namensfeld nur, wenn der Name die Seite nicht verlässt (z. B. für
+  den Ausdruck). Nie zusammen mit einer Abgabe oder einem Export.
+
+## {{ n_links }}. Links und Einbettungen
+- Links auf eine andere HTMLShare-Seite immer vollständig:
+  `https://{{ pages_host }}/p/<kennung>`. Die Kennung trage ich ein. Lass
+  dafür einen gut sichtbaren Platzhalter `LINK-HIER-EINTRAGEN`.
+- Mehrere zusammengehörige Seiten lieber in EIN ZIP packen und relativ
+  verlinken (`teil2.html`).
+- Externe Seiten in Links mit `target="_blank" rel="noopener"` öffnen.
+- YouTube & Co. nur als Link, nicht als eingebettetes Video.
+{%- if responses_enabled %}
+
+## {{ n_save }}. Eingaben der Schüler:innen speichern (eingebaute Funktion)
+HTMLShare kann Eingaben selbst speichern, wenn ich das bei der Freigabe
+einschalte. Das Skript dafür fügt der Server automatisch ein. Bau es
+NICHT selbst ein und lade nichts nach.
+Damit es zuverlässig klappt:
+- Jedes Eingabefeld (input, textarea, select) bekommt ein eindeutiges
+  `name` oder `id`, z. B. `name="aufgabe3"`. Dann wird es automatisch
+  gespeichert und beim nächsten Öffnen wieder ausgefüllt.
+- Quiz mit Knöpfen: Knöpfe als echte `<button>` mit festem Text oder
+  `id`, die man in derselben Reihenfolge erneut klicken kann. Zufall nur
+  über `Math.random()` (das wird für jedes Kind gleich wiederholt), nicht
+  über `crypto` oder die Uhrzeit.
+- Wenn du den Stand lieber selbst verwaltest (z. B. ein Spiel), nutze nur:
+    if (window.HTMLShare) {
+      HTMLShare.load().then(function (stand) { /* stand oder null */ });
+      HTMLShare.save({ ... });                 // eigener Stand, höchstens {{ max_kb }} KB
+      HTMLShare.submit({ score: 7, max: 10 }); // Ergebnis abgeben
+    }
+  Prüfe immer `if (window.HTMLShare)`, denn ohne eingeschaltete Funktion
+  gibt es das Objekt nicht und die Seite muss trotzdem laufen.
+- Keine Namen oder sonstigen persönlichen Daten der Kinder abfragen.
+  HTMLShare ordnet Stände über einen Code zu, nicht über Namen.
+- Datei-Uploads der Schüler:innen werden NICHT gespeichert.
+{%- endif %}
+
+## {{ n_print }}. Druckversion (für „Als PDF speichern“)
+Auf den Tablets der Klasse ist Drucken gesperrt. HTMLShare kann den
+Schüler:innen stattdessen einen Knopf „Als PDF speichern“ zeigen (ich
+schalte ihn je Seite ein); die PDF entsteht im Gerät, mit allen Eingaben,
+und wird meist abgeheftet oder in eine Heft-App übernommen.
+- Ohne dein Zutun kommt das auf das Blatt, was auf dem Schirm steht. Für
+  einfache Arbeitsblätter reicht das.
+- **`@media print`-CSS allein hilft nicht** — gerendert werden die
+  Bildschirm-Stile. Eine Druckfassung muss ein ELEMENT sein.
+- Lohnt sich eine eigene Druckfassung (dunkler Hintergrund, Reiter,
+  Akkordeon, Quiz, das nur die aktuelle Frage zeigt), dann baue sie so:
+    - ein Element mit `data-hs-print` (darf mit `display:none` versteckt
+      sein, es wird zum Rendern sichtbar gemacht), ODER
+    - `window.HTMLSharePrint = function () { … return element; }` — baue
+      darin das Blatt aus dem aktuellen Stand (Punkte, Antworten, Name im
+      Namensfeld) und gib das Element zurück. Diese Funktion läuft nur,
+      wenn das Kind auf den Knopf tippt.
+- Die Druckfassung ist A4 hochkant, 190 mm breit (718 px). Keine festen Pixelbreiten,
+  keine Spalten, die breiter sind; Schrift mindestens 11 pt.
+- Alles mit `data-hs-ignore` bleibt vom Blatt weg.
+- Nichts einbinden und nichts nachladen: keine PDF-Bibliothek, kein
+  `window.print()`-Knopf. Darum kümmert sich HTMLShare.
+
+## {{ n_class }}. Für die Klasse
+- Funktioniert auf iPad und Handy (Touch, keine reine Maus- oder
+  Hover-Bedienung, `<meta name="viewport" content="width=device-width, initial-scale=1">`).
+- Deutsch, klare Sprache, gut lesbare Schriftgröße, ausreichender Kontrast.
+- `alert()`/`confirm()` sparsam verwenden, besser eigene Meldungen auf der Seite.
+{#- Ende der Regel-Abschnitte -#}

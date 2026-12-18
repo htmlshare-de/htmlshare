@@ -1,0 +1,25 @@
+{% autoescape false %}{{ subject }}
+
+Hallo {{ first_name or "zusammen" }},
+
+{% if kind == "locked" %}dein Konto in {{ app_name }} galt bis {{ valid_until }} und ist jetzt gesperrt.
+Deine Seiten und Freigaben sind nicht mehr erreichbar.
+{% elif kind == "final" %}dein Konto in {{ app_name }} ist abgelaufen, und du hast noch keine Sicherung
+heruntergeladen. Das ist die letzte Erinnerung.
+{% else %}dein Konto in {{ app_name }} ist abgelaufen, und du hast noch keine Sicherung
+heruntergeladen.
+{% endif %}
+Am {{ purge_date }} ({% if days_left <= 0 %}heute{% elif days_left == 1 %}in 1 Tag{% else %}in {{ days_left }} Tagen{% endif %}) werden das Konto und alle Seiten
+endgültig gelöscht.
+
+Melde dich vorher an und lade die Sicherung deiner Seiten herunter:
+{{ login_url }}
+
+Wenn du die Seiten nicht mehr brauchst, musst du nichts tun.
+{% if note %}
+{{ note }}
+{% endif %}
+---
+Diese Erinnerung kommt alle 30 Tage, bis du die Sicherung heruntergeladen
+hast oder das Konto gelöscht ist.
+{% endautoescape %}

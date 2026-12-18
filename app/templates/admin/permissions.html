@@ -1,0 +1,325 @@
+{% extends "base.html" %}
+{% block title %}Berechtigungen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" style="max-width: 1100px;"
+      x-data="permMatrix()" x-init="load()">
+
+  <h1 class="h3 mb-2"><i class="bi bi-shield-check"></i> Berechtigungen</h1>
+  <p class="text-muted">
+    Hier legst du fest, was Admins und Lehrkräfte dürfen. Superadmins haben
+    immer alle Rechte. Ist eine Funktion auf dieser Instanz ausgeschaltet,
+    gilt sie für niemanden — das Recht greift erst, wenn der Schalter an ist.
+    Einzelne Konten können abweichen (Admin → Benutzer → Rechte).
+    Änderungen wirken sofort, auch für bereits ausgegebene Tokens.
+  </p>
+
+  <div class="alert alert-info" x-show="newInCode.length > 0" x-cloak>
+    <strong><i class="bi bi-info-circle"></i> Neu — bitte prüfen:</strong>
+    <span x-text="newInCode.map(k => labelOf(k)).join(', ')"></span>.
+    Diese Rechte kamen mit dem letzten Update dazu und haben ihre Standardwerte.
+  </div>
+  <div class="alert alert-warning" x-show="orphans.length > 0" x-cloak>
+    <strong><i class="bi bi-exclamation-triangle"></i> Verwaiste Einträge:</strong>
+    Diese Rechte gibt es nicht mehr.
+    <template x-for="o in orphans" :key="o">
+      <span class="ms-2">
+        <code x-text="o"></code>
+        <button class="btn btn-sm btn-outline-danger ms-1" @click="removeOrphan(o)"
+                x-show="editable.includes('admin')">
+          <i class="bi bi-trash"></i> entfernen
+        </button>
+      </span>
+    </template>
+  </div>
+
+  <div class="alert alert-success py-2" x-show="lastSaved" x-cloak x-text="lastSaved"></div>
+  <div class="alert alert-danger py-2" x-show="error" x-cloak x-text="error"></div>
+
+  <ul class="nav nav-tabs mb-3" role="tablist">
+    <template x-for="g in groups" :key="g.key">
+      <li class="nav-item">
+        <button type="button" class="nav-link" :class="tab === g.key ? 'active' : ''"
+                @click="tab = g.key" x-text="g.label"></button>
+      </li>
+    </template>
+  </ul>
+
+  <div class="card" x-show="tab !== 'ui'">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Recht</th>
+            <th class="text-center">Superadmin</th>
+            <th class="text-center">Admin</th>
+            <th class="text-center">Lehrkraft</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="p in catalog.filter(p => p.group === tab)" :key="p.key">
+            <tr>
+              <td>
+                <span x-text="p.label"></span>
+                <code class="small text-muted ms-1" x-text="p.key"></code>
+                <span class="badge text-bg-light border ms-1" x-show="p.locked">Grundfunktion</span>
+                <span class="badge text-bg-warning ms-1" x-show="p.admin_scope">Verwaltung per API</span>
+                <div class="small text-muted" x-show="p.setting && !p.available">
+                  <i class="bi bi-toggle-off"></i> Auf dieser Instanz ausgeschaltet
+                  {% if can('system.settings') %}(<a href="/admin/system">System</a>){% endif %}
+                </div>
+              </td>
+              <td class="text-center">
+                <input type="checkbox" class="form-check-input" checked disabled
+                       title="Superadmins haben immer alle Rechte">
+              </td>
+              <template x-for="r in ['admin', 'teacher']" :key="r + ':' + p.key">
+                <td class="text-center">
+                  <input type="checkbox" class="form-check-input"
+                         x-show="grantable(r, p)"
+                         :checked="isGranted(r, p)"
+                         :disabled="isLocked(r, p)"
+                         @change="toggle(r, p, $event.target.checked)">
+                  <span class="text-muted" x-show="!grantable(r, p)" title="An diese Rolle nicht vergebbar">—</span>
+                </td>
+              </template>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# Reiter „Standardmodus“: nur Anzeige, kein Recht.
+     GET/PUT /api/v1/permissions/ui. #}
+  <div x-show="tab === 'ui'" x-cloak data-hs="ui-mode-tab">
+    <p class="text-muted">
+      Neue Konten starten im Standardmodus und sehen nur die Funktionen, die unten
+      angehakt sind. Mit dem Schalter „Expertenmodus“ im Konto-Menü blendet jede Person
+      den Rest selbst ein. Das ist <strong>nur Anzeige</strong>: Gesperrt wird nichts,
+      per API bleibt alles erreichbar, was die Rechte erlauben. Wer etwas sperren will,
+      nutzt die Reiter Funktionen und API-Tokens. Ohne Recht oder bei ausgeschaltetem
+      Instanz-Schalter fehlt ein Punkt in beiden Modi. Der Admin-Bereich ist vom Modus
+      nicht betroffen.
+    </p>
+    <div class="card mb-3">
+      <div class="card-body">
+        <label class="form-label fw-semibold" for="ui-default-mode">Modus neuer Konten</label>
+        <select class="form-select" id="ui-default-mode" style="max-width: 20rem;"
+                x-model="ui.default_mode">
+          <option value="standard">Standardmodus</option>
+          <option value="expert">Expertenmodus</option>
+        </select>
+        <div class="form-text">
+          Gilt für Konten, die ab jetzt entstehen (Admin, Einladungscode, IServ).
+          Bestehende Konten behalten ihren Modus.
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Funktion</th>
+              <th class="d-none d-md-table-cell">Blendet ein und aus</th>
+              <th class="text-center">im Standardmodus sichtbar</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="i in ui.items" :key="i.key">
+              <tr>
+                <td>
+                  <label :for="'ui-item-' + i.key" x-text="i.label"></label>
+                  <code class="small text-muted ms-1" x-text="i.key"></code>
+                  <div class="small text-muted">
+                    braucht <span x-text="i.requires_label"></span>
+                    <span x-show="!i.available"> · <i class="bi bi-toggle-off"></i> auf dieser Instanz ausgeschaltet</span>
+                  </div>
+                  <div class="small text-muted d-md-none" x-text="i.hint"></div>
+                </td>
+                <td class="small text-muted d-none d-md-table-cell" x-text="i.hint"></td>
+                <td class="text-center">
+                  <input type="checkbox" class="form-check-input" :id="'ui-item-' + i.key"
+                         :value="i.key" x-model="ui.standard_items">
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary" @click="saveUi()" :disabled="ui.busy">
+          <i class="bi bi-check-lg"></i> Speichern
+        </button>
+        <button type="button" class="btn btn-outline-secondary" @click="resetUi()" :disabled="ui.busy">
+          <i class="bi bi-arrow-counterclockwise"></i> Vorgabe wiederherstellen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mt-3" x-show="tab === 'api'" x-cloak>
+    <div class="card-body">
+      <h2 class="h6">Grenzen für API-Tokens</h2>
+      <p class="small text-muted mb-2">
+        0 heißt: keine Grenze. Bestehende Tokens bleiben unangetastet; die
+        Grenzen gelten beim Anlegen neuer Tokens. Tokens mit Admin-Scopes
+        laufen immer höchstens <span x-text="adminTokenMaxDays"></span> Tage.
+      </p>
+      <div class="row g-3">
+        <template x-for="r in ['admin', 'teacher']" :key="'lim-' + r">
+          <div class="col-md-6">
+            <div class="border rounded p-2">
+              <div class="fw-semibold mb-1" x-text="roleLabel(r)"></div>
+              <label class="form-label small mb-0">Höchstlaufzeit (Tage)</label>
+              <div class="input-group input-group-sm mb-2">
+                <input type="number" min="0" max="3650" class="form-control"
+                       x-model.number="limits[r].token_max_days" :disabled="!editable.includes(r)">
+                <button class="btn btn-outline-primary" :disabled="!editable.includes(r)"
+                        @click="saveLimit(r, 'token_max_days')">Speichern</button>
+              </div>
+              <label class="form-label small mb-0">Höchstzahl aktiver Tokens je Konto</label>
+              <div class="input-group input-group-sm">
+                <input type="number" min="0" max="1000" class="form-control"
+                       x-model.number="limits[r].token_max_active" :disabled="!editable.includes(r)">
+                <button class="btn btn-outline-primary" :disabled="!editable.includes(r)"
+                        @click="saveLimit(r, 'token_max_active')">Speichern</button>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+
+  <p class="text-muted small mt-3">
+    <i class="bi bi-info-circle"></i>
+    Die Spalte Admin ändert nur ein Superadmin. Änderungen landen im Audit-Log
+    (<code>permission.changed</code>, <code>permission.limit_changed</code>,
+    <code>permission.ui_changed</code>).
+  </p>
+</main>
+
+<script>
+function permMatrix() {
+  const ROLE_LABELS = { superadmin: 'Superadmin', admin: 'Admin', teacher: 'Lehrkraft' };
+  const RANK = { teacher: 0, admin: 1, superadmin: 2 };
+  return {
+    groups: [
+      { key: 'feature', label: 'Funktionen' },
+      { key: 'api', label: 'API-Tokens' },
+      { key: 'admin', label: 'Verwaltung' },
+      { key: 'system', label: 'System' },
+      { key: 'ui', label: 'Standardmodus' },
+    ],
+    ui: { default_mode: 'standard', standard_items: [], items: [], defaults: [], busy: false },
+    tab: 'feature',
+    catalog: [], grants: {}, limits: { admin: {}, teacher: {} }, editable: [],
+    newInCode: [], orphans: [], adminTokenMaxDays: 90,
+    lastSaved: '', error: '',
+
+    roleLabel(r) { return ROLE_LABELS[r] || r; },
+    labelOf(key) { const p = this.catalog.find(x => x.key === key); return p ? p.label : key; },
+
+    async load() {
+      this.error = '';
+      const r = await HS.fetch('/api/v1/permissions/matrix');
+      const j = await r.json();
+      if (!r.ok) { this.error = j.error?.message || 'Laden fehlgeschlagen.'; return; }
+      const d = j.data;
+      this.catalog = d.catalog;
+      this.grants = d.grants;
+      this.limits = d.limits;
+      this.editable = d.editable_roles;
+      this.newInCode = d.new_in_code;
+      this.orphans = d.orphans;
+      this.adminTokenMaxDays = d.admin_token_max_days;
+      await this.loadUi();
+    },
+
+    async loadUi() {
+      const r = await HS.fetch('/api/v1/permissions/ui');
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { this.error = j.error?.message || 'Laden fehlgeschlagen.'; return; }
+      Object.assign(this.ui, j.data);
+    },
+
+    async saveUi() {
+      this.error = ''; this.lastSaved = '';
+      this.ui.busy = true;
+      try {
+        const r = await HS.fetch('/api/v1/permissions/ui', {
+          method: 'PUT',
+          json: { default_mode: this.ui.default_mode, standard_items: this.ui.standard_items },
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { this.error = j.error?.message || 'Speichern fehlgeschlagen.'; return; }
+        Object.assign(this.ui, j.data);
+        this.lastSaved = 'Standardmodus gespeichert. Die Änderung wirkt sofort.';
+        setTimeout(() => { this.lastSaved = ''; }, 3000);
+      } finally {
+        this.ui.busy = false;
+      }
+    },
+
+    async resetUi() {
+      if (!confirm('Liste der sichtbaren Funktionen auf die Vorgabe zurücksetzen?')) return;
+      this.ui.standard_items = [...this.ui.defaults];
+      await this.saveUi();
+    },
+
+    grantable(role, p) { return RANK[role] >= RANK[p.min_role]; },
+    isGranted(role, p) { return p.locked || (this.grants[role] || []).includes(p.key); },
+    isLocked(role, p) { return p.locked || !this.editable.includes(role); },
+
+    async toggle(role, p, granted) {
+      this.error = ''; this.lastSaved = '';
+      if (!granted && p.key.includes(':')) {
+        if (!confirm(`„${p.label}“ für ${this.roleLabel(role)} entziehen? Bestehende Tokens mit diesem Scope verlieren ihn sofort.`)) {
+          await this.load();
+          return;
+        }
+      }
+      const r = await HS.fetch('/api/v1/permissions/matrix', {
+        method: 'PUT', json: { role, key: p.key, granted },
+      });
+      const j = await r.json();
+      if (!r.ok) {
+        this.error = j.error?.message || 'Speichern fehlgeschlagen.';
+        await this.load();
+        return;
+      }
+      const aff = j.data.affected_active_tokens;
+      this.lastSaved = `Gespeichert: ${this.roleLabel(role)} ${granted ? '+' : '−'} ${p.label}` +
+        (aff ? ` (${aff} aktive Tokens betroffen)` : '');
+      setTimeout(() => { this.lastSaved = ''; }, 3000);
+      await this.load();
+    },
+
+    async saveLimit(role, key) {
+      this.error = ''; this.lastSaved = '';
+      const value = parseInt(this.limits[role][key], 10) || 0;
+      const r = await HS.fetch('/api/v1/permissions/limits', { method: 'PUT', json: { role, key, value } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { this.error = j.error?.message || 'Speichern fehlgeschlagen.'; return; }
+      this.lastSaved = 'Grenze gespeichert.';
+      setTimeout(() => { this.lastSaved = ''; }, 2500);
+      await this.load();
+    },
+
+    async removeOrphan(key) {
+      if (!confirm(`Verwaisten Eintrag "${key}" entfernen?`)) return;
+      const r = await HS.fetch(`/api/v1/permissions/orphans/${encodeURIComponent(key)}`, { method: 'DELETE' });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        this.error = j.error?.message || 'Entfernen fehlgeschlagen.';
+        return;
+      }
+      await this.load();
+    },
+  };
+}
+</script>
+{% endblock %}

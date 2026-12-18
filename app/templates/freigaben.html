@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block title %}Freigaben — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container-fluid py-3" x-data="freigaben()" x-init="init()">
+  <div class="d-flex align-items-center mb-3">
+    <h1 class="h3 mb-0 me-auto"><i class="bi bi-share"></i> Freigaben</h1>
+    <a href="/dashboard" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Zurück zum Dashboard
+    </a>
+  </div>
+
+  {% if shares|length == 0 %}
+    <div class="alert alert-info">
+      <i class="bi bi-info-circle"></i>
+      Du hast aktuell keine Freigaben.
+      Im Dashboard kannst du für jede Seite oder jeden Ordner unter
+      &bdquo;Eigenschaften &rarr; Freigaben" beliebig viele Freigabe-Links anlegen
+      &mdash; jeder mit eigenem Namen, Passwort, Ablauf und URL.
+    </div>
+  {% else %}
+    <div class="alert alert-secondary py-2 small mb-3">
+      <i class="bi bi-hourglass-split"></i>
+      Neue Freigaben sind standardmäßig <strong>365 Tage</strong> aktiv.
+      Klicke auf eine Zeile, um Name, Ablauf oder Sichtbarkeit zu ändern.
+    </div>
+
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+          <thead>
+            <tr>
+              <th style="width:1%"></th>
+              <th>Element</th>
+              <th>Freigabe-Name</th>
+              <th class="d-mobile-hide">URL</th>
+              <th>Ablauf</th>
+              <th class="text-end" style="width:1%">&nbsp;</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in shares %}
+              {% set delta = (s.expires_at - now_utc).total_seconds() if s.expires_at else None %}
+              {% set is_expired = delta is not none and delta <= 0 %}
+              {% set days_left = ((delta // 86400) | int) if delta is not none else None %}
+              {% set row_key = s.kind ~ '-' ~ s.share_id %}
+              <tr style="cursor: pointer;" id="freigabe-{{ row_key }}"
+                  {% if marked == row_key %}class="table-warning" data-marked="1"{% endif %}
+                  data-share='{{ {"kind": s.kind, "share_id": s.share_id, "item_id": s.item_id,
+                                  "slug": s.slug, "custom_slug": s.custom_slug,
+                                  "share_name": s.share_name, "item_title": s.item_title,
+                                  "is_public": s.is_public,
+                                  "expires_at": (s.expires_at.isoformat() if s.expires_at else None),
+                                  "has_password": s.has_password,
+                                  "blocked_at": (s.blocked_at.isoformat() if s.blocked_at else None),
+                                  "block_reason": s.block_reason} | tojson }}'
+                  @click="openEdit(JSON.parse($el.dataset.share))">
+                <td>
+                  {% if s.kind == 'page' %}
+                    <i class="bi bi-file-earmark-text text-primary" title="Page"></i>
+                  {% else %}
+                    <i class="bi bi-folder text-warning" title="Ordner"></i>
+                  {% endif %}
+                </td>
+                <td class="text-break">
+                  <strong>{{ s.item_title }}</strong>
+                </td>
+                <td class="text-break">
+                  <span>{{ s.share_name }}</span>
+                  {% if s.has_password %}
+                    <i class="bi bi-key-fill text-muted ms-1" title="Passwort gesetzt"></i>
+                  {% endif %}
+                  {% if not s.is_public %}
+                    <span class="badge text-bg-secondary small ms-1" title="Nur Owner">privat</span>
+                  {% endif %}
+                  {% if s.blocked_at %}
+                    <span class="badge text-bg-danger ms-1" data-hs="share-blocked-badge"
+                          title="von der Administration gesperrt">
+                      {# Schmal nur „gesperrt“: Das lange Etikett bräche mitten im Wort um. #}
+                      <i class="bi bi-slash-circle"></i> <span class="d-none d-md-inline">von der Administration </span>gesperrt
+                    </span>
+                    {% if s.block_reason %}
+                      <div class="small text-danger" data-hs="share-blocked-reason">Grund: {{ s.block_reason }}</div>
+                    {% endif %}
+                  {% endif %}
+                </td>
+                <td class="d-mobile-hide">
+                  {% if s.kind == 'page' %}
+                    <code class="small text-muted">{{ pages_base }}/p/{{ s.custom_slug or s.slug }}</code>
+                  {% else %}
+                    <code class="small text-muted">{{ pages_base }}/f/{{ s.custom_slug or s.slug }}</code>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if s.blocked_at %}
+                    <span class="small text-muted">Adresse zeigt eine Hinweisseite</span>
+                  {% elif s.expires_at is none %}
+                    <span class="badge text-bg-secondary">unbegrenzt</span>
+                  {% elif is_expired %}
+                    <span class="badge text-bg-danger">abgelaufen vor {{ -days_left }}&nbsp;Tag{% if -days_left != 1 %}en{% endif %}</span>
+                  {% elif days_left is not none and days_left <= 14 %}
+                    <span class="badge text-bg-warning">in {{ days_left }}&nbsp;Tag{% if days_left != 1 %}en{% endif %}</span>
+                  {% else %}
+                    <span class="badge text-bg-success">in {{ days_left }}&nbsp;Tagen</span>
+                  {% endif %}
+                </td>
+                <td class="text-end text-nowrap">
+                  {% if s.expires_at is not none and not s.blocked_at %}
+                    <button type="button" class="btn btn-outline-primary btn-sm me-1"
+                            title="Ablauf um ein Jahr verschieben (ab heute, falls schon abgelaufen)"
+                            :disabled="saving"
+                            @click.stop="extendYear(JSON.parse($el.closest('tr').dataset.share))">
+                      +1&nbsp;Jahr
+                    </button>
+                  {% endif %}
+                  <i class="bi {{ 'bi-eye' if s.blocked_at else 'bi-pencil' }} text-muted"></i>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- ============================================================ -->
+  <!-- Edit-Modal: Share-Eigenschaften                              -->
+  <!-- ============================================================ -->
+  <div class="modal" tabindex="-1" x-cloak
+       :style="editOpen ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'"
+       @click.self="closeEdit()">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form @submit.prevent="save()">
+          <div class="modal-header">
+            <h5 class="modal-title">
+              <i class="bi" :class="edit.kind === 'page' ? 'bi-file-earmark-text' : 'bi-folder'"></i>
+              <span x-text="edit.item_title"></span> &mdash; <span class="text-muted" x-text="edit.share_name"></span>
+            </h5>
+            <button type="button" class="btn-close" @click="closeEdit()"></button>
+          </div>
+          <div class="modal-body">
+            <div class="alert alert-danger py-2" x-show="edit.blocked_at" x-cloak data-hs="freigabe-blocked-note">
+              <i class="bi bi-slash-circle"></i>
+              <strong>Von der Administration gesperrt</strong><span x-show="blockedDay()"> am <span x-text="blockedDay()"></span></span>.
+              <div x-show="edit.block_reason">Grund: <span x-text="edit.block_reason"></span></div>
+              <div class="small mt-1">
+                Die Adresse zeigt zurzeit eine Hinweisseite. Du kannst die Freigabe löschen, aber
+                nicht ändern; neue Freigaben gehen erst wieder, wenn die Sperre aufgehoben ist.
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="freig-name">Name der Freigabe</label>
+              <input type="text" id="freig-name" class="form-control" x-model="edit.share_name"
+                     maxlength="120" required :disabled="!!edit.blocked_at">
+              <small class="form-text text-muted">Hilft Dir, mehrere Links auseinanderzuhalten (z.B. „Klasse 9a").</small>
+            </div>
+
+            <div class="form-check form-switch mb-3 ms-1">
+              <input class="form-check-input" type="checkbox" id="freig-public" x-model="edit.is_public"
+                     :disabled="!!edit.blocked_at">
+              <label class="form-check-label" for="freig-public">
+                <strong>Öffentlich</strong> &mdash; jeder mit dem Link kann das Element öffnen
+              </label>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Ablauf</label>
+              <div class="input-group">
+                <input type="datetime-local" class="form-control" x-model="edit.expires_at_local"
+                       :disabled="edit.unlimited || !!edit.blocked_at">
+                <button type="button" class="btn btn-outline-secondary"
+                        @click="edit.expires_at_local = ''" :disabled="edit.unlimited || !!edit.blocked_at"
+                        title="Datum entfernen">
+                  <i class="bi bi-x"></i>
+                </button>
+              </div>
+              <div class="form-check form-switch mt-2">
+                <input class="form-check-input" type="checkbox" id="unlimited-switch"
+                       x-model="edit.unlimited" :disabled="!!edit.blocked_at">
+                <label class="form-check-label" for="unlimited-switch">
+                  Unbegrenzt aktiv (kein Ablaufdatum)
+                </label>
+              </div>
+              <small class="form-text text-muted">
+                Nach Ablauf zeigt die Seite eine neutrale &bdquo;nicht mehr verfügbar"-Lande-Seite (HTTP&nbsp;410).
+              </small>
+            </div>
+
+            <div class="alert alert-danger py-2" x-show="error" x-text="error" x-cloak></div>
+          </div>
+          <div class="modal-footer flex-wrap">
+            <button type="button" class="btn btn-outline-danger me-auto" @click="deleteShare()" :disabled="saving">
+              <i class="bi bi-trash"></i> Freigabe löschen
+            </button>
+            <button type="button" class="btn btn-secondary" @click="closeEdit()"
+                    x-text="edit.blocked_at ? 'Schließen' : 'Abbrechen'">Abbrechen</button>
+            <button type="submit" class="btn btn-primary" :disabled="saving" x-show="!edit.blocked_at"
+                    data-hs="freigabe-save">
+              <span x-show="!saving">Speichern</span>
+              <span x-show="saving"><span class="spinner-border spinner-border-sm"></span> speichern &hellip;</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+function freigaben() {
+  return {
+    editOpen: false,
+    saving: false,
+    error: '',
+    edit: {
+      kind: null, share_id: null, item_id: null,
+      slug: null, custom_slug: null,
+      item_title: '', share_name: '', is_public: true,
+      expires_at_local: '', unlimited: false, has_password: false,
+      blocked_at: null, block_reason: null,
+    },
+    init() {
+      // Tabelle ist server-gerendert. ?markiert=… (Link aus der
+      // Ablauf-Erinnerung) → zur hervorgehobenen Zeile scrollen.
+      const marked = document.querySelector('tr[data-marked]');
+      if (marked) marked.scrollIntoView({ block: 'center' });
+    },
+
+    // „+1 Jahr“: neuer Ablauf = max(Ablauf, jetzt) + 365 Tage, über das
+    // vorhandene PUT der Freigabe (nur expires_at, sonst bleibt alles).
+    async extendYear(item) {
+      const now = Date.now();
+      const current = item.expires_at ? new Date(item.expires_at).getTime() : now;
+      const next = new Date(Math.max(current, now) + 365 * 86400 * 1000);
+      this.edit.kind = item.kind;
+      this.edit.share_id = item.share_id;
+      const ok = await this._put({ expires_at: next.toISOString() });
+      if (ok) window.location.reload();
+      else if (this.error) window.alert(this.error);
+    },
+
+    openEdit(item) {
+      this.error = '';
+      Object.assign(this.edit, item);
+      if (item.expires_at) {
+        const d = new Date(item.expires_at);
+        const pad = n => String(n).padStart(2, '0');
+        this.edit.expires_at_local =
+          `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        this.edit.unlimited = false;
+      } else {
+        this.edit.expires_at_local = '';
+        this.edit.unlimited = true;
+      }
+      this.editOpen = true;
+    },
+
+    // Tag der Sperre für den Hinweis im Dialog.
+    blockedDay() {
+      if (!this.edit.blocked_at) return '';
+      const d = new Date(this.edit.blocked_at);
+      return isNaN(d) ? '' : d.toLocaleDateString('de-DE');
+    },
+
+    closeEdit() {
+      this.editOpen = false;
+      this.error = '';
+    },
+
+    _endpoint() {
+      return this.edit.kind === 'page'
+        ? `/api/v1/page-shares/${this.edit.share_id}`
+        : `/api/v1/folder-shares/${this.edit.share_id}`;
+    },
+
+    async _put(payload) {
+      this.saving = true;
+      this.error = '';
+      try {
+        const res = await HS.fetch(this._endpoint(), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const j = await res.json().catch(() => ({}));
+          this.error = (j.error && j.error.message) || 'Konnte nicht gespeichert werden.';
+          return false;
+        }
+        return true;
+      } catch (e) {
+        this.error = 'Netzwerkfehler.';
+        return false;
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    async save() {
+      if (this.edit.blocked_at) return;  // gesperrt: nur ansehen oder löschen
+      let expires_at = null;
+      if (!this.edit.unlimited && this.edit.expires_at_local) {
+        expires_at = new Date(this.edit.expires_at_local).toISOString();
+      }
+      const ok = await this._put({
+        name: this.edit.share_name,
+        is_public: !!this.edit.is_public,
+        expires_at: expires_at,
+      });
+      if (ok) window.location.reload();
+    },
+
+    async deleteShare() {
+      if (!window.confirm('Diese Freigabe wirklich löschen?\nDer Link funktioniert danach nicht mehr.')) return;
+      this.saving = true;
+      this.error = '';
+      try {
+        const res = await HS.fetch(this._endpoint(), { method: 'DELETE' });
+        if (!res.ok && res.status !== 204) {
+          const j = await res.json().catch(() => ({}));
+          this.error = (j.error && j.error.message) || 'Löschen fehlgeschlagen.';
+          return;
+        }
+        window.location.reload();
+      } catch (e) {
+        this.error = 'Netzwerkfehler.';
+      } finally {
+        this.saving = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+{% block title %}Einrichtung — {{ app_name }}{% endblock %}
+{% block body %}
+<main class="flex-grow-1 d-flex align-items-start justify-content-center p-3 p-md-5">
+  <div class="card shadow-sm" style="max-width: 720px; width: 100%;"
+       x-data="wizard()" x-init="loadStatus()">
+
+    <div class="card-header bg-body-tertiary">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h5 mb-0 me-auto">{{ app_name }} — Einrichtung</h1>
+        <span class="badge text-bg-secondary" x-text="`Schritt ${step} von 6`"></span>
+      </div>
+      <div class="progress mt-3" style="height: 4px;">
+        <div class="progress-bar bg-primary" :style="`width:${(step/6)*100}%`"></div>
+      </div>
+    </div>
+
+    <div class="card-body p-4">
+      <div class="alert alert-danger" role="alert" x-show="error" x-text="error"></div>
+
+      <!-- Schritt 1: Willkommen -->
+      <template x-if="step === 1">
+        <section>
+          <h2 class="h4 mb-3">Willkommen!</h2>
+          <p>
+            HTMLShare ist eine Plattform für Lehrkräfte, um HTML-Projekte,
+            Präsentationen oder Aufgaben mit einem einzigen Link zu teilen.
+          </p>
+          <p>
+            In den nächsten 5 Schritten richten wir gemeinsam ein:
+          </p>
+          <ul>
+            <li>Ein erstes Administrator-Konto</li>
+            <li>Subdomains und App-Branding</li>
+            <li>Optional: SMTP-Mailversand für Einladungen</li>
+            <li>Abschließende Prüfung und Aktivierung</li>
+          </ul>
+          <p class="text-muted small">
+            Alle Einstellungen sind später im Admin-Bereich änderbar.
+          </p>
+          <div class="d-flex justify-content-end mt-4">
+            <button class="btn btn-primary" @click="welcome()" :disabled="loading">
+              Los geht's <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+          </div>
+        </section>
+      </template>
+
+      <!-- Schritt 2: Admin -->
+      <template x-if="step === 2">
+        <section>
+          <h2 class="h4 mb-3">Erstes Administrator-Konto</h2>
+          <p class="text-muted small">
+            Diese Person verwaltet später weitere Lehrkräfte und die App-
+            Einstellungen. Das Passwort sollte mindestens 10 Zeichen lang sein.
+          </p>
+          <form @submit.prevent="submitAdmin()">
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <div class="form-floating">
+                  <input type="text" class="form-control" x-model="admin.first_name" placeholder="Vorname" required>
+                  <label>Vorname</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-floating">
+                  <input type="text" class="form-control" x-model="admin.last_name" placeholder="Nachname" required>
+                  <label>Nachname</label>
+                </div>
+              </div>
+            </div>
+            <div class="form-floating mb-3">
+              <input type="email" class="form-control" x-model="admin.email" placeholder="E-Mail" required>
+              <label>E-Mail (Login)</label>
+            </div>
+            <div class="form-floating mb-3">
+              <input type="password" class="form-control" x-model="admin.password" placeholder="Passwort" required minlength="10">
+              <label>Passwort (min. 10 Zeichen)</label>
+            </div>
+            <div class="d-flex justify-content-end">
+              <button class="btn btn-primary" type="submit" :disabled="loading">
+                Speichern &amp; weiter <i class="bi bi-arrow-right ms-1"></i>
+              </button>
+            </div>
+          </form>
+        </section>
+      </template>
+
+      <!-- Schritt 3: Branding -->
+      <template x-if="step === 3">
+        <section>
+          <h2 class="h4 mb-3">Subdomains &amp; Branding</h2>
+          <p class="text-muted small">
+            HTMLShare nutzt zwei Subdomains: eine für die App
+            (z.&nbsp;B. <code>share.example.org</code>) und eine für die
+            Auslieferung der geteilten Seiten (<code>pages.example.org</code>).
+            Die Trennung schützt Lehrkräfte-Cookies davor, von hochgeladenem
+            HTML gelesen zu werden.
+          </p>
+          <p class="text-muted small">
+            Die App-Subdomain ist mit der Adresse vorbelegt, unter der du
+            diese Seite gerade aufrufst. Nach dem Abschluss lädt die App ihre
+            Oberfläche nur noch unter dieser Adresse vollständig.
+          </p>
+          <form @submit.prevent="submitBranding()">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <div class="form-floating">
+                  <input type="text" class="form-control" x-model="branding.share_host" @input="hostMismatch = ''" placeholder="share.example.org" required>
+                  <label>App-Subdomain (Lehrkräfte)</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-floating">
+                  <input type="text" class="form-control" x-model="branding.pages_host" :placeholder="pagesPlaceholder()" required>
+                  <label>Page-Subdomain (öffentliche Links)</label>
+                </div>
+              </div>
+              <div class="col-md-8">
+                <div class="form-floating">
+                  <input type="text" class="form-control" x-model="branding.app_name" placeholder="App-Name" required maxlength="80">
+                  <label>App-Name (Anzeige)</label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Akzentfarbe</label>
+                <input type="color" class="form-control form-control-color w-100" x-model="branding.theme_color">
+              </div>
+            </div>
+            <div class="alert alert-warning mt-3 mb-0" role="alert" x-show="hostMismatch" x-cloak>
+              <p class="mb-2">
+                <i class="bi bi-exclamation-triangle"></i>
+                <strong>Adresse weicht ab.</strong>
+                <span x-text="hostMismatch"></span>
+              </p>
+              <button class="btn btn-warning btn-sm" type="button"
+                      @click="submitBranding(true)" :disabled="loading">
+                Adresse stimmt, trotzdem speichern
+              </button>
+            </div>
+            <div class="d-flex justify-content-end mt-4">
+              <button class="btn btn-primary" type="submit" :disabled="loading">
+                Speichern &amp; weiter <i class="bi bi-arrow-right ms-1"></i>
+              </button>
+            </div>
+          </form>
+        </section>
+      </template>
+
+      <!-- Schritt 4: Mail -->
+      <template x-if="step === 4">
+        <section>
+          <h2 class="h4 mb-3">SMTP &mdash; Mailversand</h2>
+          <p class="text-muted small">
+            Wird für Einladungen und Passwort-Resets benoetigt. Wenn du
+            keinen eigenen SMTP-Server hast, kannst du einen externen Dienst
+            wie Mailjet, Postmark oder SendGrid eintragen &mdash; oder einen
+            Mailrelay im eigenen Netz, der ohne Anmeldung annimmt. Schritt
+            überspringbar &mdash; ohne Mail werden Links zum Kopieren im
+            Admin-Panel angezeigt.
+          </p>
+          <form @submit.prevent="submitMail()">
+            <div class="row g-3">
+              <div class="col-md-8">
+                <div class="form-floating">
+                  <input type="text" class="form-control" x-model="mail.host" placeholder="smtp.example.com">
+                  <label>SMTP-Host</label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-floating">
+                  <input type="number" class="form-control" x-model.number="mail.port" placeholder="587">
+                  <label>Port</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-floating">
+                  <select class="form-select" id="mailsec" x-model="mail.security">
+                    <option value="starttls">STARTTLS (empfohlen, meist Port 587)</option>
+                    <option value="ssl">SSL/TLS (meist Port 465)</option>
+                    <option value="none">keine (nur Relay im eigenen Netz, meist Port 25)</option>
+                  </select>
+                  <label for="mailsec">Verschlüsselung</label>
+                </div>
+              </div>
+              <div class="col-md-6 d-flex align-items-center">
+                <div class="form-check form-switch ms-1">
+                  <input class="form-check-input" type="checkbox" id="mailauth" x-model="mail.auth">
+                  <label class="form-check-label" for="mailauth">Anmeldung mit Benutzer und Passwort</label>
+                </div>
+              </div>
+              <div class="col-12" x-show="mail.security === 'none'" x-cloak>
+                <div class="alert alert-warning py-2 small mb-0">
+                  <i class="bi bi-exclamation-triangle"></i>
+                  Ohne Verschlüsselung gehen Mails und ggf. Zugangsdaten im
+                  Klartext über das Netz. Nur für einen Mailrelay im eigenen
+                  Netz gedacht, nicht für einen Mailanbieter im Internet.
+                </div>
+              </div>
+              <div class="col-md-6" x-show="mail.auth">
+                <div class="form-floating">
+                  <input type="text" class="form-control" x-model="mail.user" placeholder="Benutzer">
+                  <label>Benutzer</label>
+                </div>
+              </div>
+              <div class="col-md-6" x-show="mail.auth">
+                <div class="form-floating">
+                  <input type="password" class="form-control" x-model="mail.password" placeholder="Passwort">
+                  <label>Passwort / API-Key</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-floating">
+                  <input type="email" class="form-control" x-model="mail.from_addr" placeholder="noreply@…">
+                  <label>Absenderadresse</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-floating">
+                  <input type="email" class="form-control" x-model="mail.test_to" placeholder="dein@postfach.de">
+                  <label>Test-Mail-Empfänger</label>
+                </div>
+              </div>
+            </div>
+            <div class="alert alert-success mt-3" role="alert" x-show="mailResult && mailResult.sent">
+              <i class="bi bi-check-circle"></i> Test-Mail erfolgreich verschickt.
+            </div>
+            <div class="d-flex justify-content-between mt-4 gap-2 flex-wrap">
+              <button class="btn btn-outline-secondary" type="button" @click="skipMail()" :disabled="loading">
+                Überspringen
+              </button>
+              <button class="btn btn-primary" type="submit" :disabled="loading">
+                Testen &amp; speichern <i class="bi bi-arrow-right ms-1"></i>
+              </button>
+            </div>
+          </form>
+        </section>
+      </template>
+
+      <!-- Schritt 5: Zusammenfassung -->
+      <template x-if="step === 5">
+        <section>
+          <h2 class="h4 mb-3">Zusammenfassung</h2>
+          <ul class="list-group mb-4">
+            <li class="list-group-item d-flex justify-content-between">
+              <span>Admin-Konto</span>
+              <span class="text-success"><i class="bi bi-check-circle"></i> eingerichtet</span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span>Subdomains &amp; Branding</span>
+              <span class="text-success"><i class="bi bi-check-circle"></i> eingerichtet</span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span>Mailversand</span>
+              <span x-show="status.has_mail" class="text-success">
+                <i class="bi bi-check-circle"></i> eingerichtet
+              </span>
+              <span x-show="!status.has_mail" class="text-warning">
+                <i class="bi bi-exclamation-triangle"></i> übersprungen
+              </span>
+            </li>
+          </ul>
+          <div class="d-flex justify-content-end">
+            <button class="btn btn-success" @click="finish()" :disabled="loading">
+              Einrichtung abschließen <i class="bi bi-check2-circle ms-1"></i>
+            </button>
+          </div>
+        </section>
+      </template>
+
+      <!-- Schritt 6: Fertig -->
+      <template x-if="step === 6">
+        <section class="text-center py-4">
+          <i class="bi bi-check-circle text-success" style="font-size: 3rem;"></i>
+          <h2 class="h4 mt-3 mb-2">Einrichtung abgeschlossen</h2>
+          <p class="text-muted">
+            Die App ist jetzt unter <strong x-text="branding.share_host || location.hostname"></strong> erreichbar.
+          </p>
+          <a class="btn btn-primary mt-3" href="/dashboard">
+            Zum Dashboard <i class="bi bi-arrow-right ms-1"></i>
+          </a>
+        </section>
+      </template>
+    </div>
+  </div>
+</main>
+
+<script>
+function wizard() {
+  return {
+    step: 1,
+    loading: false,
+    error: '',
+    errorCode: '',
+    hostMismatch: '',
+    status: { has_admin: false, has_mail: false, has_branding: false, setup_complete: false },
+    admin: { first_name: '', last_name: '', email: '', password: '' },
+    // Vorbelegung serverseitig: gespeicherter Wert oder der aufrufende Host.
+    branding: {
+      share_host: {{ wizard_share_host | tojson }},
+      pages_host: {{ pages_host | tojson }},
+      app_name: {{ app_name | tojson }},
+      theme_color: {{ theme_color | tojson }},
+    },
+    mail: { host: '', port: 587, user: '', password: '', from_addr: '', test_to: '', security: 'starttls', auth: true },
+    mailResult: null,
+
+    async _post(path, body) {
+      this.loading = true;
+      this.error = '';
+      this.errorCode = '';
+      try {
+        const csrf = (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || ['',''])[1];
+        const r = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+          credentials: 'same-origin',
+          body: JSON.stringify(body || {})
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          this.error = j.error?.message || 'Ein Fehler ist aufgetreten.';
+          this.errorCode = j.error?.code || '';
+          return null;
+        }
+        return j.data;
+      } catch (e) {
+        this.error = 'Netzwerk-Fehler. Bitte erneut versuchen.';
+        return null;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async loadStatus() {
+      const r = await fetch('/api/v1/setup/status', { credentials: 'same-origin' });
+      if (r.ok) {
+        const j = await r.json();
+        this.status = j.data;
+        this.step = j.data.current_step;
+      }
+    },
+
+    async welcome()   { const d = await this._post('/api/v1/setup/welcome');  if (d) { this.status = d; this.step = d.current_step; } },
+    async submitAdmin() { const d = await this._post('/api/v1/setup/admin',  this.admin);    if (d) { this.status = d; this.step = d.current_step; } },
+    // Nur ein Vorschlag fürs Platzhalter-Feld, kein Wert: "share.x" → "pages.x".
+    pagesPlaceholder() {
+      const h = (this.branding.share_host || '').trim().toLowerCase();
+      if (!h) return 'pages.example.org';
+      return h.startsWith('share.') ? 'pages.' + h.slice(6) : 'pages.' + h;
+    },
+
+    async submitBranding(confirm = false) {
+      const d = await this._post('/api/v1/setup/branding',
+        { ...this.branding, confirm_host_mismatch: confirm === true });
+      if (d) { this.hostMismatch = ''; this.status = d; this.step = d.current_step; return; }
+      if (this.errorCode === 'HOST_MISMATCH') {
+        // Statt der roten Fehlermeldung den Warnkasten mit Bestätigung zeigen.
+        this.hostMismatch = this.error;
+        this.error = '';
+      }
+    },
+
+    async submitMail() {
+      const { auth, ...mail } = this.mail;
+      if (!auth) { mail.user = ''; mail.password = ''; }
+      const d = await this._post('/api/v1/setup/mail', mail);
+      if (d) {
+        this.mailResult = d;
+        if (d.sent) {
+          await this.loadStatus();
+        } else {
+          this.error = d.error || 'Mail-Test fehlgeschlagen.';
+        }
+      }
+    },
+
+    async skipMail()  { const d = await this._post('/api/v1/setup/mail/skip'); if (d) { this.status = d; this.step = d.current_step; } },
+    async finish()    { const d = await this._post('/api/v1/setup/finish');    if (d) { this.status = d; this.step = 6; } },
+  };
+}
+</script>
+{% endblock %}

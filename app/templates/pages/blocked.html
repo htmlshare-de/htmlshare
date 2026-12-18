@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Seite gesperrt</title>
+<link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.css">
+<link rel="stylesheet" href="/static/css/homelab.css">
+<style>
+  /* Neutrale Hinweisseite — kein Grund, kein Name, kein Titel der Seite. */
+  .blocked-card { max-width: 480px; width: 100%; }
+  .blocked-icon { font-size: 3.5rem; color: var(--bs-secondary); }
+</style>
+</head>
+<body class="d-flex flex-column min-vh-100">
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm blocked-card" data-hs="share-blocked">
+    <div class="card-body p-4 text-center">
+      <i class="bi bi-slash-circle blocked-icon mb-3 d-block"></i>
+      <h1 class="h4 mb-2">Diese Seite wurde gesperrt</h1>
+      <p class="text-muted mb-0">
+        Die Administration hat diese Seite gesperrt. Sie ist zurzeit nicht erreichbar.
+      </p>
+    </div>
+  </div>
+</main>
+</body>
+</html>

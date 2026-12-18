@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>{{ subject }}</title>
+</head>
+<body style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; color: #222; line-height: 1.5; max-width: 640px; margin: 0 auto; padding: 1.5em;">
+  <h2 style="color: #0d6efd; margin-top: 0;">{{ subject }}</h2>
+
+  <p>Hallo {{ first_name or "zusammen" }},</p>
+
+  {% if shares %}
+  <p>
+    in {{ app_name }} laufen bald diese Links ab. Danach sehen deine
+    Schüler:innen nur noch den Hinweis „Nicht mehr verfügbar“.
+  </p>
+
+  <p><strong>Freigaben:</strong></p>
+  <ul>
+    {% for s in shares %}
+    <li style="margin-bottom: 0.5em;">
+      <strong>{{ s.title }}</strong> ({{ s.name }}): läuft am {{ s.expires_local }} ab,
+      {% if s.days_left <= 0 %}also heute{% elif s.days_left == 1 %}noch 1 Tag{% else %}noch {{ s.days_left }} Tage{% endif %}.
+      <a href="{{ s.url }}">Verlängern</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif tokens %}
+  <p>in {{ app_name }} laufen bald API-Tokens ab.</p>
+  {% else %}
+  <p>in {{ app_name }} laufen bald Partner-Apps ab.</p>
+  {% endif %}
+
+  {% if tokens %}
+  <p><strong>API-Tokens:</strong></p>
+  <ul>
+    {% for t in tokens %}
+    <li><strong>{{ t.name }}</strong>: läuft am {{ t.expires_local }} ab.</li>
+    {% endfor %}
+  </ul>
+  <p>
+    Ein Token lässt sich nicht verlängern; lege unter
+    <a href="{{ settings_url }}">{{ settings_url }}</a> ein neues an.
+  </p>
+  {% endif %}
+
+  {% if partners %}
+  <p><strong>Partner-Apps (z.&nbsp;B. Scormit):</strong></p>
+  <ul>
+    {% for p in partners %}
+    <li><strong>{{ p.name }}</strong>: läuft am {{ p.expires_local }} ab.</li>
+    {% endfor %}
+  </ul>
+  <p>
+    Danach kann sie keine Pakete mehr senden.
+    <a href="{{ partner_url }}">Verlängern</a>
+  </p>
+  {% endif %}
+
+  <p>Du musst nichts tun, wenn die Links ablaufen dürfen.</p>
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 2em 0 1em;">
+  <p style="color: #888; font-size: 0.85em;">
+    Diese Erinnerung kannst du im Profil unter „Benachrichtigungen“ abschalten:
+    <a href="{{ profile_url }}" style="color: #888;">{{ profile_url }}</a>
+  </p>
+</body>
+</html>

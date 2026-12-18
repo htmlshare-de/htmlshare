@@ -1,0 +1,28 @@
+{% autoescape false %}{{ subject }}
+
+Hallo {{ first_name or "zusammen" }},
+
+dein Konto in {{ app_name }} gilt bis {{ valid_until }}, {% if days_left <= 0 %}also nur noch heute{% elif days_left == 1 %}also noch 1 Tag{% else %}also noch {{ days_left }} Tage{% endif %}.
+Danach wird es gesperrt: Deine Seiten und Freigaben sind dann nicht mehr
+erreichbar.
+
+{% if can_backup %}Du kannst das Konto nicht selbst verlängern. Was du tun kannst: eine
+Sicherung aller Seiten herunterladen, im Profil unter „Sicherung“:
+{{ profile_url }}#sicherung
+
+Auch nach der Sperre kannst du dich noch anmelden und die Sicherung
+herunterladen. {{ purge_days }} Tage nach der Sperre werden das Konto und alle
+Seiten endgültig gelöscht.
+{% else %}Du kannst das Konto nicht selbst verlängern. Nach der Sperre kannst du dich
+aber noch anmelden und eine Sicherung aller Seiten herunterladen:
+{{ login_url }}
+
+{{ purge_days }} Tage nach der Sperre werden das Konto und alle Seiten endgültig
+gelöscht.
+{% endif %}{% if note %}
+{{ note }}
+{% endif %}
+---
+Diese Mail kommt einmal je Ablaufdatum und lässt sich nicht abschalten,
+weil sie eine Sperre ankündigt.
+{% endautoescape %}

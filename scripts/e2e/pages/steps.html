@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Drei Schritte</title></head>
+<body>
+<h1>Drei Schritte</h1>
+<p>Gedrückt: <span id="log"></span></p>
+<main id="app">
+  <button>Schritt A</button>
+  <button>Schritt B</button>
+  <button>Schritt C</button>
+</main>
+<script>
+// Für den Test „Seite wurde geändert“: in Version 2 heißt der mittlere Knopf anders.
+document.querySelectorAll("#app button").forEach(b => {
+  b.onclick = () => { document.getElementById("log").textContent += b.textContent.slice(-1); };
+});
+</script>
+</body></html>

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>KI-Chat (Beispiel)</title>
+<!--
+  Nachgestelltes Chatfenster für die Erklärvideos „Seite mit KI bauen“ und
+  „Mit KI sortieren und aufräumen“ (scripts/doku-videos/aufnahme.py) und das
+  Hilfe-Bild ki-5.png. Keine echte KI, keine Marke eines Anbieters: Die
+  Antworten gibt das Aufnahme-Skript vor (window.kiChat.reply/answer).
+  Gehört nicht zur App und wird nie ausgeliefert.
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 16px/1.5 system-ui, "DejaVu Sans", sans-serif; color: #1f2933; background: #111827; }
+  /* Unten bleibt Platz für die Einblendung des Videos. */
+  #app { position: fixed; left: 0; top: 0; right: 0; bottom: 112px; display: flex; background: #f6f7f9; }
+  aside { width: 230px; background: #111827; color: #e5e7eb; padding: 18px 14px; display: flex; flex-direction: column; gap: 10px; }
+  aside .brand { font-weight: 700; font-size: 19px; display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+  aside .brand span { width: 26px; height: 26px; border-radius: 8px; background: #6366f1; display: inline-block; }
+  aside button { all: unset; cursor: pointer; padding: 8px 11px; border-radius: 9px; border: 1px solid #374151; font-size: 14.5px; }
+  aside .old { font-size: 13.5px; color: #9ca3af; padding: 5px 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  aside .note { margin-top: auto; font-size: 12px; color: #9ca3af; }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #log { flex: 1; overflow-y: auto; padding: 26px 0 8px; scroll-behavior: smooth; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 22px; }
+  #hello { text-align: center; margin-top: 90px; color: #4b5563; }
+  #hello h1 { font-size: 30px; margin: 0 0 6px; color: #111827; }
+  .msg { margin: 0 0 18px; display: flex; }
+  .msg.user { justify-content: flex-end; }
+  .msg.user .bubble { background: #e0e7ff; border-radius: 16px 16px 4px 16px; padding: 10px 15px; max-width: 78%; white-space: pre-wrap; }
+  .msg.user .head { max-height: 96px; overflow: hidden; position: relative; font-size: 13px; color: #4b5563; }
+  .msg.user .head::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 50px; background: linear-gradient(transparent, #e0e7ff); }
+  .msg.user .tail { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #a5b4fc; font-weight: 600; }
+  .msg.ai .bubble { max-width: 100%; width: 100%; }
+  .msg.ai .who { font-weight: 700; font-size: 14px; color: #6366f1; margin-bottom: 3px; }
+  .dots span { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #9ca3af; animation: blink 1s infinite; }
+  .dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  .code { margin-top: 10px; border-radius: 12px; overflow: hidden; border: 1px solid #1f2937; background: #0f172a; }
+  .code header { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; background: #1f2937; color: #e5e7eb; font-size: 13.5px; }
+  .code header button { all: unset; cursor: pointer; padding: 4px 11px; border-radius: 7px; background: #374151; color: #fff; font-size: 13.5px; }
+  .code pre { margin: 0; padding: 12px 14px; color: #dbeafe; font: 12.5px/1.45 ui-monospace, "DejaVu Sans Mono", monospace; max-height: 235px; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
+  form { padding: 10px 0 16px; }
+  .box { display: flex; align-items: flex-end; gap: 10px; background: #fff; border: 1px solid #d1d5db; border-radius: 18px; padding: 10px 10px 10px 16px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+  textarea { flex: 1; border: 0; outline: 0; resize: none; font: inherit; max-height: 150px; min-height: 26px; background: transparent; }
+  #send { all: unset; cursor: pointer; width: 38px; height: 38px; border-radius: 50%; background: #6366f1; color: #fff; text-align: center; line-height: 38px; font-size: 19px; }
+  /* Verbundener Assistent: Hinweis in der Seitenleiste, Werkzeug-Aufrufe und Listen in der Antwort. */
+  aside .conn { display: none; font-size: 13px; padding: 7px 11px; border-radius: 9px; background: #064e3b; color: #d1fae5; }
+  aside .conn.on { display: block; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  .tools span { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: #e5e7eb; color: #374151; }
+  .msg.ai ul { margin: 6px 0 8px; padding-left: 22px; }
+  .msg.ai li { margin: 2px 0; }
+  .msg.ai p { margin: 0 0 6px; }
+  .hint { text-align: center; font-size: 12px; color: #6b7280; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="app">
+<aside>
+  <div class="brand"><span></span> KI-Chat</div>
+  <button type="button">+ Neuer Chat</button>
+  <div class="old">Elternbrief Wandertag</div>
+  <div class="old">Arbeitsblatt Bruchrechnen</div>
+  <div class="conn" id="conn"></div>
+  <div class="note">Beispiel-Chat für das Video. Keine echte KI.</div>
+</aside>
+<main>
+  <div id="log">
+    <div class="wrap" id="msgs">
+      <div id="hello"><h1>Wobei kann ich helfen?</h1><div>Schreib deine Frage oder füg einen Text ein.</div></div>
+    </div>
+  </div>
+  <form id="f" class="wrap" style="width:100%">
+    <div class="box">
+      <textarea id="input" rows="1" placeholder="Nachricht an KI-Chat" aria-label="Nachricht"></textarea>
+      <button id="send" type="submit" aria-label="Senden">&#8593;</button>
+    </div>
+    <div class="hint">Beispiel-Chat (nachgestellt). Eine echte KI sieht anders aus und antwortet anders.</div>
+  </form>
+</main>
+</div>
+<script>
+(function () {
+  var msgs = document.getElementById('msgs'), log = document.getElementById('log');
+  var input = document.getElementById('input');
+  function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 150) + 'px'; }
+  function bottom() { log.scrollTop = log.scrollHeight; }
+  // Der Verlauf bleibt im Tab erhalten, wenn die Aufnahme zwischendurch ins Dashboard wechselt.
+  function keep() { try { sessionStorage.setItem('ki-chat', msgs.innerHTML); } catch (e) {} }
+  try { var old = sessionStorage.getItem('ki-chat'); if (old) { msgs.innerHTML = old; setTimeout(bottom, 0); } } catch (e) {}
+  try {
+    var conn = sessionStorage.getItem('ki-chat-conn');
+    if (conn) setTimeout(function () { window.kiChat.connect(conn); }, 0);
+  } catch (e) {}
+  msgs.addEventListener('click', function (e) {
+    var btn = e.target.closest('.copy'); if (!btn) return;
+    window.kiChat.copied = btn.closest('.code').querySelector('pre').textContent;
+    btn.textContent = 'Kopiert';
+    setTimeout(function () { btn.textContent = 'Code kopieren'; }, 2500);
+  });
+  function add(cls) {
+    var hello = document.getElementById('hello'); if (hello) hello.remove();
+    var m = document.createElement('div'); m.className = 'msg ' + cls;
+    var b = document.createElement('div'); b.className = 'bubble'; m.appendChild(b); msgs.appendChild(m);
+    return b;
+  }
+  input.addEventListener('input', grow);
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('f').requestSubmit(); }
+  });
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = input.value.trim(); if (!text) return;
+    var b = add('user');
+    if (text.length > 400) {
+      // Langer eingefügter Text: Anfang gekürzt, der letzte Absatz (der Wunsch) lesbar darunter.
+      var cut = text.lastIndexOf('\n');
+      var head = document.createElement('div'); head.className = 'head'; head.textContent = text.slice(0, cut);
+      var tail = document.createElement('div'); tail.className = 'tail'; tail.textContent = text.slice(cut + 1);
+      b.append(head, tail);
+    } else { b.textContent = text; }
+    input.value = ''; grow();
+    var t = add('ai'); t.id = 'pending';
+    t.innerHTML = '<div class="who">KI-Chat</div><div class="dots"><span></span><span></span><span></span></div>';
+    bottom(); keep();
+  });
+  window.kiChat = {
+    // Text ins Eingabefeld setzen (wie Strg+V) bzw. anhängen.
+    paste: function (text) { input.value = text; grow(); input.scrollTop = input.scrollHeight; input.focus(); },
+    append: function (text) { input.value += text; grow(); input.scrollTop = input.scrollHeight; },
+    // Antwort der „KI“: Text, Dateiname und Code. Der Code läuft zeilenweise ein.
+    reply: function (text, filename, code) {
+      var b = document.getElementById('pending') || add('ai'); b.removeAttribute('id');
+      b.innerHTML = '<div class="who">KI-Chat</div>';
+      var p = document.createElement('div'); p.textContent = text; b.appendChild(p);
+      var box = document.createElement('div'); box.className = 'code';
+      box.innerHTML = '<header><span></span><button type="button" class="copy">Code kopieren</button></header><pre></pre>';
+      box.querySelector('span').textContent = filename;
+      b.appendChild(box);
+      var pre = box.querySelector('pre'), lines = code.split('\n'), i = 0;
+      return new Promise(function (done) {
+        var timer = setInterval(function () {
+          pre.textContent += lines.slice(i, i + 3).join('\n') + '\n'; i += 3;
+          pre.scrollTop = pre.scrollHeight; bottom();
+          if (i >= lines.length) { clearInterval(timer); pre.textContent = code; keep(); done(); }
+        }, 45);
+      });
+    },
+    // Verbundener Assistent (nachgestellt): Hinweis in der Seitenleiste.
+    connect: function (label) {
+      var c = document.getElementById('conn'); c.textContent = 'Verbunden: ' + label; c.className = 'conn on';
+      try { sessionStorage.setItem('ki-chat-conn', label); } catch (e) {}
+    },
+    // Antwort ohne Datei: Werkzeug-Aufrufe als Etiketten, darunter Text.
+    // Zeilen mit „- “ werden Listenpunkte, alle anderen Absätze.
+    answer: function (text, tools) {
+      var b = document.getElementById('pending') || add('ai'); b.removeAttribute('id');
+      b.innerHTML = '<div class="who">KI-Chat</div>';
+      if (tools && tools.length) {
+        var t = document.createElement('div'); t.className = 'tools';
+        tools.forEach(function (name) { var s = document.createElement('span'); s.textContent = name; t.appendChild(s); });
+        b.appendChild(t);
+      }
+      var ul = null;
+      text.split('\n').forEach(function (line) {
+        if (!line.trim()) { ul = null; return; }
+        if (line.indexOf('- ') === 0) {
+          if (!ul) { ul = document.createElement('ul'); b.appendChild(ul); }
+          var li = document.createElement('li'); li.textContent = line.slice(2); ul.appendChild(li);
+        } else { ul = null; var p = document.createElement('p'); p.textContent = line; b.appendChild(p); }
+      });
+      bottom(); keep();
+    },
+    copied: ''
+  };
+})();
+</script>
+</body>
+</html>

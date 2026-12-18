@@ -1,0 +1,22 @@
+# Variante B: Caddy als eigener Reverse Proxy vor HTMLShare, etwa auf einem
+# zweiten Host oder ohne docker-compose.caddy.yml. Anleitung:
+# docs/selfhosting/02-tls-und-proxy.md.
+#
+# Ersetzen:
+#   share.example.org / pages.example.org  die beiden Hostnamen der Instanz
+#   192.0.2.10:8000                         Host und APP_PORT des HTMLShare-Stacks
+#
+# In der .env des Stacks: TRUSTED_PROXIES = die Adresse, unter der die App
+# diesen Caddy sieht (z. B. 192.0.2.20). Sonst erkennt die App kein https und
+# zählt Zugriffsgrenzen für alle gemeinsam.
+#
+# Caddy reicht den Host-Header unverändert weiter und setzt X-Forwarded-For
+# und X-Forwarded-Proto selbst. Eine Grenze für die Größe von Uploads hat Caddy
+# nicht; die Grenzen setzt die App.
+{
+	email admin@example.org
+}
+
+share.example.org, pages.example.org {
+	reverse_proxy 192.0.2.10:8000
+}

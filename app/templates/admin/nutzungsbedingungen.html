@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Nutzungsbedingungen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" style="max-width: 900px;"
+      x-data="termsAdmin()" x-init="load()">
+
+  <h1 class="h3 mb-3"><i class="bi bi-file-earmark-text"></i> Nutzungsbedingungen</h1>
+
+  <div class="alert alert-warning small">
+    <i class="bi bi-exclamation-triangle"></i>
+    <strong>Vorlage — keine Rechtsberatung.</strong>
+    Dieser Text deckt typische Punkte für eine schulisch betriebene
+    Content-Plattform ab, ersetzt aber keine anwaltliche oder schulrechtliche
+    Prüfung. Lass den Text mindestens durch deine Schulleitung oder den
+    Datenschutzbeauftragten gegenlesen, bevor du ihn produktiv schaltest.
+  </div>
+
+  <div class="alert alert-success py-2" x-show="saved" x-cloak style="display:none;">
+    <i class="bi bi-check-circle"></i> Gespeichert.
+  </div>
+  <div class="alert alert-danger py-2" x-show="error" x-cloak style="display:none;" x-text="error"></div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5 mb-3">Aktuelle Fassung</h2>
+      <div class="row g-2 mb-3">
+        <div class="col-md-4">
+          <label class="form-label small">Version</label>
+          <input type="text" class="form-control form-control-sm" :value="version" readonly>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Zuletzt geändert</label>
+          <input type="text" class="form-control form-control-sm" :value="formatDate(last_updated_at)" readonly>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Re-Acceptance-Intervall (Tage, 0 = nur bei Versionswechsel)</label>
+          <input type="number" class="form-control form-control-sm" min="0" max="3650"
+                 x-model.number="form.interval_days">
+        </div>
+      </div>
+
+      <label class="form-label small">Text der Nutzungsbedingungen</label>
+      <textarea class="form-control font-monospace" rows="20" x-model="form.text"></textarea>
+      <p class="text-muted small mt-2">
+        Beim Speichern wird die Version automatisch aus dem Text-Hash neu berechnet.
+        Bei reinen Tippfehler-Korrekturen kannst du
+        <strong>„Trivial-Korrektur"</strong> aktivieren — dann bleibt die Version
+        unverändert und niemand wird zur erneuten Zustimmung gezwungen.
+      </p>
+
+      <div class="form-check mt-2">
+        <input class="form-check-input" type="checkbox" id="trivial" x-model="form.trivial">
+        <label class="form-check-label" for="trivial">
+          Trivial-Korrektur (kein Re-Trigger für User)
+        </label>
+      </div>
+
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary" @click="save()" :disabled="busy">
+          <span x-show="!busy"><i class="bi bi-save"></i> Speichern</span>
+          <span x-show="busy"><span class="spinner-border spinner-border-sm"></span> speichere…</span>
+        </button>
+        <button class="btn btn-outline-secondary" @click="resetToDefault()"
+                title="Editor mit dem Vorlage-Default überschreiben (noch nicht speichern)">
+          <i class="bi bi-arrow-counterclockwise"></i> Vorlage einfügen
+        </button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+function termsAdmin() {
+  return {
+    version: '',
+    last_updated_at: '',
+    form: { text: '', interval_days: 90, trivial: false },
+    saved: false,
+    error: '',
+    busy: false,
+
+    async load() {
+      try {
+        const r = await fetch('/api/v1/admin/legal/terms', { credentials: 'same-origin' });
+        const j = await r.json();
+        this.version = j.data.version;
+        this.last_updated_at = j.data.last_updated_at;
+        this.form.text = j.data.text;
+        this.form.interval_days = j.data.interval_days;
+      } catch (e) {
+        this.error = 'Konnte aktuelle Fassung nicht laden.';
+      }
+    },
+
+    formatDate(iso) {
+      if (!iso) return '—';
+      try { return new Date(iso).toLocaleString('de-DE'); }
+      catch (e) { return iso; }
+    },
+
+    csrf() {
+      return (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || ['', ''])[1];
+    },
+
+    async save() {
+      this.error = '';
+      this.saved = false;
+      this.busy = true;
+      try {
+        const r = await fetch('/api/v1/admin/legal/terms', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': decodeURIComponent(this.csrf()),
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            text: this.form.text,
+            interval_days: this.form.interval_days,
+            trivial: this.form.trivial,
+          }),
+        });
+        if (r.status === 204) {
+          this.saved = true;
+          this.form.trivial = false;
+          setTimeout(() => this.saved = false, 2500);
+          await this.load();
+        } else {
+          const j = await r.json().catch(() => ({}));
+          this.error = j.error?.message || 'Speichern fehlgeschlagen.';
+        }
+      } catch (e) {
+        this.error = 'Netzwerk-Fehler.';
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    resetToDefault() {
+      if (!confirm('Der Editor-Inhalt wird mit der Vorlage überschrieben. ' +
+                   'Speichern erfolgt erst nach einem Klick auf „Speichern". Fortfahren?')) return;
+      // Lazy: Default ist serverseitig im Seed; wir laden ihn frisch.
+      // Falls der Server schon einen anderen Text hat, brauchen wir
+      // hier einen separaten Default-Endpoint — bisher YAGNI.
+      this.form.text =
+'Nutzungsbedingungen für ' + ({{ app_name | tojson }}) + '\n\n' +
+'(Hier den Text aus dem Default einfügen — oder den vorherigen Text nutzen, ' +
+'der serverseitig gespeichert ist.)';
+    },
+  };
+}
+</script>
+{% endblock %}

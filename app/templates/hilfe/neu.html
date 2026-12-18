@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Was ist neu? — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+<main class="flex-grow-1 container py-4 help-doc" style="max-width: 820px;">
+  <p><a href="/hilfe/themen" class="small"><i class="bi bi-arrow-left"></i> Hilfethemen</a></p>
+  <h1 class="h3 mb-3"><i class="bi bi-stars"></i> Was ist neu?</h1>
+  {# Rundgang nur mit den neuen Schritten (static/js/tour.js); verschwindet,
+     sobald der Rundgang auf dem aktuellen Stand gesehen wurde. #}
+  {% set tour_uptodate = user.tour_seen_version is not none and user.tour_seen_version >= (tour_version or 1) %}
+  {% if not tour_uptodate %}
+  <div class="alert alert-primary d-flex flex-wrap align-items-center gap-2" data-hs="neu-rundgang">
+    <span class="me-auto"><i class="bi bi-signpost-2"></i> Seit deinem letzten Rundgang ist im Dashboard etwas dazugekommen.</span>
+    <a class="btn btn-primary btn-sm" href="/dashboard?tour=new" data-tour-start="new">Neues im Rundgang zeigen</a>
+  </div>
+  {% endif %}
+  {% for date, parts in news %}
+  <section class="mb-4">
+    <h2 class="h5">{{ date }}</h2>
+    {% for name, html in parts %}
+    {% if parts|length > 1 %}<h3 class="h6 text-muted">{{ name }}</h3>{% endif %}
+    {{ html|safe }}
+    {% endfor %}
+  </section>
+  {% else %}
+  <p class="text-muted">Noch keine Einträge.</p>
+  {% endfor %}
+</main>
+{% endblock %}

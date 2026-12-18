@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>{{ subject }}</title>
+</head>
+<body style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; color: #222; line-height: 1.5; max-width: 640px; margin: 0 auto; padding: 1.5em;">
+  <h2 style="color: #dc3545; margin-top: 0;">{{ subject }}</h2>
+
+  <p>Hallo {{ first_name or "zusammen" }},</p>
+
+  {% if kind == "locked" %}
+  <p>
+    dein Konto in {{ app_name }} galt bis {{ valid_until }} und ist jetzt gesperrt.
+    Deine Seiten und Freigaben sind nicht mehr erreichbar.
+  </p>
+  {% elif kind == "final" %}
+  <p>
+    dein Konto in {{ app_name }} ist abgelaufen, und du hast noch keine Sicherung
+    heruntergeladen. Das ist die letzte Erinnerung.
+  </p>
+  {% else %}
+  <p>
+    dein Konto in {{ app_name }} ist abgelaufen, und du hast noch keine Sicherung
+    heruntergeladen.
+  </p>
+  {% endif %}
+
+  <p>
+    Am <strong>{{ purge_date }}</strong>
+    ({% if days_left <= 0 %}heute{% elif days_left == 1 %}in 1 Tag{% else %}in {{ days_left }} Tagen{% endif %})
+    werden das Konto und alle Seiten endgültig gelöscht.
+  </p>
+
+  <p>
+    Melde dich vorher an und lade die Sicherung deiner Seiten herunter:
+    <a href="{{ login_url }}">{{ login_url }}</a>
+  </p>
+
+  <p>Wenn du die Seiten nicht mehr brauchst, musst du nichts tun.</p>
+
+  {% if note %}
+  <p style="white-space: pre-line; background: #f6f6f6; padding: 0.75em 1em; border-radius: 6px;">{{ note }}</p>
+  {% endif %}
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 2em 0 1em;">
+  <p style="color: #888; font-size: 0.85em;">
+    Diese Erinnerung kommt alle 30 Tage, bis du die Sicherung heruntergeladen hast
+    oder das Konto gelöscht ist.
+  </p>
+</body>
+</html>

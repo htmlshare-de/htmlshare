@@ -1,0 +1,71 @@
+# Variante A: eingebauter Caddy mit Zertifikaten von Let's Encrypt.
+# Anleitung: docs/selfhosting/02-tls-und-proxy.md.
+#
+# Einbinden in der .env (ein externer Reverse Proxy entfällt dann):
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.caddy.yml
+#   SHARE_HOST=share.example.org
+#   PAGES_HOST=pages.example.org
+#   ACME_EMAIL=admin@example.org      # optional, für Hinweise von Let's Encrypt
+#
+# Voraussetzungen: Beide DNS-Einträge zeigen auf diesen Host, und die Ports 80
+# und 443 sind von außen erreichbar (Port 80 für die HTTP-Challenge).
+#
+# Caddy reicht den Host-Header unverändert an die App weiter und setzt
+# X-Forwarded-For und X-Forwarded-Proto. Die App glaubt diese Header nur von
+# Caddys fester Adresse im Netz `edge` (TRUSTED_PROXIES unten).
+# X-Forwarded-Host wertet die App nicht aus (services/hosts.py).
+
+services:
+  app:
+    environment:
+      # Genau die Adresse von Caddy in `edge`; der Wert aus der .env gilt mit
+      # dieser Datei nicht.
+      TRUSTED_PROXIES: 10.250.40.2
+    # Von außen nur noch über Caddy. Am Host bleibt 127.0.0.1:APP_PORT für den
+    # Healthcheck von scripts/deploy.sh.
+    ports: !override
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    networks:
+      edge:
+        # Feste Adresse auch für die App: Sonst nimmt Docker beim Start die
+        # erste freie, und das kann die von Caddy sein.
+        ipv4_address: 10.250.40.3
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    container_name: ${COMPOSE_PROJECT_NAME}-caddy
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      SHARE_HOST: ${SHARE_HOST:?SHARE_HOST fehlt in der .env (Variante A)}
+      PAGES_HOST: ${PAGES_HOST:?PAGES_HOST fehlt in der .env (Variante A)}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    networks:
+      edge:
+        ipv4_address: 10.250.40.2
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Zertifikate und Schlüssel von Let's Encrypt: nicht löschen, sonst
+      # holt Caddy neue und stößt an die Grenzen von Let's Encrypt.
+      - caddy-data:/data
+      - caddy-config:/config
+
+networks:
+  # Nur caddy <-> app. Datenbank und Renderer hängen nicht daran.
+  # Kollidiert das Subnetz mit einem Netz am Host, beide Adressen oben und
+  # das Subnetz hier gemeinsam ändern.
+  edge:
+    ipam:
+      config:
+        - subnet: 10.250.40.0/24
+
+volumes:
+  caddy-data:
+  caddy-config:

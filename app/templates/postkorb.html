@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Postkorb — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container-fluid py-3" style="max-width: 1100px;" x-data="postkorb()" x-init="init()">
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <h1 class="h3 mb-0 me-auto"><i class="bi bi-inbox"></i> Postkorb</h1>
+    <a href="/dashboard" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Zurück zum Dashboard
+    </a>
+  </div>
+
+  {% if not transfers_enabled %}
+  <div class="alert alert-secondary">
+    <i class="bi bi-slash-circle"></i>
+    Das Senden an Kolleg:innen ist auf diesem System ausgeschaltet.
+  </div>
+  {% else %}
+
+  <ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+      <button class="nav-link" :class="tab === 'inbox' ? 'active' : ''" @click="tab = 'inbox'">
+        <i class="bi bi-inbox"></i> Eingang
+        <span class="badge rounded-pill text-bg-primary ms-1" x-show="pendingCount > 0" x-text="pendingCount"></span>
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" :class="tab === 'sent' ? 'active' : ''" @click="tab = 'sent'">
+        <i class="bi bi-send"></i> Gesendet
+        <span class="badge rounded-pill text-bg-secondary ms-1" x-show="sentPendingCount > 0"
+              x-text="sentPendingCount + ' offen'" title="Noch nicht abgeholt — zurückziehbar"></span>
+      </button>
+    </li>
+  </ul>
+
+  {# d-flex nur im inneren Wrapper — sonst überschreibt Bootstraps !important Alpines display:none. #}
+  <div class="alert alert-success" x-show="flash" x-cloak style="display:none;">
+    <div class="d-flex align-items-start gap-2">
+      <i class="bi bi-check-circle mt-1"></i>
+      <div class="me-auto" x-text="flash"></div>
+      <a href="/dashboard" class="btn btn-sm btn-success" x-show="flashLink">Im Dashboard ansehen</a>
+      <button type="button" class="btn-close" @click="flash = ''"></button>
+    </div>
+  </div>
+  {# Links zwischen den übernommenen Seiten #}
+  <div class="alert alert-info" x-show="relink" x-cloak style="display:none;" data-testid="relink-hint">
+    <template x-if="relink">
+      <div>
+        <template x-if="!relink.result && !relink.later">
+          <div>
+            <h2 class="h6 mb-2"><i class="bi bi-link"></i> Links zwischen den Seiten reparieren?</h2>
+            <p class="mb-2">
+              In den übernommenen Seiten zeigen <strong x-text="relink.links.repairable + (relink.links.repairable === 1 ? ' Link' : ' Links')"></strong>
+              noch auf die Seiten von <strong x-text="relink.sender"></strong>.
+              Wenn <span x-text="relink.sender"></span> diese Seiten ändert oder löscht, landen deine Schüler:innen dort oder auf „Seite nicht gefunden“.
+            </p>
+            <p class="mb-2">
+              Beim Reparieren zeigen die Links auf deine eigenen Kopien. Jede betroffene Seite bekommt dafür eine neue Version — das Original bleibt unter „Versionen“ erhalten.
+            </p>
+            <p class="mb-2 small" x-show="relink.links.external > 0"
+               x-text="relink.links.external + (relink.links.external === 1 ? ' Link zeigt' : ' Links zeigen') + ' auf Seiten, die nicht mitgeschickt wurden — die bleiben unverändert.'"></p>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-primary" :disabled="relink.busy" @click="repairLinks()">
+                <span class="spinner-border spinner-border-sm" x-show="relink.busy"></span>
+                Links reparieren
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="relink.busy" @click="relink.later = true">Später</button>
+            </div>
+          </div>
+        </template>
+        <template x-if="relink.result">
+          <div class="d-flex align-items-start gap-2">
+            <div class="me-auto">
+              <div x-text="relink.result"></div>
+              <div class="small" x-show="relink.warn" x-text="relink.warn"></div>
+            </div>
+            <button type="button" class="btn-close" @click="relink = null"></button>
+          </div>
+        </template>
+        <template x-if="relink.later && !relink.result">
+          <div class="d-flex align-items-start gap-2">
+            <div class="me-auto">Du findest „Links reparieren“ jederzeit im ⋮-Menü der Seite oder des Ordners.</div>
+            <button type="button" class="btn-close" @click="relink = null"></button>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+  <div class="alert alert-danger" x-show="error" x-cloak style="display:none;" x-text="error"></div>
+
+  <div x-show="loading" class="text-muted py-4 text-center">
+    <span class="spinner-border spinner-border-sm"></span> Lädt …
+  </div>
+
+  {# ---------------- Eingang ---------------- #}
+  <div x-show="!loading && tab === 'inbox'" x-cloak>
+    <p class="text-muted small">
+      Kolleg:innen können dir Seiten und Ordner schicken. Beim <strong>Annehmen</strong>
+      bekommst du eine eigene Kopie, die du frei verändern kannst. Die Kopie hat einen
+      eigenen, öffentlichen Link, und das Original bleibt unberührt. Offene Sendungen verfallen nach Ablauf
+      der angezeigten Frist.
+    </p>
+
+    <div class="alert alert-light border" x-show="inbox.length === 0">
+      <i class="bi bi-inbox"></i> Keine offenen Sendungen.
+    </div>
+
+    <template x-for="t in inbox" :key="t.id">
+      <div class="card mb-3">
+        <div class="card-body">
+          <div class="d-flex flex-wrap align-items-start gap-2">
+            <div class="me-auto">
+              <h2 class="h5 mb-1">
+                <i class="bi" :class="t.folder_count ? 'bi-folder2' : 'bi-file-earmark-code'"></i>
+                <span x-text="t.title"></span>
+              </h2>
+              <div class="small text-muted">
+                von <strong x-text="t.sender.display_name"></strong>
+                · <span x-text="formatDate(t.created_at)"></span>
+                · <span x-text="summary(t)"></span>
+                · <span x-text="formatSize(t.size_bytes)"></span>
+              </div>
+              <div class="small text-muted">
+                <i class="bi bi-hourglass-split"></i> abrufbar bis <span x-text="formatDate(t.expires_at)"></span>
+              </div>
+            </div>
+          </div>
+
+          <blockquote class="border-start border-3 ps-3 my-3 small" style="white-space: pre-wrap;"
+                      x-show="t.note" x-text="t.note"></blockquote>
+
+          <button class="btn btn-link btn-sm p-0 mb-2" type="button" @click="toggleTree(t)">
+            <i class="bi" :class="trees[t.id] ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
+            Inhalt anzeigen
+          </button>
+          <div class="small border rounded p-2 mb-3 bg-body-tertiary" x-show="trees[t.id]">
+            <template x-for="row in (trees[t.id] || [])" :key="row.key">
+              <div :style="`padding-left: ${row.depth * 1.25}rem`">
+                <i class="bi" :class="row.type === 'folder' ? 'bi-folder2 text-warning' : (row.kind === 'video' ? 'bi-film text-danger' : 'bi-file-earmark-code text-primary')"></i>
+                <span x-text="row.name"></span>
+                <span class="text-muted" x-show="row.kind === 'video'">· Video</span>
+                <span class="text-muted" x-show="row.type === 'page' && row.size != null" x-text="'· ' + formatSize(row.size || 0)"></span>
+              </div>
+            </template>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <label class="small text-muted" :for="`target-${t.id}`">Ablegen in</label>
+            <select class="form-select form-select-sm" style="width:auto; max-width: 100%;" :id="`target-${t.id}`"
+                    x-model="targets[t.id]">
+              <option value="">— Oberste Ebene —</option>
+              <template x-for="f in folderOptions" :key="f.id">
+                <option :value="String(f.id)" x-text="f.label"></option>
+              </template>
+            </select>
+            <button class="btn btn-sm btn-success" :disabled="busy === t.id" @click="accept(t)">
+              <span class="spinner-border spinner-border-sm" x-show="busy === t.id"></span>
+              <i class="bi bi-check-lg" x-show="busy !== t.id"></i> Annehmen
+            </button>
+            <button class="btn btn-sm btn-outline-danger" :disabled="busy === t.id" @click="decline(t)">
+              <i class="bi bi-x-lg"></i> Ablehnen
+            </button>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <details class="mt-4" x-show="history.length > 0">
+      <summary class="text-muted small">Erledigte Sendungen (<span x-text="history.length"></span>)</summary>
+      <table class="table table-sm small mt-2 align-middle">
+        <tbody>
+          <template x-for="t in history" :key="t.id">
+            <tr>
+              <td x-text="t.title"></td>
+              <td class="text-muted" x-text="t.sender.display_name"></td>
+              <td class="text-muted" x-text="formatDate(t.created_at)"></td>
+              <td class="text-end"><span class="badge" :class="statusClass(t.status)" x-text="statusLabel(t.status)"></span></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </details>
+  </div>
+
+  {# ---------------- Gesendet ---------------- #}
+  <div x-show="!loading && tab === 'sent'" x-cloak>
+    <p class="text-muted small">
+      Im Dashboard über das Menü einer Seite oder eines Ordners
+      (<i class="bi bi-three-dots-vertical"></i> → <em>An Kolleg:in senden</em>) oder für eine
+      Mehrfachauswahl verschickst du Material. Solange eine Sendung offen ist, kannst du sie
+      zurückziehen.
+    </p>
+    <div class="alert alert-light border" x-show="sent.length === 0">
+      <i class="bi bi-send"></i> Du hast noch nichts gesendet.
+    </div>
+    <div class="card" x-show="sent.length > 0">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+          <thead>
+            <tr>
+              <th>Element</th>
+              <th>An</th>
+              <th class="d-mobile-hide">Gesendet</th>
+              <th>Status</th>
+              <th class="text-end" style="width:1%">&nbsp;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="t in sent" :key="t.id">
+              <tr>
+                <td>
+                  <span x-text="t.title"></span>
+                  <div class="small text-muted" x-text="summary(t)"></div>
+                </td>
+                <td x-text="t.recipient.display_name"></td>
+                <td class="d-mobile-hide small text-muted" x-text="formatDate(t.created_at)"></td>
+                <td><span class="badge" :class="statusClass(t.status)" x-text="statusLabel(t.status)"></span></td>
+                <td class="text-end text-nowrap">
+                  <button class="btn btn-sm btn-outline-secondary" x-show="t.status === 'pending'"
+                          :disabled="busy === t.id" @click="withdraw(t)">
+                    <i class="bi bi-arrow-counterclockwise"></i> Zurückziehen
+                  </button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</main>
+
+<script src="/static/js/postkorb.js"></script>
+{% endblock %}

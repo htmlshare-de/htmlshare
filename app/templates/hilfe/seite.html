@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ page.title }} — Hilfe — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+<main class="flex-grow-1 container py-4">
+  <nav aria-label="Brotkrumen">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="/hilfe/themen">Hilfethemen</a></li>
+      <li class="breadcrumb-item"><a href="/hilfe/themen#{{ page.area }}">{{ area_name }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ page.title }}</li>
+    </ol>
+  </nav>
+  <div class="row g-4">
+    <article class="col-lg-8 help-doc" data-hs="hilfe-seite">
+      <h1 class="h3 mb-3">{{ page.title }}
+        {% if page.superadmin_only %}<span class="badge text-bg-secondary align-middle fs-6">nur Superadmin</span>{% endif %}
+      </h1>
+      {% if video %}
+      <div class="card mb-3" data-hs="hilfe-seite-video">
+        <div class="card-body">
+          <h2 class="h5 mt-0"><i class="bi bi-play-btn"></i> Video: {{ video.title or (app_name ~ " kurz erklärt") }}</h2>
+          {% with base = "/hilfe/videos" %}{% include "hilfe/_video.html" %}{% endwith %}
+        </div>
+      </div>
+      {% endif %}
+      {# Vertrauenswürdig: gerendert aus docs/hilfe im Repo, rohes HTML ist aus. #}
+      {{ page.html|safe }}
+      {% if page.updated %}<p class="small text-muted mt-4">Stand: {{ page.updated }}</p>{% endif %}
+    </article>
+    <aside class="col-lg-4">
+      <div class="list-group list-group-flush small help-toc">
+        <div class="list-group-item fw-semibold">{{ area_name }}</div>
+        {% for p in siblings %}
+        <a class="list-group-item list-group-item-action{{ ' active' if p.slug == page.slug }}" href="{{ p.url }}"
+           {% if p.slug == page.slug %}aria-current="page"{% endif %}>{{ p.title }}</a>
+        {% endfor %}
+      </div>
+    </aside>
+  </div>
+</main>
+{% endblock %}

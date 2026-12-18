@@ -1,0 +1,56 @@
+name: Fehler
+description: Etwas funktioniert nicht wie beschrieben.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Meldung. Bitte **keine Daten von Schüler:innen, Lehrkräften oder Schulen**
+        (Namen, Mailadressen, Inhalte von Seiten) und keine Passwörter oder Tokens.
+        Sicherheitslücken bitte nicht hier, sondern vertraulich (siehe SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Aus `/healthz` der Instanz oder `git describe --tags`.
+      placeholder: "0.39.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: rolle
+    attributes:
+      label: Wer ist betroffen?
+      options:
+        - Schüler:innen (ohne Konto)
+        - Lehrkraft
+        - Admin
+        - Superadmin
+        - Betrieb (Installation, Update, Server)
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. Dashboard öffnen
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: erwartet
+    attributes:
+      label: Was hast du erwartet, was ist passiert?
+    validations:
+      required: true
+  - type: textarea
+    id: umgebung
+    attributes:
+      label: Umgebung
+      description: Browser und Gerät; beim Betrieb Variante (A, B, C), Docker- und Compose-Version.
+  - type: textarea
+    id: protokoll
+    attributes:
+      label: Protokoll
+      description: Die passenden Zeilen aus `docker compose logs --tail 80 app`, ohne Adressen und Tokens.
+      render: text

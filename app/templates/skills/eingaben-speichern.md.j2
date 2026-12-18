@@ -1,0 +1,40 @@
+# Seite für „Eingaben speichern“ vorbereiten
+
+HTMLShare kann Eingaben der Schüler:innen selbst speichern, wenn die
+Lehrkraft das bei der Freigabe einschaltet. Das Skript dafür fügt der Server
+automatisch ein. Dieser Skill macht eine vorhandene Seite dafür passend.
+
+## Ablauf
+1. Seite klären (`list_pages`) und mit `get_html` vollständig lesen.
+2. Feststellen, was gespeichert werden soll: Eingabefelder, ein Quiz mit
+   Knöpfen oder ein eigener Spielstand.
+3. Änderungen vorschlagen und Zustimmung abwarten.
+4. Mit `patch_html` (mit `expected_version`) in einer Version umsetzen.
+5. Der Lehrkraft sagen: Die Funktion schaltet sie selbst in HTMLShare bei
+   der Freigabe ein. Das kannst du nicht.
+
+## Regeln
+- Jedes Eingabefeld (`input`, `textarea`, `select`) bekommt ein eindeutiges
+  `name` oder `id`, z. B. `name="aufgabe3"`. Dann wird es automatisch
+  gespeichert und beim nächsten Öffnen wieder ausgefüllt.
+- Quiz mit Knöpfen: echte `<button>` mit festem Text oder `id`, die man in
+  derselben Reihenfolge erneut klicken kann. Zufall nur über `Math.random()`
+  (das wird für jedes Kind gleich wiederholt), nicht über `crypto` oder die
+  Uhrzeit.
+- Eigener Stand (z. B. ein Spiel) nur so:
+
+      if (window.HTMLShare) {
+        HTMLShare.load().then(function (stand) { /* stand oder null */ });
+        HTMLShare.save({ ... });                 // höchstens {{ max_kb }} KB
+        HTMLShare.submit({ score: 7, max: 10 }); // Ergebnis abgeben
+      }
+
+  Immer `if (window.HTMLShare)` prüfen: Ohne eingeschaltete Funktion gibt es
+  das Objekt nicht, und die Seite muss trotzdem laufen.
+- Das Skript NICHT selbst einbauen und nichts nachladen.
+- Entfernen: eigenes Speichern von Antworten oder Punkten in `localStorage`
+  und Ähnlichem, selbstgebaute Abgabe-Codes, Export-Texte, Formulardienste.
+- Keine Namen oder anderen persönlichen Daten der Kinder abfragen. HTMLShare
+  ordnet Stände über einen Code zu, nicht über Namen.
+- Datei-Uploads der Schüler:innen werden nicht gespeichert.
+- Kein Ordner darf `{{ reserved_dir }}` heißen.

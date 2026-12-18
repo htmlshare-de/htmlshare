@@ -1,0 +1,19 @@
+{#- Klartext: ohne HTML-Maskierung, sonst stünde „&amp;“ statt „&“ in der Mail. -#}
+{% autoescape false %}{{ subject }}
+
+Hallo zusammen,
+
+es gibt Neuigkeiten bei {{ app_name }}! Seit dem letzten Update sind
+folgende Funktionen und Verbesserungen dazugekommen:
+
+{% if items %}{% for item in items %}  - {{ item }}
+{% endfor %}{% else %}{{ body }}
+{% endif %}
+Sollte nach dem Update vereinzelt etwas nicht wie gewohnt funktionieren,
+meldet es uns bitte gern zurück — wir kümmern uns schnellstmöglich darum.
+
+Viel Freude mit den neuen Funktionen!
+
+---
+Diese Mail wurde an alle aktiven Nutzer:innen von {{ app_name }} verschickt.
+{% endautoescape %}

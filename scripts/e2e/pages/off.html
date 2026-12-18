@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Klicks abgeschaltet</title>
+<meta name="htmlshare-clicks" content="off"></head>
+<body>
+<h1>Seite ohne Mitschreiben</h1>
+<p>Stand: <span id="n">0</span></p>
+<button id="plus">Eins mehr</button>
+<script>
+let n = 0;
+document.getElementById("plus").onclick = () => { n++; document.getElementById("n").textContent = n; };
+</script>
+</body></html>

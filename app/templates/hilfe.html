@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Hilfe — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+{# Textfassung des Rundgangs. Die Schritte kommen aus services/tour.py —
+   dieselbe Quelle wie der Rundgang im Dashboard. Beschrieben ist alles,
+   wofür das Konto das Recht hat; was erst im Expertenmodus erscheint, trägt
+   den Zusatz „im Expertenmodus“. #}
+{% macro expert_badge(key) -%}
+  {%- if key and key in expert_visible and not show(key) -%}
+  <span class="badge text-bg-light border ms-1 align-middle" data-hs="expert-badge">im Expertenmodus</span>
+  {%- endif -%}
+{%- endmacro %}
+<main class="container py-4" style="max-width: 720px;">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+    <h1 class="h3 mb-0 me-auto"><i class="bi bi-question-circle"></i> Anleitung</h1>
+    <a class="btn btn-primary" href="/dashboard?tour=full">
+      <i class="bi bi-signpost-2"></i> Rundgang starten
+    </a>
+  </div>
+
+  <p class="text-muted">
+    So findest du dich im Dashboard zurecht. Dasselbe zeigt dir der Rundgang
+    direkt an der Oberfläche. Ausführliche Anleitungen mit Bildern stehen unter
+    <a href="/hilfe/themen">Alle Hilfethemen</a>.
+  </p>
+
+  <div class="card mb-4" id="hilfe-modus" data-hs="hilfe-ui-mode">
+    <div class="card-body">
+      <h2 class="h5"><i class="bi bi-toggles"></i> Standard- und Expertenmodus</h2>
+      <p>
+        Neue Konten starten im <strong>Standardmodus</strong>. Er zeigt nur die wichtigsten
+        Funktionen, damit der Einstieg leichter fällt. Im <strong>Expertenmodus</strong> kommen
+        weitere dazu{% if ui_expert_examples %}, zum Beispiel {{ ui_expert_examples }}{% endif %},
+        soweit sie für dein Konto freigeschaltet sind.
+      </p>
+      <p>
+        Du schaltest den Expertenmodus oben rechts im Konto-Menü ein und aus. Die Wahl
+        bleibt an deinem Konto gespeichert, auch auf anderen Geräten.
+      </p>
+      <p class="mb-0">
+        Der Modus ändert nur, was du siehst, nicht was du darfst. Was schon da ist, bleibt
+        sichtbar, etwa Seiten, Ordner und Freigaben, die du schon angelegt hast.
+        Du bist gerade im
+        <strong data-hs="hilfe-ui-mode-current">{{ "Expertenmodus" if ui_mode == "expert" else "Standardmodus" }}</strong>.
+      </p>
+    </div>
+  </div>
+
+  <ol class="list-group list-group-numbered">
+    {% for s in steps %}
+    <li class="list-group-item d-flex gap-2" id="hilfe-{{ s.id }}">
+      <div>
+        <h2 class="h6 mb-1 d-inline">{{ s.title }}</h2>{{ expert_badge(s.ui) }}
+        <p class="mb-0 mt-1">{{ s.text }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+
+  {% if "ui.ki_prompt" in expert_visible %}
+  <h2 class="h5 mt-4" id="hilfe-ki-prompt"><i class="bi bi-robot"></i> Seiten von einer KI bauen lassen{{ expert_badge("ui.ki_prompt") }}</h2>
+  <p>
+    Gib der KI zuerst den <a href="/hilfe/ki-prompt">KI-Prompt</a>. Dann kennt sie
+    die Regeln von {{ app_name }} (eine Datei, kein Server-Code, alles lokal) und
+    baut keine Seite, die hier nicht funktioniert.
+  </p>
+  {% endif %}
+
+  {% if expiry_reminders_enabled %}
+  <h2 class="h5 mt-4" id="hilfe-ablauf-erinnerung"><i class="bi bi-hourglass-split"></i> Bevor Freigaben ablaufen</h2>
+  <p>
+    Freigaben laufen standardmäßig nach einem Jahr ab. {{ expiry_reminder_days }}&nbsp;Tag{% if expiry_reminder_days != 1 %}e{% endif %}
+    vorher schickt dir {{ app_name }} morgens eine E-Mail mit allen öffentlichen Freigaben
+    und API-Tokens, die bald ablaufen. Der Link darin führt zu den
+    <a href="/freigaben">Freigaben</a>; dort verlängert „+1&nbsp;Jahr“ den Link.
+    Die Mail lässt sich im <a href="/profil">Profil</a> unter „Benachrichtigungen“ abschalten.
+  </p>
+  {% endif %}
+
+  {% if backups_enabled %}
+  <h2 class="h5 mt-4" id="hilfe-sicherung"><i class="bi bi-archive"></i> Sicherung des eigenen Kontos{{ expert_badge("ui.backups") }}</h2>
+  <p>
+    Im <a href="/profil#sicherung">Profil</a> erstellt „Sicherung erstellen“ eine ZIP-Datei mit
+    allen Seiten (jeweils die aktive Version), Ordnern, Tags, Freigaben und Profil-Einstellungen.
+    Statistiken und API-Tokens sind nie dabei.
+  </p>
+  <p data-hs="hilfe-backup-extras">
+    Mit dem Häkchen „Ältere Versionen“ kommen auch die früheren Versionen jeder Seite mit;
+    beim Einspielen behalten sie ihre Nummern, und die aktive Version bleibt die aktive.
+    Erlaubt diese Instanz mehr Versionen je Seite nicht, entfallen die ältesten.
+    {% if backup_responses_allowed %}
+    Mit dem Häkchen „Eingaben der Schüler:innen“ kommen die gespeicherten Stände deiner
+    Freigaben mit. Die Datei enthält dann personenbezogene Daten der Schüler:innen: Gib sie
+    nicht weiter. Eine solche Sicherung lädst du nur nach der Anmeldung herunter, nie über einen
+    Link aus einer Mail. Ist das Speichern von Eingaben am Ziel aus oder sind Stände älter als
+    die Aufbewahrungsfrist dort, werden sie nicht übernommen; die Vorschau nennt die Zahl.
+    {% else %}
+    Eingaben der Schüler:innen sind nicht dabei.
+    {% endif %}
+    Beide Häkchen machen die Datei größer; das Formular zeigt vorher eine Schätzung. Bei der
+    automatischen Sicherung gibt es ein eigenes Häkchen für ältere Versionen; Eingaben enthält
+    sie nie.
+  </p>
+  <p>
+    Die Sicherung entsteht im Hintergrund und liegt danach {{ backup_retention_days }}&nbsp;Tag{% if backup_retention_days != 1 %}e{% endif %}
+    zum Herunterladen bereit. Bewahre die Datei sorgfältig auf: Sie enthält auch die
+    Passwort-Prüfwerte deiner Freigaben.
+  </p>
+  <p>
+    „Sicherung einspielen“ im selben Abschnitt lädt eine solche Datei hoch, auch von einer
+    anderen Instanz. Eine Vorschau zeigt vorher Seiten, Speicherbedarf und welche Freigaben
+    ihre Adresse behalten. Eingespielt wird in einen neuen Ordner „Wiederhergestellt am …“ —
+    in ein Konto ohne Seiten auf Wunsch auch direkt. Vorhandenes wird nie überschrieben.
+    Danach gibt es eine Liste „alter Link → neuer Link“ als CSV. Im Dashboard-Import wird
+    eine Sicherung abgewiesen.
+  </p>
+  <p data-hs="hilfe-backup-relink">
+    Verweisen deine Seiten aufeinander, zeigen diese Links nach dem Einspielen oft noch auf
+    die alte Instanz oder auf alte Adressen. Das Ergebnis meldet dann „N Links zeigen noch auf
+    die alte Instanz“ und bietet „Links reparieren …“ an: Danach zeigen sie auf die neuen
+    Freigaben deiner Kopien, auch wenn eine Freigabe eine neue Adresse bekommen hat. Je
+    betroffener Seite entsteht dabei eine neue Version; nichts wird ohne deinen Klick geändert.
+  </p>
+  {% if autobackup_active %}
+  <p data-hs="hilfe-autobackup">
+    Mit dem Schalter „Automatische Sicherung“ im selben Abschnitt entsteht
+    {% if autobackup_interval_days == 1 %}jeden Tag{% else %}alle {{ autobackup_interval_days }}&nbsp;Tage{% endif %}
+    morgens von selbst eine neue Sicherung. Ist sie fertig, bekommst du — falls eingerichtet —
+    eine E-Mail mit einem Link ins Profil, und dein Konto-Menü zeigt rot „Sicherung abholen“,
+    bis du sie heruntergeladen hast.
+    {% if backup_mail_link %}
+    Die Mail enthält außerdem einen Download-Link, der ohne Anmeldung funktioniert. Er gilt
+    aus Sicherheitsgründen nur 24&nbsp;Stunden und nur für einen Download; leite die Mail
+    deshalb nicht weiter.
+    {% endif %}
+  </p>
+  {% endif %}
+  {% endif %}
+
+  <h2 class="h5 mt-4" id="hilfe-versionen"><i class="bi bi-clock-history"></i> Versionen</h2>
+  <p data-hs="hilfe-versionen-aufraeumen">
+    Jede neue Fassung einer Seite wird eine neue Version; unter „Versionen“ holst du ältere
+    zurück. Ältere Versionen zählen nicht zu deinem Speicherkontingent, belegen aber Platz auf
+    dem Server. Im <a href="/profil">Profil</a> löscht „Aufräumen …“ beim Speicherkontingent
+    alle älteren Versionen auf einmal; vorher siehst du, wie viel Platz das spart, und auf
+    Wunsch bleibt je Seite die letzte Vorversion. Das Löschen ist endgültig.
+  </p>
+
+  {% if privacy_check_enabled %}
+  <h2 class="h5 mt-4" id="hilfe-links-reparieren"><i class="bi bi-link"></i> Links zwischen Seiten nach dem Senden oder Importieren{% if not show("ui.transfers_send") %}{{ expert_badge("ui.export_import") }}{% endif %}</h2>
+  <p>
+    Wer Seiten über den <a href="/postkorb">Postkorb</a> annimmt oder ein Paket
+    (<code>.htmlshare.zip</code>) importiert, bekommt eigene Kopien mit neuen Links.
+    Verweisen die Seiten aufeinander, zeigen diese Verweise zunächst noch auf die
+    ursprünglichen Seiten. {{ app_name }} meldet das direkt nach dem Annehmen bzw.
+    Importieren und bietet „Links reparieren“ an: Dann zeigen die Links auf deine
+    eigenen, öffentlich freigegebenen Kopien. Dasselbe gilt nach dem Einspielen einer
+    Sicherung im Profil.
+  </p>
+  <p>
+    Jede betroffene Seite bekommt dafür eine neue Version; das Original holst du unter
+    „Versionen“ jederzeit zurück. Wer zunächst „Später“ wählt, findet „Links reparieren“
+    im ⋮-Menü der Seite oder des Ordners. Links auf Seiten, die nicht mitgeschickt
+    wurden, Links auf Ordner (<code>/f/…</code>) und die Dateien von SCORM-Paketen
+    bleiben unverändert. Hat eine Zielseite keine öffentliche Freigabe, bleibt ihr Link
+    stehen, bis du sie freigibst und erneut reparierst.
+  </p>
+
+  <h2 class="h5 mt-4" id="hilfe-datenschutz-check"><i class="bi bi-shield-check"></i> Datenschutz-Check</h2>
+  <p>
+    Nach jedem Hochladen prüft {{ app_name }} deine Seite: Lädt sie Inhalte von
+    fremden Anbietern (z.&nbsp;B. Google Fonts, Bibliotheken von einem CDN,
+    YouTube oder Tracker)? Diese Anbieter erfahren beim Öffnen die IP-Adresse
+    der Schüler:innen. Außerdem meldet der Check fehlende Dateien aus dem ZIP
+    und sehr große eingebettete Bilder.
+  </p>
+  <ul>
+    <li>Gibt es Hinweise, erscheint unten rechts ein kurzer Bericht. Hochgeladen ist die Seite trotzdem.</li>
+    <li>Ein rotes Schild auf der Kachel heißt: Die Seite bindet einen Tracker ein
+      oder enthält vermutlich Material für Lehrkräfte.</li>
+    <li>Den Bericht jeder Version findest du unter „Versionen“ in der Spalte „Check“.</li>
+    <li>Der Check läuft auf dem Server, ruft selbst nichts ab und findet <em>mindestens</em>
+        die genannten Adressen. Wie du die Seite ganz lokal baust, steht im
+        <a href="/hilfe/ki-prompt">KI-Prompt</a>.</li>
+  </ul>
+  {% endif %}
+
+  {% if previews_enabled %}
+  <h2 class="h5 mt-4" id="hilfe-vorschaubilder-details"><i class="bi bi-image"></i> Mehr zu den Vorschaubildern{{ expert_badge("ui.previews") }}</h2>
+  <ul class="mb-0">
+    <li>Das Bild entsteht automatisch, meist wenige Sekunden nach dem Hochladen
+        oder einer neuen Version. Bis dahin zeigt die Kachel einen Platzhalter.</li>
+    <li>Die Vorschau siehst nur du in deinem Dashboard — auch bei privaten und
+        passwortgeschützten Seiten. Schüler:innen bekommen sie nie zu sehen.</li>
+    <li>Hast du unter „Eigenschaften“ ein eigenes Titelbild gesetzt, hat das Vorrang.</li>
+    <li>Fotografiert wird der Seitenanfang kurz nach dem Laden. Seiten mit
+        Ladeanimation oder Startbildschirm zeigen deshalb manchmal ein wenig
+        aussagekräftiges Bild — dann hilft ein eigenes Titelbild.</li>
+    <li>Mit dem Bild-Knopf neben der Sortierung blendest du alle Kachelbilder
+        aus oder wieder ein. Die Wahl gilt für dein Konto auf allen Geräten.</li>
+  </ul>
+  {% endif %}
+</main>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "hilfe/oeffentlich_basis.html" %}
+{% block title %}Diese Hilfeseite gibt es nicht — {{ app_name }}{% endblock %}
+{% block head_meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+{# Dieselbe Antwort für alles, was es in der öffentlichen Hilfe nicht gibt. #}
+<div class="mx-auto text-center py-5" style="max-width: 640px;" data-hs="hilfe-oeffentlich-fehlt">
+  <h1 class="h3 mb-3">Diese Hilfeseite gibt es nicht</h1>
+  <p class="text-muted">Vielleicht hat sich die Adresse geändert, oder die Seite ist an dieser Instanz nicht öffentlich.</p>
+  <p><a class="btn btn-primary" href="/info/hilfe"><i class="bi bi-life-preserver"></i> Zur Übersicht der Hilfe</a></p>
+</div>
+{% endblock %}

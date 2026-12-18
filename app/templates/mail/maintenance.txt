@@ -1,0 +1,21 @@
+{{ subject }}
+
+Hallo zusammen,
+
+{{ app_name }} wird für Wartungs- und Update-Arbeiten kurzzeitig nicht
+erreichbar sein. Bitte plant euch entsprechend ein.
+
+  Start: {{ window_start_local }}
+  Ende:  {{ window_end_local }}
+
+{% if note %}Zusätzliche Hinweise:
+{{ note }}
+
+{% endif %}WICHTIG nach dem Update: Es kann vereinzelt zu Fehlern kommen.
+Bitte meldet uns auftretende Probleme zurück — wir kümmern uns
+schnellstmöglich darum.
+
+Vielen Dank für eure Geduld!
+
+---
+Diese Mail wurde an alle aktiven Nutzer:innen von {{ app_name }} verschickt.

@@ -1,0 +1,127 @@
+# Tests bei jedem Pull Request und jedem Push auf main, dazu bei Pull
+# Requests die Prüfung auf Signed-off-by (DCO, siehe CONTRIBUTING.md).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # release.yml ruft die Tests vor dem Bauen der Images auf.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dco:
+    name: DCO (Signed-off-by in jedem Commit)
+    # Nur bei Pull Requests; beim Aufruf aus release.yml (Tag) entfällt sie.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Signed-off-by prüfen
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          fehlt=0
+          for c in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            autor=$(git log -1 --format='%an <%ae>' "$c")
+            if ! git log -1 --format=%B "$c" | grep -qiF "Signed-off-by: $autor"; then
+              echo "::error::$(git log -1 --format='%h %s' "$c"): Signed-off-by: $autor fehlt"
+              fehlt=1
+            fi
+          done
+          if [ "$fehlt" != 0 ]; then
+            echo "Nachholen: git rebase --signoff main, dann git push --force-with-lease (CONTRIBUTING.md)"
+            exit 1
+          fi
+
+  app:
+    name: App (pytest, Postgres 16)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: htmlshare
+          POSTGRES_PASSWORD: htmlshare-ci
+          POSTGRES_DB: htmlshare
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U htmlshare"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # conftest.py legt daneben die Datenbank htmlshare_test an.
+      DATABASE_URL: postgresql+psycopg://htmlshare:htmlshare-ci@localhost:5432/htmlshare
+      APP_SECRET: ci-only-app-secret-not-for-production
+      PREVIEWS_ENABLED: "false"
+      # Im Image liegt das unter /app/uploads; auf dem Runner gibt es /app nicht.
+      UPLOAD_ROOT: /tmp/htmlshare-uploads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Abhängigkeiten
+        run: pip install -r requirements.txt
+      - name: Vendor-Bundle
+        # Bootstrap, htmx, Alpine … sind nicht eingecheckt; das Dockerfile
+        # holt sie beim Bauen genauso.
+        run: bash scripts/fetch-vendor.sh
+      - name: Schlüssel für diesen Lauf
+        # 32 Byte als 64 Hex-Zeichen, wie in der .env der Instanzen.
+        run: echo "ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: pytest
+        run: python -m pytest -q -p no:cacheprovider
+
+  deploy-scripts:
+    name: Deploy-Skripte (sh, git, ssh-keygen)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Abhängigkeiten
+        run: |
+          sudo apt-get install -y -q jq
+          pip install pytest==8.3.3 pytest-asyncio==0.24.0
+      - name: pytest
+        # Echtes git und ssh-keygen, docker/curl als Attrappen (deploy/tests/fakebin).
+        run: python -m pytest -q -p no:cacheprovider deploy/tests
+
+  renderer:
+    name: Renderer (pytest, Chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Dasselbe Basis-Image wie renderer/Dockerfile.
+    container: mcr.microsoft.com/playwright/python:v1.63.0-noble
+    env:
+      PIP_BREAK_SYSTEM_PACKAGES: "1"
+      # Container-Jobs laufen als root, und Chromium startet als root nicht
+      # mit Sandbox. Die Sandbox selbst (pwuser, seccomp-Profil) prüft
+      # dieser Lauf deshalb nicht, nur Rendern und Netzfilter.
+      CHROMIUM_SANDBOX: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Abhängigkeiten
+        run: pip install -r renderer/requirements.txt
+      - name: pytest
+        working-directory: renderer
+        run: python -m pytest -q -p no:cacheprovider tests

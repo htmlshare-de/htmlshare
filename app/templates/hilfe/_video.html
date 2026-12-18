@@ -1,0 +1,12 @@
+{# Player für ein Erklärvideo. ``base`` = Adresse der Dateien ohne Dateinamen. #}
+<video class="w-100 rounded border bg-black" controls preload="metadata" playsinline
+       {% if video.has_poster %}poster="{{ base }}/{{ video.name }}-poster.jpg"{% endif %}>
+  <source src="{{ base }}/{{ video.name }}.mp4" type="video/mp4">
+  {% if video.has_captions %}
+  <track kind="captions" srclang="de" label="Deutsch" src="{{ base }}/{{ video.name }}.de.vtt" default>
+  {% endif %}
+  Dein Browser kann das Video nicht abspielen.
+</video>
+{% if video.ai_voice %}
+<p class="small text-muted mt-1 mb-0" data-hs="video-ki-stimme"><i class="bi bi-robot"></i> Die Sprecherstimme ist KI-generiert.</p>
+{% endif %}

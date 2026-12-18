@@ -1,0 +1,58 @@
+# Video ablegen und in eine Seite einbetten
+
+Auf dieser Instanz kann die Lehrkraft kurze Videos als `.mp4` (höchstens
+{{ video_max_mb }} MB) ablegen. Ein Video ist eine eigene Seite der Art
+`video`. Eine Lernseite zeigt es mit einer Zeile HTML. Das Video liegt auf
+HTMLShare, nicht bei einem Videodienst.
+
+## Schon abgelegtes Video einbetten
+1. `list_pages` mit `kind: "video"` zeigt die Videos der Lehrkraft. Bei
+   mehreren Treffern nachfragen, welches gemeint ist.
+2. Lies `embed_state`:
+   - `ok`: `embed_url` ist die Adresse zum Einbetten.
+   - `private`: Das Video hat keine öffentliche Freigabe.
+   - `password`: Die Freigabe hat ein Passwort.
+   Bei `private` und `password` lädt ein eingebettetes Video nicht. Du kannst
+   Freigaben nicht ändern. Bitte die Lehrkraft, die Freigabe des Videos im
+   Dashboard öffentlich und ohne Passwort zu stellen, und lies dann neu.
+3. Setze diese Zeile in die Seite, mit der Adresse aus `embed_url`:
+
+   `<video src="EMBED_URL" controls preload="metadata" style="max-width:100%"></video>`
+
+   `preload="metadata"` nicht weglassen: Sonst lädt jedes Gerät der Klasse
+   das ganze Video schon beim Öffnen der Seite.
+4. Neue Seite: `publish_html`. Bestehende Seite: erst `get_html`, dann
+   `patch_html` (siehe `seite-veroeffentlichen`).
+
+## Neues Video ablegen
+Ein Video lässt sich nicht als Text übergeben. Es geht an dir vorbei zum
+Server:
+1. `video_upload_link` mit `title`. Setze `is_public: true` nur, wenn die
+   Lehrkraft das ausdrücklich will. Ohne öffentliche Freigabe lässt sich das
+   Video nicht einbetten; sag ihr das vorher.
+2. Das Ergebnis nennt `upload_url`. Die Adresse gilt 15 Minuten und für genau
+   eine Datei.
+   - Hast du eine Kommandozeile und die Datei: schick sie mit dem `curl` aus
+     dem Ergebnis dorthin. Die Antwort nennt `page_id`, `embed_url` und
+     `embed_state`.
+   - Sonst: Gib der Lehrkraft die Adresse. Sie öffnet sie im Browser und
+     wählt die Datei. Warte, bis sie sagt, dass es geklappt hat.
+3. Prüfe mit `list_pages` und `kind: "video"`, ob das Video da ist, und mach
+   mit dem Einbetten weiter.
+
+## Fehler
+- `VIDEO_TOO_LARGE`: Das Video ist größer als {{ video_max_mb }} MB. Die
+  Lehrkraft muss es kürzen oder kleiner speichern (720p, stärker komprimiert).
+- `VIDEO_INVALID`: keine `.mp4`. iPad-Aufnahmen sind `.mov` und müssen erst
+  als MP4 exportiert werden (H.264 und AAC laufen überall).
+- `QUOTA_EXCEEDED`: Der Speicherplatz des Kontos reicht nicht.
+- `UPLOAD_LINK_GONE`: Die Adresse ist abgelaufen oder benutzt. Neue holen.
+
+## Grenzen
+- Die Hochlade-Adresse nur der Lehrkraft geben, nirgends sonst hinschreiben.
+- Sind Personen im Video zu sehen oder zu hören, braucht die Lehrkraft ihre
+  Einwilligung. Weise einmal darauf hin, bevor ein Video öffentlich wird.
+- Von einem Video bleibt nur die aktuelle Fassung. Ersetzen geht nur im
+  Dashboard.
+- Bette nur Videos dieser Lehrkraft von `{{ pages_host }}` ein, keine
+  Videodienste.

@@ -1,0 +1,25 @@
+{{ subject }}
+
+Hallo zusammen,
+
+{{ actor_name }}{% if actor_email %} ({{ actor_email }}){% endif %} hat als Admin der Gruppe „{{ group_name }}“
+die Anmeldung über IServ geändert. Für diese Gruppe ist das freigegeben.
+
+Geändert:
+{% for change in changes %}- {{ change }}
+{% endfor %}
+{% if issuer_changed %}IServ-Adresse vorher: {{ old_issuer }}
+IServ-Adresse jetzt:  {{ new_issuer }}
+{% if unlinked %}Bei {{ unlinked }} Konto{% if unlinked != 1 %}en{% endif %} der Gruppe wurde die IServ-Verknüpfung gelöst.
+Sie entsteht beim nächsten Anmelden über den neuen IServ neu.
+{% endif %}
+{% endif %}{% if enabled_changed %}Die Anmeldung über diesen IServ ist jetzt {% if now_enabled %}eingeschaltet{% else %}ausgeschaltet{% endif %}.
+
+{% endif %}Wer die IServ-Adresse einer Gruppe festlegt, bestimmt, wer sich als
+Konto dieser Gruppe anmelden kann. Bitte prüfe kurz, ob die Adresse zur
+Schule gehört.
+{% if groups_url %}
+Zu den Gruppen: {{ groups_url }}
+{% endif %}
+Diese Mail geht an alle Superadmins von {{ app_name }}. Die Freigabe nimmst
+du unter Admin → Gruppen → IServ zurück.

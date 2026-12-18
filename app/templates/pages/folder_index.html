@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ folder.name }}</title>
+<link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.css">
+<link rel="stylesheet" href="/static/css/homelab.css">
+<style>
+  /* Schüler-DnD-Sortierung: visuelles Feedback für SortableJS */
+  #pageGrid > [data-page-id] { cursor: grab; touch-action: manipulation; }
+  #pageGrid > [data-page-id]:active { cursor: grabbing; }
+  #pageGrid .sortable-ghost { opacity: 0.35; }
+</style>
+</head>
+<body class="bg-body-tertiary d-flex flex-column min-vh-100">
+<main class="container py-4 flex-grow-1">
+
+  <header class="mb-4">
+    {% if breadcrumbs %}
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb small">
+        {% for b in breadcrumbs %}
+        <li class="breadcrumb-item">
+          {# Breadcrumb-Link nur sichtbar, wenn der Ordner selbst eine public Share hat — sonst plain Text #}
+          <span>{{ b.name }}</span>
+        </li>
+        {% endfor %}
+        <li class="breadcrumb-item active" aria-current="page">{{ folder.name }}</li>
+      </ol>
+    </nav>
+    {% endif %}
+    <h1 class="h3 d-flex align-items-center mb-1">
+      <i class="bi bi-folder2-open text-warning me-2"></i>{{ folder.name }}
+      {% if preview_mode %}
+        <span class="badge text-bg-secondary ms-2 align-middle">Vorschau (nur Owner)</span>
+      {% endif %}
+    </h1>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <p class="text-muted small mb-0 me-auto">
+        {{ page_links|length }} Seite{{ '' if page_links|length == 1 else 'n' }}{% if subfolder_links %},
+        {{ subfolder_links|length }} Unterordner{% endif %}
+      </p>
+      <button type="button" id="resetSortBtn" class="btn btn-sm btn-link text-muted text-decoration-none p-0" hidden>
+        <i class="bi bi-arrow-counterclockwise"></i> Reihenfolge zurücksetzen
+      </button>
+    </div>
+  </header>
+
+  {% if subfolder_links %}
+  <div class="row g-3 mb-4" data-hl-rise>
+    {% for sub_folder, sub_share in subfolder_links %}
+    <div class="col-12 col-md-6 col-xl-4">
+      {% if sub_share %}
+        <a href="/f/{{ sub_share.custom_slug or sub_share.slug }}"
+           class="card h-100 text-decoration-none border-warning-subtle hl-tile" data-kind="folder">
+      {% else %}
+        <a href="/preview/f/{{ sub_folder.id }}"
+           class="card h-100 text-decoration-none border-warning-subtle hl-tile" data-kind="folder">
+      {% endif %}
+        <div class="card-body d-flex align-items-center">
+          <i class="bi bi-folder2 text-warning fs-3 me-3"></i>
+          <div class="flex-grow-1">
+            <strong class="text-body d-block text-truncate">{{ sub_folder.name }}</strong>
+            <small class="text-muted">Unterordner</small>
+          </div>
+          <i class="bi bi-chevron-right text-muted"></i>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if page_links %}
+  <div class="row g-3" id="pageGrid" data-folder-id="{{ folder.id }}" data-hl-rise>
+    {% for page, page_share in page_links %}
+    <div class="col-12 col-md-6 col-xl-4" data-page-id="{{ page.id }}">
+      {% if page_share %}
+        <a href="/p/{{ page_share.custom_slug or page_share.slug }}"
+           class="card h-100 text-decoration-none hl-tile" data-kind="{{ page.kind }}">
+      {% else %}
+        <a href="/preview/p/{{ page.id }}"
+           class="card h-100 text-decoration-none hl-tile" data-kind="{{ page.kind }}">
+      {% endif %}
+        <div class="card-body">
+          <h2 class="h6 text-body mb-2 text-truncate" title="{{ page.title }}">{{ page.title }}</h2>
+          <div class="d-flex justify-content-between small text-muted">
+            <span><i class="bi bi-eye"></i> {{ page.downloads }}</span>
+            {% if page_share and page_share.password_hash %}
+            <span><i class="bi bi-lock"></i> Passwort</span>
+            {% endif %}
+          </div>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if not page_links and not subfolder_links %}
+  <div class="text-center text-muted py-5">
+    <i class="bi bi-inbox display-4 d-block mb-3"></i>
+    <p>Dieser Ordner ist leer.</p>
+  </div>
+  {% endif %}
+
+</main>
+<footer class="text-center text-muted small py-3">
+  <i class="bi bi-share"></i> bereitgestellt mit HTMLShare
+  {% if report_url %}· <a class="link-secondary" href="{{ report_url }}" rel="nofollow" data-hs="report-link">Seite melden</a>{% endif %}
+</footer>
+{% if page_links %}
+<script src="/static/vendor/sortable/Sortable.min.js" defer></script>
+<script src="/static/js/folder_index.js" defer></script>
+{% endif %}
+{# Kacheln: Leuchten beim Antippen, Aufsteigen (wie im Dashboard). #}
+<script src="/static/js/tile-motion.js" defer></script>
+</body>
+</html>

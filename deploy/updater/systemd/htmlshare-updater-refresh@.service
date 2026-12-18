@@ -1,0 +1,16 @@
+[Unit]
+Description=HTMLShare %i: Liste der möglichen Versionen aktualisieren
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=htmlupd
+Group=htmlupd
+ExecStart=/usr/local/bin/htmlshare-updater %i refresh
+TimeoutStartSec=5min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/htmlshare-updater /var/backups/htmlshare

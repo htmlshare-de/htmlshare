@@ -1,0 +1,26 @@
+{% autoescape false %}{{ subject }}
+
+Hallo {{ first_name or "zusammen" }},
+
+die automatische Sicherung deines Kontos in {{ app_name }} ist fertig
+({{ created_local }}, {{ page_count }} Seite{% if page_count != 1 %}n{% endif %}, {{ size }}).
+{% if expires_local %}Sie liegt bis {{ expires_local }} zum Herunterladen bereit.
+{% endif %}
+Herunterladen nach der Anmeldung im Profil:
+{{ profile_url }}
+{% if token_url %}
+Oder direkt ohne Anmeldung:
+{{ token_url }}
+
+Der Link gilt aus Sicherheitsgründen nur 24 Stunden (bis {{ token_until }}) und nur für einen Download. Danach findest du die Sicherung weiterhin im Profil nach der Anmeldung.
+
+Wer diesen Link hat, bekommt dein ganzes Konto — bitte leite diese Mail nicht weiter.
+{% endif %}
+Bewahre die Datei sorgfältig auf: Sie enthält alle deine Seiten und die
+Passwort-Prüfwerte deiner Freigaben.
+
+---
+Die nächste automatische Sicherung entsteht in {{ interval_days }} Tag{% if interval_days != 1 %}en{% endif %}.
+Abschalten kannst du sie im Profil unter „Sicherung“:
+{{ profile_url }}
+{% endautoescape %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ legal_title }} — {{ app_name }}{% endblock %}
+{% block body %}
+<main class="flex-grow-1 container py-4" style="max-width: 760px;">
+  <p><a href="/" class="small"><i class="bi bi-arrow-left"></i> {{ app_name }}</a></p>
+  <h1 class="h3 mb-3">{{ legal_title }}</h1>
+  {# Klartext mit Absätzen; kein HTML — der Text kommt aus den Einstellungen. #}
+  <div class="legal-text" style="white-space: pre-wrap;">{{ legal_text }}</div>
+  <p class="small text-muted mt-4 mb-0">
+    Du hältst eine hier veröffentlichte Seite für bedenklich?
+    <a href="/melden" data-hs="report-link">Seite melden</a>
+  </p>
+</main>
+{% endblock %}

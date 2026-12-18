@@ -1,0 +1,7 @@
+{
+  "titel": "0.36.0 – KI-Assistent verbinden",
+  "betreff": "Neu in {app_name}: Dein KI-Assistent kennt jetzt deine Seiten",
+  "ab_version": "0.36.0",
+  "braucht": ["mcp"],
+  "bilder": {"chat": "chat.jpg"}
+}

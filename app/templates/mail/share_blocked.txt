@@ -1,0 +1,25 @@
+{% autoescape false %}{{ subject }}
+
+Hallo {{ first_name or "zusammen" }},
+
+die Administration hat am {{ day }} eine deiner Freigaben in {{ app_name }} gesperrt:
+
+  {% if is_folder %}Ordner{% else %}Seite{% endif %}: {{ item_title }}
+  Freigabe: {{ share_name }}
+  Adresse: {{ url }}
+
+Grund:
+{{ reason }}
+
+Was das heißt:
+- Wer die Adresse aufruft, sieht zurzeit eine Hinweisseite.
+- Deine Seite und die Freigabe sind nicht gelöscht. Hebt die Administration die Sperre auf, gilt dieselbe Adresse wieder.
+- Solange die Sperre gilt, kannst du für diese {% if is_folder %}n Ordner{% else %} Seite{% endif %} keine neue Freigabe anlegen. Löschen kannst du die Freigabe jederzeit.
+
+Wenn du Fragen dazu hast, wende dich bitte an die Administration deiner Schule.
+{% if shares_url %}
+Deine Freigaben: {{ shares_url }}
+{% endif %}
+---
+Diese Mail geht an das Konto, dem die Freigabe gehört.
+{% endautoescape %}

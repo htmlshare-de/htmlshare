@@ -1,0 +1,284 @@
+"""App-weite Konfigurations- und Audit-Tabellen."""
+from __future__ import annotations
+
+import uuid as uuid_mod
+from datetime import date, datetime
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from ..db import Base
+
+
+class AppSetting(Base):
+    """Key-Value-Store für Wizard-Ergebnisse + Laufzeit-Konfiguration.
+
+    Sensible Werte (z. B. ``smtp_password``) werden als ``{"enc": "<aes-gcm>"}``
+    abgelegt; der Service-Layer ver- und entschlüsselt sie.
+    """
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    value: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class AuditLog(Base):
+    """Sicherheits- und Aktionslog.
+
+    ``payload`` darf KEINE Secrets enthalten — nur Username, Rolle, IP, UA.
+    """
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    actor_user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    action: Mapped[str] = mapped_column(String, nullable=False)
+    target_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    target_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    payload: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    ip: Mapped[str | None] = mapped_column(String, nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Gruppe, zu der der Eintrag gehört (Migration 0038): beim Schreiben
+    # gesetzt, damit die Zuordnung gelöschte Konten übersteht. NULL = nur
+    # für Superadmins sichtbar (Systemläufe, Anmeldung ohne Konto).
+    group_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
+
+APP_UPDATE_STATUSES = (
+    "scheduled",
+    "queued",
+    "running",
+    "succeeded",
+    "failed",
+    "rolled_back",
+    "rejected",
+    "cancelled",
+)
+
+
+class AppUpdate(Base):
+    """Ein Update-Auftrag aus dem Admin-Bereich (Migration 0029).
+
+    Die App
+    schreibt nur ``request.json`` ins Queue-Verzeichnis; was der Host-Dienst
+    daraus macht, kommt über ``status.json`` zurück (``services/updates.py``).
+    ``request_id`` ist die Kennung im Protokoll: bei Aufträgen aus der App
+    ``str(uuid)``, bei nächtlichen Läufen des Host-Dienstes ``auto-…``
+    (``kind='auto'``, ohne Auslöser). Höchstens ein offener Auftrag aus der
+    App, erzwungen durch ``uq_app_updates_one_active`` (nur in der Migration,
+    der Index hat einen konstanten Ausdruck).
+    """
+
+    __tablename__ = "app_updates"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('scheduled','queued','running','succeeded','failed',"
+            "'rolled_back','rejected','cancelled')",
+            name="status",
+        ),
+        CheckConstraint("kind IN ('manual','auto')", name="kind"),
+        Index("ix_app_updates_requested_at", "requested_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    uuid: Mapped[uuid_mod.UUID] = mapped_column(
+        UUID(as_uuid=True), nullable=False, unique=True, default=uuid_mod.uuid4
+    )
+    request_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="manual")
+    target_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    from_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    requested_by_user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    requested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    # NULL = sofort.
+    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Letzter Stand aus status.json (accepted/rejected/running/…).
+    host_state: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    host_step: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    host_message: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    backup_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Text des Wartungs-Banners, den dieser Auftrag gesetzt hat; zum Abräumen,
+    # solange niemand ihn geändert hat.
+    banner_text: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ThrottleEvent(Base):
+    """Erreichte oder fast erreichte Zugriffsgrenze (Migration 0041).
+
+    Eine Zeile je
+    5-Minuten-Fenster, Grenze, Adresse und Sache, mit Zähler — ein Angriff
+    füllt die Tabelle so nicht. Die Adresse steht im Klartext, damit ein
+    Superadmin sie als Schulnetz eintragen kann; dafür löscht
+    ``services/throttle_log.py`` alles nach ``RETENTION_DAYS`` Tagen.
+    ``ip``, ``subject_kind`` und ``subject_ref`` sind leer statt NULL, damit
+    die Eindeutigkeit greift.
+    """
+
+    __tablename__ = "throttle_events"
+    __table_args__ = (
+        UniqueConstraint(
+            "bucket", "limit_name", "scope", "level", "blocked", "ip",
+            "subject_kind", "subject_ref", name="uq_throttle_events_bucket",
+        ),
+        Index("ix_throttle_events_bucket", "bucket"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    bucket: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    limit_name: Mapped[str] = mapped_column(String(40), nullable=False)
+    # total | in | out | wide | key | const (services/throttle.py)
+    scope: Mapped[str] = mapped_column(String(8), nullable=False)
+    # hit = Grenze erreicht, near = zu 80 % verbraucht
+    level: Mapped[str] = mapped_column(String(8), nullable=False)
+    # False bei „nur beobachten“ und bei ``near``
+    blocked: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    ip: Mapped[str] = mapped_column(String(45), nullable=False, default="")
+    # account | share | folder | user | ""
+    subject_kind: Mapped[str] = mapped_column(String(12), nullable=False, default="")
+    subject_ref: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    group_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("groups.id", ondelete="SET NULL"), nullable=True
+    )
+    count: Mapped[int] = mapped_column(Integer, nullable=False)
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class MailUsage(Base):
+    """Zähler verschickter und gehaltener Mails (Migration 0043).
+
+    Eine Zeile je
+    Kalendertag (Ortszeit), Gruppe des Empfängers und Art der Mail; gezählt
+    werden Empfänger. Keine Adressen, keine Betreffs. Eindeutig über den
+    Index ``uq_mail_usage_day_group_kind`` (nur in der Migration, weil er
+    einen Ausdruck hat: ``COALESCE(group_id, 0)``).
+    """
+
+    __tablename__ = "mail_usage"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    group_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("groups.id", ondelete="CASCADE"), nullable=True
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    sent: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    held: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class ShareReport(Base):
+    """Meldung zu einer öffentlichen Freigabe (Migration 0044).
+
+    ``share_id``
+    zeigt je nach ``share_kind`` auf ``page_shares`` oder ``folder_shares``
+    und hat deshalb keinen Fremdschlüssel; ``services/reports.cleanup``
+    räumt verwaiste Zeilen auf. Die Adresse der meldenden Person steht nur
+    als Prüfwert da (``ip_hash``), ``text`` wird nie als HTML ausgegeben.
+    """
+
+    __tablename__ = "share_reports"
+    __table_args__ = (
+        CheckConstraint("share_kind IN ('page', 'folder')", name="share_kind"),
+        CheckConstraint("status IN ('open', 'dismissed', 'blocked')", name="status"),
+        Index("ix_share_reports_share", "share_kind", "share_id", "status"),
+        Index("ix_share_reports_status", "status", "group_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    share_kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    share_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    owner_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    group_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("groups.id", ondelete="SET NULL"), nullable=True
+    )
+    reason: Mapped[str] = mapped_column(String(20), nullable=False)
+    text: Mapped[str] = mapped_column(String(1000), nullable=False, default="", server_default="")
+    contact_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    ip_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="open", server_default="open"
+    )
+    handled_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    note: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+
+
+class VideoUploadLink(Base):
+    """Einmal-Adresse zum Ablegen eines Videos (Migration 0048).
+
+    Das MCP-Werkzeug
+    ``video_upload_link`` legt die Zeile an, ``POST /vu/<token>`` verbraucht
+    sie (``used_at``, ``page_id``). Der Token selbst wird nie gespeichert,
+    nur sein SHA-256.
+    """
+
+    __tablename__ = "video_upload_links"
+    __table_args__ = (
+        UniqueConstraint("token_hash"),
+        Index("ix_video_upload_links_user", "user_id", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    folder_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("folders.id", ondelete="SET NULL"), nullable=True
+    )
+    is_public: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    page_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("pages.id", ondelete="SET NULL"), nullable=True
+    )
+    api_token_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

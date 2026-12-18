@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>{{ subject }}</title>
+</head>
+<body style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; color: #222; line-height: 1.5; max-width: 640px; margin: 0 auto; padding: 1.5em;">
+  <h2 style="color: #0d6efd; margin-top: 0;">{{ subject }}</h2>
+
+  <p>Hallo,</p>
+
+  {% if summary.open_reports %}
+  <p style="background: #fff3cd; padding: 0.6em 1em; border-left: 4px solid #ffc107;">
+    <strong>{{ summary.open_reports }}</strong> gemeldete Freigaben warten auf eine Entscheidung.
+    {% if reports_url %}<a href="{{ reports_url }}">Meldungen öffnen</a>{% endif %}
+  </p>
+  {% endif %}
+
+  <p>
+    in den letzten 24 Stunden wurde auf {{ app_name }} <strong>{{ summary.total }}-mal</strong> eine Zugriffsgrenze erreicht.
+    {% if summary.observe_only %}Die Grenzen stehen auf „nur beobachten“: Es wurde niemand gesperrt.{% endif %}
+  </p>
+
+  <table style="border-collapse: collapse; margin: 1em 0;">
+    {% for label, count in summary.limits %}
+    <tr>
+      <td style="padding: 0.2em 1em 0.2em 0; text-align: right;"><strong>{{ count }}</strong></td>
+      <td style="padding: 0.2em 0;">{{ label }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {% if summary.addresses %}
+  <h3 style="font-size: 1em;">Adressen mit den meisten Treffern</h3>
+  <ul>
+    {% for a in summary.addresses %}
+    <li><strong>{{ a.ip }}</strong>: {{ a.hits }} Treffer{% if a.in_school_net %} (Schulnetz){% endif %}<br>
+      <span style="color: #555;">{{ a.hint_text }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if summary.subjects %}
+  <h3 style="font-size: 1em;">Betroffene Konten und Freigaben</h3>
+  <ul>
+    {% for s in summary.subjects %}
+    <li><strong>{{ s.label }}</strong>: {{ s.hits }} Treffer<br>
+      <span style="color: #555;">{{ s.hint_text }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if summary.storage %}
+  <h3 style="font-size: 1em;">Speicher von Gruppen, zu 80 % oder mehr belegt</h3>
+  <ul>
+    {% for g in summary.storage %}
+    <li><strong>{{ g.name }}</strong>: {{ g.used_mb }} von {{ g.max_mb }} MB ({{ g.percent }} %)</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if admin_url %}
+  <p><a href="{{ admin_url }}">Verlauf und Einstellungen öffnen</a></p>
+  {% endif %}
+
+  <p style="color: #777; font-size: 0.85em; border-top: 1px solid #ddd; padding-top: 0.75em;">
+    Diese Mail geht an alle aktiven Superadmins von {{ app_name }}, solange die Tagesmail unter
+    Admin → System → „Zugriffsgrenzen“ eingeschaltet ist. Adressen stehen 7 Tage im Protokoll.
+  </p>
+</body>
+</html>

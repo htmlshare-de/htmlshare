@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Einladungscode — {{ app_name }}{% endblock %}
+{% block body %}
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+  <div class="card shadow-sm" style="max-width: 420px; width: 100%;">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-1">Einladungscode</h1>
+      <p class="text-muted small mb-4">
+        Am einfachsten scannst du den QR-Code. Alternativ hier den Code eintippen,
+        der unter dem QR-Code steht.
+      </p>
+      <form method="get" action="/auth/join">
+        <div class="form-floating mb-3">
+          <input type="text" class="form-control font-monospace" id="code" name="code"
+                 placeholder="Code" required autofocus autocomplete="off" autocapitalize="off" spellcheck="false">
+          <label for="code">Code</label>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Weiter</button>
+      </form>
+      <p class="text-muted small mt-3 mb-0 text-center">
+        Schon ein Konto? <a href="/anmelden">Anmelden</a>
+      </p>
+    </div>
+  </div>
+</main>
+{% endblock %}

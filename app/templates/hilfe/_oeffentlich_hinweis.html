@@ -1,0 +1,14 @@
+{# Kasten oben auf jeder öffentlichen Hilfeseite. Der Satz zum
+   Konto erscheint nur, wenn unter „Kontakt der Administration“ eine Adresse
+   eingetragen ist. #}
+<div class="alert alert-info small" role="note" data-hs="hilfe-oeffentlich-hinweis">
+  <i class="bi bi-info-circle"></i>
+  Du liest die Hilfe ohne Anmeldung. Die beschriebenen Knöpfe und Menüs siehst du, sobald du angemeldet bist.
+  Beschrieben ist, was an dieser Instanz eingeschaltet ist; einzelne Knöpfe können je Konto fehlen.
+  {% if contact_email %}
+  <div class="mt-1" data-hs="hilfe-oeffentlich-kontakt">
+    Du möchtest {{ app_name }} ausprobieren? Schreib an
+    {% if contact_name %}{{ contact_name }} (<a class="alert-link" href="mailto:{{ contact_email }}">{{ contact_email }}</a>).{% else %}<a class="alert-link" href="mailto:{{ contact_email }}">{{ contact_email }}</a>.{% endif %}
+  </div>
+  {% endif %}
+</div>

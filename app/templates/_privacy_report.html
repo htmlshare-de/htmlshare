@@ -1,0 +1,189 @@
+{# ============================================================
+   Datenschutz-Check — Bericht-Modal und Hinweis nach dem Upload.
+   Bindet an ``privacyModal`` / ``privacyToast`` (dashboard.js).
+   Alles aus dem Bericht stammt aus hochgeladenen Dateien und ist
+   damit fremd: ausschließlich per x-text ausgeben, nie als HTML.
+   ============================================================ #}
+
+<!-- Hinweis nach dem Upload (nicht modal, sammelt Mehrfach-Uploads) -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1070; max-width: 26rem;"
+     x-show="privacyToast.items.length" x-cloak>
+  <div class="toast show border-warning" role="status" aria-live="polite">
+    <div class="toast-header">
+      <i class="bi bi-shield-exclamation text-warning-emphasis me-2"></i>
+      <strong class="me-auto">Datenschutz-Check</strong>
+      <button type="button" class="btn-close" aria-label="Schließen" @click="dismissPrivacyToast()"></button>
+    </div>
+    <div class="toast-body small">
+      <template x-for="it in privacyToast.items" :key="it.id + '-' + it.version">
+        <div class="d-flex align-items-start gap-2 mb-2">
+          <span class="badge mt-1" :class="privacyBadgeClass(it.level)" x-text="privacyLevelLabel(it.level)"></span>
+          <div class="me-auto">
+            <div class="fw-semibold text-break" x-text="it.title"></div>
+            <div class="text-muted" x-text="privacyToastText(it)"></div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary"
+                  @click="openPrivacy(it.id, it.title, it.version)">Details</button>
+        </div>
+      </template>
+      <div class="text-muted">Der Hinweis blockiert nichts — die Seite ist hochgeladen.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Bericht-Modal -->
+<div class="modal" tabindex="-1" x-cloak
+     :style="privacyModal.open ? 'display:block;background:rgba(0,0,0,.5);z-index:1065;' : 'display:none'"
+     @click.self="closePrivacy()">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="bi bi-shield-check"></i> Datenschutz-Check:
+          <span x-text="privacyModal.title"></span>
+          <small class="text-muted">(v<span x-text="privacyModal.version"></span>)</small>
+        </h5>
+        <button type="button" class="btn-close" @click="closePrivacy()"></button>
+      </div>
+      <div class="modal-body">
+        <div class="text-muted small" x-show="privacyModal.loading">
+          <span class="spinner-border spinner-border-sm"></span> Prüfe die Seite &hellip;
+        </div>
+        <div class="alert alert-danger py-2 small" x-show="privacyModal.error" x-text="privacyModal.error"></div>
+
+        <template x-if="privacyModal.report && !privacyModal.loading">
+          <div>
+            <div class="alert py-2" :class="privacyAlertClass(privacyModal.report.level)">
+              <span class="badge me-1" :class="privacyBadgeClass(privacyModal.report.level)"
+                    x-text="privacyLevelLabel(privacyModal.report.level)"></span>
+              <span x-text="privacyHeadline(privacyModal.report)"></span>
+            </div>
+
+            <!-- Inhalt der Seite. Begriffe stammen
+                 aus der Liste in privacy_check.py, trotzdem nur per x-text. -->
+            <template x-for="g in privacyContentGroups(privacyModal.report)" :key="'c-' + g.key">
+              <div class="mb-3" data-hs="privacy-content">
+                <h6 class="mb-1">
+                  <i class="bi" :class="g.icon"></i> <span x-text="g.label"></span>
+                </h6>
+                <p class="small mb-1" :class="g.key === 'teacher' ? '' : 'text-muted'" x-text="g.note"></p>
+                <ul class="list-group list-group-flush small">
+                  <template x-for="(c, i) in g.items" :key="g.key + i">
+                    <li class="list-group-item px-0 py-1">
+                      <span x-text="privacyContentTerm(c)"></span>
+                      <span class="text-muted" x-text="'in ' + c.file"></span>
+                      <span class="text-muted" x-show="c.count > 1" x-text="'(' + c.count + '×)'"></span>
+                    </li>
+                  </template>
+                </ul>
+              </div>
+            </template>
+            <p class="small text-muted"
+               x-show="(privacyModal.report.content_total || 0) > (privacyModal.report.content || []).length"
+               x-text="'… und ' + ((privacyModal.report.content_total || 0) - (privacyModal.report.content || []).length) + ' weitere Fundstellen.'"></p>
+
+            <template x-for="g in privacyHostGroups(privacyModal.report)" :key="g.key">
+              <div class="mb-3">
+                <h6 class="mb-1">
+                  <i class="bi" :class="g.icon"></i> <span x-text="g.label"></span>
+                </h6>
+                <p class="small text-muted mb-1" x-show="g.note" x-text="g.note"></p>
+                <ul class="list-group list-group-flush small">
+                  <template x-for="h in g.items" :key="g.key + h.host">
+                    <li class="list-group-item px-0 py-1">
+                      <code class="text-break" x-text="h.host"></code>
+                      <span class="text-muted" x-show="h.count > 1" x-text="'(' + h.count + '×)'"></span>
+                      <div class="text-muted text-break" style="font-size:.8em" x-text="h.sample"></div>
+                    </li>
+                  </template>
+                </ul>
+              </div>
+            </template>
+            <p class="small text-muted" x-show="(privacyModal.report.hosts_total || 0) > (privacyModal.report.hosts || []).length"
+               x-text="'… und ' + ((privacyModal.report.hosts_total || 0) - (privacyModal.report.hosts || []).length) + ' weitere Adressen.'"></p>
+
+            <div class="mb-3" x-show="(privacyModal.report.blobs || []).length">
+              <h6 class="mb-1"><i class="bi bi-file-earmark-binary"></i> Große eingebettete Daten</h6>
+              <p class="small text-muted mb-1">
+                Eingebettete Bilder oder Schriften (base64) machen die Seite langsam.
+                Lege sie besser als eigene Datei ins ZIP.
+              </p>
+              <ul class="list-group list-group-flush small">
+                <template x-for="(b, i) in privacyModal.report.blobs || []" :key="'b' + i">
+                  <li class="list-group-item px-0 py-1">
+                    <code class="text-break" x-text="b.file"></code>
+                    <span class="text-muted" x-text="'— ' + b.kb + ' KB'"></span>
+                  </li>
+                </template>
+              </ul>
+            </div>
+
+            <div class="mb-3" x-show="(privacyModal.report.missing || []).length">
+              <h6 class="mb-1"><i class="bi bi-file-earmark-x"></i> Fehlende Dateien</h6>
+              <p class="small text-muted mb-1">
+                Diese Verweise zeigen auf Dateien, die nicht hochgeladen wurden —
+                Bilder bleiben leer, Stile oder Skripte fehlen.
+              </p>
+              <ul class="list-group list-group-flush small">
+                <template x-for="(m, i) in privacyModal.report.missing || []" :key="'m' + i">
+                  <li class="list-group-item px-0 py-1">
+                    <code class="text-break" x-text="m.ref"></code>
+                    <span class="text-muted" x-text="'in ' + m.file"></span>
+                    <div class="text-warning-emphasis" style="font-size:.85em" x-show="m.hint" x-text="privacyMissingHint(m.hint)"></div>
+                  </li>
+                </template>
+              </ul>
+              <p class="small text-muted" x-show="(privacyModal.report.missing_total || 0) > (privacyModal.report.missing || []).length"
+                 x-text="'… und ' + ((privacyModal.report.missing_total || 0) - (privacyModal.report.missing || []).length) + ' weitere.'"></p>
+            </div>
+
+            <!-- Browser-Speicher (ADR 0005) -->
+            <div class="mb-3" x-show="(privacyModal.report.storage || []).length">
+              <h6 class="mb-1"><i class="bi bi-hdd text-warning-emphasis"></i> Speichert Daten im Browser</h6>
+              <p class="small text-muted mb-1">
+                Diese Seite legt vermutlich Daten im Browser ab. Alle Seiten dieser
+                Instanz teilen sich diesen Speicher: Ein Skript in einer anderen Seite
+                kann die Daten auf demselben Gerät lesen oder ändern. Speichere dort
+                keine Antworten oder Ergebnisse der Schüler:innen.
+                <span x-show="responsesEnabled">Für Ergebnisse besser bei der Freigabe
+                  „Eingaben speichern“ einschalten.</span>
+              </p>
+              <ul class="list-group list-group-flush small">
+                <template x-for="(s, i) in privacyModal.report.storage || []" :key="'s' + i">
+                  <li class="list-group-item px-0 py-1">
+                    <code x-text="privacyStorageLabel(s.api)"></code>
+                    <span class="text-muted" x-text="'in ' + s.file"></span>
+                    <span class="text-muted" x-show="s.count > 1" x-text="'(' + s.count + '×)'"></span>
+                  </li>
+                </template>
+              </ul>
+              <p class="small text-muted" x-show="(privacyModal.report.storage_total || 0) > (privacyModal.report.storage || []).length"
+                 x-text="'… und ' + ((privacyModal.report.storage_total || 0) - (privacyModal.report.storage || []).length) + ' weitere.'"></p>
+            </div>
+
+            <p class="small text-muted" x-show="privacyModal.report.truncated">
+              Die Seite ist sehr groß; einige Dateien wurden nicht geprüft.
+            </p>
+
+            <div class="small border-top pt-2" x-show="privacyModal.report.level !== 'error'">
+              <p class="mb-1" x-show="privacyHasFonts(privacyModal.report)">
+                <strong>Tipp zu Schriften:</strong> Nimm eine Systemschrift
+                (<code>system-ui, sans-serif</code>) oder lege die Schriftdatei mit ins ZIP.
+              </p>
+              <p class="mb-0">
+                Der Check sucht in den Dateien nach Adressen, Browser-Speicher und
+                typischen Begriffen; er findet <em>mindestens</em> diese, aber nichts, was
+                ein Skript erst beim Klicken zusammensetzt oder von fremden Servern
+                nachlädt, und kein Material für Lehrkräfte, das anders benannt ist.
+                <a href="/hilfe/ki-prompt" target="_blank">So baust du die Seite lokal</a>.
+              </p>
+            </div>
+          </div>
+        </template>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" @click="closePrivacy()">Schließen</button>
+      </div>
+    </div>
+  </div>
+</div>

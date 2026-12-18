@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Schulserver (Beispiel) – Single-Sign-On</title>
+<!--
+  Nachgestellte Verwaltungsoberfläche eines Schulservers für die Anleitung und
+  das Erklärvideo „IServ anbinden“ (scripts/doku-videos/aufnahme.py, Funktion
+  admin_iserv; scripts/doku-screenshots/aufnahmen.py). Keine echte Software,
+  keine Marke, kein Logo eines Anbieters: nur die Beschriftungen und die
+  Reihenfolge der Schritte entsprechen dem Vorbild. Alle Inhalte sind
+  erfunden. Gehört nicht zur App und wird nie ausgeliefert.
+
+  Ansichten: liste (Vorgabe), neu, client — Start auch über #neu / #client.
+  Für die Aufnahme: window.schulserver (state, go).
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font: 16px/1.5 system-ui, "DejaVu Sans", sans-serif; color: #1f2933; background: #eef1f5; }
+  /* Unten bleibt Platz für die Einblendung des Videos. */
+  #app { min-height: 100vh; padding-bottom: 120px; }
+  .mock { background: #fde68a; color: #713f12; font-weight: 600; text-align: center; padding: 7px 12px; font-size: 15px; border-bottom: 1px solid #f59e0b; position: sticky; top: 0; z-index: 5; }
+  header { background: #334155; color: #f1f5f9; padding: 12px 24px; display: flex; align-items: baseline; gap: 14px; }
+  header .name { font-size: 20px; font-weight: 700; }
+  header .school { color: #cbd5e1; font-size: 15px; }
+  header .user { margin-left: auto; color: #cbd5e1; font-size: 14px; }
+  nav.admin { background: #fff; border-bottom: 1px solid #cbd5e1; padding: 0 16px; display: flex; gap: 2px; position: relative; }
+  nav.admin button { all: unset; cursor: pointer; padding: 11px 14px; font-size: 15px; border-bottom: 3px solid transparent; color: #334155; }
+  nav.admin button:hover, nav.admin button.open { background: #f1f5f9; }
+  nav.admin button.active { border-bottom-color: #0f766e; font-weight: 600; }
+  .menu { position: absolute; top: 100%; background: #fff; border: 1px solid #cbd5e1; border-radius: 0 0 8px 8px; box-shadow: 0 8px 20px rgba(15, 23, 42, .12); min-width: 230px; padding: 6px 0; display: none; z-index: 4; }
+  .menu.show { display: block; }
+  .menu a { display: block; padding: 8px 16px; color: #1f2933; text-decoration: none; font-size: 15px; cursor: pointer; }
+  .menu a:hover, .menu a.mark { background: #ccfbf1; }
+  .crumbs { padding: 12px 24px 0; color: #64748b; font-size: 14px; }
+  .crumbs b { color: #1f2933; }
+  main { max-width: 1040px; margin: 14px auto 0; padding: 0 24px; }
+  h1 { font-size: 24px; margin: 6px 0 14px; }
+  .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 18px 20px; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .btn { all: unset; cursor: pointer; padding: 8px 15px; border-radius: 7px; border: 1px solid #94a3b8; background: #fff; font-size: 15px; color: #1f2933; }
+  .btn.primary { background: #0f766e; border-color: #0f766e; color: #fff; font-weight: 600; }
+  .btn.danger { border-color: #b91c1c; color: #b91c1c; }
+  .btn:focus-visible { outline: 3px solid #5eead4; }
+  select, input[type=text], input[type=url] { font: inherit; padding: 8px 10px; border: 1px solid #94a3b8; border-radius: 7px; background: #fff; width: 100%; }
+  select.small { width: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; font-size: 15px; }
+  th { color: #475569; font-weight: 600; }
+  td a { color: #0f766e; font-weight: 600; cursor: pointer; text-decoration: underline; }
+  .count { color: #64748b; font-size: 14px; margin-top: 10px; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid #cbd5e1; margin: -4px 0 18px; }
+  .tabs button { all: unset; cursor: pointer; padding: 9px 16px; font-size: 15px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; color: #334155; }
+  .tabs button.active { background: #fff; border-color: #cbd5e1; font-weight: 700; color: #0f766e; margin-bottom: -1px; }
+  .row { display: grid; grid-template-columns: 230px 1fr; gap: 6px 18px; margin-bottom: 16px; align-items: start; }
+  .row > label, .row > .lab { font-weight: 600; padding-top: 8px; text-align: right; }
+  .req { color: #b91c1c; }
+  .help { color: #64748b; font-size: 14px; margin-top: 5px; }
+  .checks label { display: block; padding: 3px 0; font-weight: 400; cursor: pointer; }
+  .checks input { width: 18px; height: 18px; vertical-align: -3px; margin-right: 8px; accent-color: #0f766e; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; min-height: 0; }
+  .chip { background: #ccfbf1; border: 1px solid #5eead4; border-radius: 999px; padding: 2px 10px; font-size: 14px; }
+  .uri { display: flex; gap: 8px; margin-bottom: 8px; }
+  .hint { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; border-radius: 7px; padding: 5px 10px; font-size: 14px; display: none; margin-top: 6px; }
+  .hint.show { display: inline-block; }
+  .actions { display: flex; gap: 8px; margin-top: 16px; }
+  dl.detail { display: grid; grid-template-columns: 240px 1fr; gap: 0; margin: 0; }
+  dl.detail dt, dl.detail dd { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; margin: 0; }
+  dl.detail dt { font-weight: 600; color: #334155; }
+  dl.detail code { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 8px; font-size: 15px; }
+  dl.detail .copy { margin-left: 8px; padding: 3px 10px; font-size: 13.5px; }
+  .saved { background: #dcfce7; border: 1px solid #86efac; color: #14532d; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; display: none; }
+  .saved.show { display: block; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="mock" data-ss="band">Nachgestellte Oberfläche – dein IServ sieht etwas anders aus.</div>
+  <header>
+    <span class="name">Schulserver</span>
+    <span class="school">Realschule Musterstadt</span>
+    <span class="user">Verwaltung · angemeldet als Jonas Winter</span>
+  </header>
+  <nav class="admin" aria-label="Verwaltung">
+    <button type="button">Dashboard</button>
+    <button type="button">Benutzer</button>
+    <button type="button">Netzwerk</button>
+    <button type="button">Module</button>
+    <button type="button">Ressourcen</button>
+    <button type="button" class="active" id="nav-system" data-ss="nav-system" aria-haspopup="true">System ▾</button>
+    <button type="button">Passwort</button>
+    <button type="button">Abmelden</button>
+    <div class="menu" id="menu-system">
+      <a>Konfiguration</a>
+      <a>Pakete</a>
+      <a>Navigation</a>
+      <a>Freigegebene Ordner</a>
+      <a>Impressum</a>
+      <a data-ss="menu-sso" id="menu-sso" class="mark">Single-Sign-On</a>
+      <a>Systemprüfung</a>
+      <a>Backups</a>
+      <a>Logs</a>
+    </div>
+  </nav>
+  <div class="crumbs" id="crumbs"></div>
+
+  <main>
+    <!-- Ansicht 1: Liste -->
+    <section id="v-liste" hidden>
+      <h1>Single-Sign-On</h1>
+      <div class="card">
+        <div class="saved" id="saved">Der Client wurde gespeichert.</div>
+        <div class="bar">
+          <button type="button" class="btn primary" data-ss="add" id="btn-add">＋ Hinzufügen</button>
+          <button type="button" class="btn">Exportieren</button>
+          <span style="flex:1"></span>
+          <select class="small" aria-label="Clients"><option>Erstellte Clients</option><option>Verwaltete Clients</option><option>Alle Clients</option></select>
+          <button type="button" class="btn">Filtern</button>
+        </div>
+        <table>
+          <thead><tr><th>Name</th><th>Vertrauenswürdig</th><th>Gruppen</th><th>Rollen</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="count" id="count"></div>
+      </div>
+    </section>
+
+    <!-- Ansicht 2: Formular -->
+    <section id="v-neu" hidden>
+      <h1>Authentifizierungs-Client hinzufügen</h1>
+      <div class="card">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" data-tab="allgemein" data-ss="tab-allgemein" class="active">Allgemein</button>
+          <button type="button" role="tab" data-tab="rechte" data-ss="tab-rechte">Rechte</button>
+          <button type="button" role="tab" data-tab="beschraenkungen" data-ss="tab-beschraenkungen">Beschränkungen</button>
+          <button type="button" role="tab" data-tab="anwendung" data-ss="tab-anwendung">Anwendung</button>
+        </div>
+
+        <div data-pane="allgemein">
+          <div class="row">
+            <label for="f-name">Name <span class="req">*</span></label>
+            <div>
+              <input type="text" id="f-name" data-ss="name" autocomplete="off">
+              <div class="hint" id="name-hint">Fülle dieses Feld aus.</div>
+            </div>
+          </div>
+          <div class="row">
+            <label for="f-trust">Vertrauenswürdig <span class="req">*</span></label>
+            <div>
+              <select id="f-trust" data-ss="trust"><option value="1">Ja</option><option value="0" selected>Nein</option></select>
+              <div class="help">Der Client-Anwendung die angefragten Berechtigungen ohne das Einholen der Nutzererlaubnis gewähren. Sie sollten nur Anwendungen vertrauen, die von Ihrer Organisation betrieben werden.</div>
+            </div>
+          </div>
+        </div>
+
+        <div data-pane="rechte" hidden>
+          <div class="row">
+            <label for="f-groups">Gruppen</label>
+            <div>
+              <div class="chips" id="chips-groups"></div>
+              <select id="f-groups" data-ss="groups"><option value="">Gruppe auswählen …</option><option>Lehrer</option><option>Schüler</option><option>Sekretariat</option><option>Schulleitung</option></select>
+              <div class="help">Nur Benutzer mit den angegebenen Gruppen können dem Client die Nutzung von OAuth gestatten. Wenn keine Gruppen ausgewählt sind, wird der Zugriff nicht anhand der Gruppe beschränkt.</div>
+            </div>
+          </div>
+          <div class="row">
+            <label for="f-roles">Rollen</label>
+            <div>
+              <div class="chips" id="chips-roles"></div>
+              <select id="f-roles" data-ss="roles"><option value="">Rolle auswählen …</option><option>Lehrer</option><option>Schüler</option><option>Sekretariat</option><option>Administrator</option></select>
+              <div class="help">Nur Benutzer mit den angegebenen Rollen können dem Client die Nutzung von OAuth gestatten. Wenn keine Rollen ausgewählt sind, wird der Zugriff nicht anhand der Rolle beschränkt.</div>
+            </div>
+          </div>
+        </div>
+
+        <div data-pane="beschraenkungen" hidden>
+          <div class="row">
+            <div class="lab">Erlaubte Grant-Typen <span class="req">*</span></div>
+            <div class="checks" id="grants">
+              <label><input type="checkbox" data-ss="grant-code" value="Autorisierungs-Code">Autorisierungs-Code</label>
+              <label><input type="checkbox" value="Client-Anmeldedaten">Client-Anmeldedaten</label>
+              <label><input type="checkbox" value="Erneuerungs-Token">Erneuerungs-Token</label>
+              <label><input type="checkbox" value="Passwort">Passwort</label>
+              <label><input type="checkbox" value="angemeldet bleiben">Schulserver angemeldet bleiben (veraltet)</label>
+              <div class="help">Geben Sie die Grant-Typen an, die für diesen Client unterstützt werden sollen. Es ist sicher, Autorisierungs-Code für die meisten Anwendungen zu unterstützen, die auf einem Webserver laufen.</div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="lab">Auf Scopes einschränken <span class="req">*</span></div>
+            <div class="checks" id="scopes">
+              <label><input type="checkbox" data-ss="scope" value="email">E-Mail (email)</label>
+              <label><input type="checkbox" data-ss="scope" value="iserv:groups">Gruppen (iserv:groups)</label>
+              <label><input type="checkbox" data-ss="scope" value="openid">OpenID (openid)</label>
+              <label><input type="checkbox" data-ss="scope" value="profile">Profil (profile)</label>
+              <label><input type="checkbox" data-ss="scope" value="iserv:roles">Rollen (iserv:roles)</label>
+              <label><input type="checkbox" data-ss="scope" value="iserv:uuid">UUID (iserv:uuid)</label>
+              <div class="help">Geben Sie die Scopes an, welche für den Client erlaubt sein sollen. Wenn hier keine Scopes ausgewählt werden, wird der Zugriff auf alle Scopes gestattet.</div>
+            </div>
+          </div>
+        </div>
+
+        <div data-pane="anwendung" hidden>
+          <div class="row">
+            <div class="lab">Weiterleitungs-URIs <span class="req">*</span></div>
+            <div>
+              <div id="uris"></div>
+              <button type="button" class="btn" data-ss="uri-add" id="uri-add">＋ Hinzufügen</button>
+              <div class="help">Entnehmen Sie bitte die benötigten Weiterleitungs-URIs der entsprechenden Dokumentation der Client-Anwendung.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn primary" data-ss="save" id="btn-save">✓ Speichern</button>
+          <button type="button" class="btn">✓ Speichern und weiter</button>
+          <button type="button" class="btn" data-ss="cancel" id="btn-cancel">✕ Abbrechen</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ansicht 3: gespeicherter Client -->
+    <section id="v-client" hidden>
+      <h1 id="client-title">HTMLShare</h1>
+      <div class="card">
+        <dl class="detail">
+          <dt>Name</dt><dd id="d-name"></dd>
+          <dt>Vertrauenswürdig</dt><dd id="d-trust"></dd>
+          <dt>Client-Typ</dt><dd>Vertraulich</dd>
+          <dt>Modul</dt><dd>–</dd>
+          <dt>Client-ID</dt><dd><code id="d-id" data-ss="client-id">beispiel-client-id-1234</code><button type="button" class="btn copy" data-ss="copy-id">kopieren</button></dd>
+          <dt>Weiterleitungs-URIs</dt><dd id="d-uris"></dd>
+          <dt>Gruppen</dt><dd id="d-groups"></dd>
+          <dt>Rollen</dt><dd id="d-roles"></dd>
+          <dt>Erlaubte Grant-Typen</dt><dd id="d-grants"></dd>
+          <dt>Erlaubte Netzwerke</dt><dd>–</dd>
+          <dt>Auf Scopes einschränken</dt><dd id="d-scopes"></dd>
+          <dt>Client-Geheimnis</dt><dd><code id="d-secret" data-ss="client-secret">beispiel-geheimnis-nicht-echt</code><button type="button" class="btn copy" data-ss="copy-secret">kopieren</button></dd>
+        </dl>
+        <div class="actions">
+          <button type="button" class="btn" data-ss="back" id="btn-back">← Zurück zur Liste</button>
+          <button type="button" class="btn">Bearbeiten</button>
+          <button type="button" class="btn danger">Löschen</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var state = {
+    clients: [
+      { name: 'Lernplattform Beispiel', trust: 'Ja', groups: ['Lehrer', 'Schüler'], roles: ['Lehrer', 'Schüler'] },
+      { name: 'Stundenplan-App Beispiel', trust: 'Ja', groups: ['Lehrer'], roles: ['Lehrer'] }
+    ],
+    current: null, copied: ''
+  };
+
+  function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+  function renderList() {
+    $('rows').innerHTML = state.clients.map(function (c, i) {
+      return '<tr><td><a data-ss="client-link" data-i="' + i + '">' + esc(c.name) + '</a></td><td>' + c.trust +
+        '</td><td>' + esc(c.groups.join(', ')) + '</td><td>' + esc(c.roles.join(', ')) + '</td></tr>';
+    }).join('');
+    $('count').textContent = '1 bis ' + state.clients.length + ' von ' + state.clients.length + ' Einträgen';
+  }
+
+  function show(view) {
+    ['liste', 'neu', 'client'].forEach(function (v) { $('v-' + v).hidden = v !== view; });
+    var crumbs = 'Verwaltung › <b>Single-Sign-On</b>';
+    if (view === 'neu') crumbs = 'Verwaltung › Single-Sign-On › <b>Hinzufügen</b>';
+    if (view === 'client' && state.current) crumbs = 'Verwaltung › Single-Sign-On › <b>' + esc(state.current.name) + '</b>';
+    $('crumbs').innerHTML = crumbs;
+    $('menu-system').classList.remove('show');
+    window.scrollTo(0, 0);
+  }
+
+  // Die Ansicht hängt nicht am Anker der Adresse: Als data:- oder
+  // file:-Adresse geladen, feuert ``hashchange`` nicht verlässlich.
+  var view = 'liste';
+  function go(v) {
+    view = v;
+    try { history.replaceState(null, '', '#' + v); } catch (e) { /* data:-Adresse */ }
+    route();
+  }
+  function route() {
+    var v = view;
+    if (v === 'client' && !state.current) v = 'liste';
+    if (v === 'neu') resetForm();
+    if (v === 'liste') renderList();
+    if (v === 'client') renderClient();
+    show(['liste', 'neu', 'client'].indexOf(v) >= 0 ? v : 'liste');
+  }
+
+  // --- Menü System ---
+  $('nav-system').addEventListener('click', function () {
+    var m = $('menu-system'), r = this.getBoundingClientRect(), n = this.parentElement.getBoundingClientRect();
+    m.style.left = (r.left - n.left) + 'px';
+    m.classList.toggle('show');
+  });
+  $('menu-sso').addEventListener('click', function () { $('saved').classList.remove('show'); go('liste'); });
+
+  // --- Liste ---
+  $('btn-add').addEventListener('click', function () { $('saved').classList.remove('show'); go('neu'); });
+  $('rows').addEventListener('click', function (e) {
+    var a = e.target.closest('a[data-i]');
+    if (!a) return;
+    state.current = state.clients[+a.dataset.i];
+    go('client');
+  });
+
+  // --- Formular ---
+  var form = { groups: [], roles: [] };
+  function resetForm() {
+    form = { groups: [], roles: [] };
+    $('f-name').value = ''; $('f-trust').value = '0';
+    $('name-hint').classList.remove('show');
+    document.querySelectorAll('#v-neu input[type=checkbox]').forEach(function (c) { c.checked = false; });
+    $('uris').innerHTML = '';
+    chips('groups'); chips('roles');
+    tab('allgemein', true);
+  }
+  function tab(name, force) {
+    // Wie im Vorbild: Die Reiter wechseln erst, wenn der Name ausgefüllt ist.
+    if (!force && !$('f-name').value.trim()) {
+      $('name-hint').classList.add('show'); $('f-name').focus(); return false;
+    }
+    $('name-hint').classList.remove('show');
+    document.querySelectorAll('#v-neu [data-pane]').forEach(function (p) { p.hidden = p.dataset.pane !== name; });
+    document.querySelectorAll('#v-neu [data-tab]').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === name); });
+    return true;
+  }
+  document.querySelectorAll('#v-neu [data-tab]').forEach(function (b) {
+    b.addEventListener('click', function () { tab(b.dataset.tab); });
+  });
+  function chips(kind) {
+    $('chips-' + kind).innerHTML = form[kind].map(function (g) { return '<span class="chip">' + esc(g) + '</span>'; }).join('');
+  }
+  ['groups', 'roles'].forEach(function (kind) {
+    $('f-' + kind).addEventListener('change', function () {
+      if (this.value && form[kind].indexOf(this.value) < 0) form[kind].push(this.value);
+      this.value = ''; chips(kind);
+    });
+  });
+  $('uri-add').addEventListener('click', function () {
+    var row = document.createElement('div');
+    row.className = 'uri';
+    row.innerHTML = '<input type="url" data-ss="uri" placeholder="https://…">';
+    $('uris').appendChild(row);
+    row.firstChild.focus();
+  });
+  $('btn-cancel').addEventListener('click', function () { go('liste'); });
+  $('btn-save').addEventListener('click', function () {
+    if (!$('f-name').value.trim()) { tab('allgemein', true); $('name-hint').classList.add('show'); return; }
+    var checked = function (sel) { return [].map.call(document.querySelectorAll(sel + ' input:checked'), function (c) { return c.parentElement.textContent.trim(); }); };
+    var client = {
+      name: $('f-name').value.trim(), trust: $('f-trust').value === '1' ? 'Ja' : 'Nein',
+      groups: form.groups.slice(), roles: form.roles.slice(),
+      grants: checked('#grants'), scopes: checked('#scopes'),
+      uris: [].map.call(document.querySelectorAll('#uris input'), function (i) { return i.value.trim(); }).filter(Boolean),
+      own: true
+    };
+    state.clients.unshift(client);
+    $('saved').classList.add('show');
+    go('liste');
+  });
+
+  // --- Gespeicherter Client ---
+  function renderClient() {
+    var c = state.current;
+    $('client-title').textContent = c.name;
+    $('d-name').textContent = c.name;
+    $('d-trust').textContent = c.trust;
+    $('d-uris').textContent = (c.uris && c.uris.join(', ')) || 'https://beispiel.example/auth/callback';
+    $('d-groups').textContent = c.groups.join(', ') || '–';
+    $('d-roles').textContent = c.roles.join(', ') || '–';
+    $('d-grants').textContent = (c.grants && c.grants.join(', ')) || 'Autorisierungs-Code';
+    $('d-scopes').textContent = (c.scopes && c.scopes.join(', ')) || '–';
+  }
+  $('btn-back').addEventListener('click', function () { go('liste'); });
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.copied = b.previousElementSibling.textContent;
+      b.textContent = 'kopiert ✓';
+      setTimeout(function () { b.textContent = 'kopieren'; }, 1600);
+    });
+  });
+
+  window.schulserver = { state: state, go: go };
+  var start = (location.hash || '').slice(1);
+  go(['liste', 'neu', 'client'].indexOf(start) >= 0 ? start : 'liste');
+})();
+</script>
+</body>
+</html>

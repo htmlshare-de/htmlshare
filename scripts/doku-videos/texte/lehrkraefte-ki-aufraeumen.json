@@ -1,0 +1,60 @@
+{
+  "video": "lehrkraefte-ki-aufraeumen",
+  "szenen": [
+    {
+      "id": "sortieren",
+      "einblendung": "Viele Seiten, keine Ordnung? Lass die KI sortieren",
+      "sprechtext": "[excited] Dein Dashboard sieht aus wie ein Schreibtisch am letzten Schultag? [laughs] Kein Problem. Das räumt jetzt die KI für dich auf!"
+    },
+    {
+      "id": "verbinden",
+      "einblendung": "Verbinde zuerst deinen KI-Assistenten mit deinem Konto",
+      "sprechtext": "[excited] Schritt eins: Verbinde deinen KI-Assistenten mit deinem Konto. Die Adresse dafür siehst du gleich hier im Bild."
+    },
+    {
+      "id": "bitten",
+      "einblendung": "Dann bittest du ihn um einen Vorschlag",
+      "sprechtext": "Dann sagst du ihm einfach, was du willst. Ganz normal, in deinen Worten. Zaubersprüche brauchst du keine. [laughs]"
+    },
+    {
+      "id": "vorschlag",
+      "einblendung": "Er liest deine Seiten und schlägt Ordner vor",
+      "sprechtext": "[excited] Er liest deine Seiten und schlägt Ordner vor. Und zwar schneller, als du Ordnerstruktur sagen kannst."
+    },
+    {
+      "id": "ja",
+      "einblendung": "Er wartet auf dein Ja – erst dann ändert er etwas",
+      "sprechtext": "Wichtig: Ohne dein Ja passiert gar nichts. Du hast das Sagen. Erst dann packt er an."
+    },
+    {
+      "id": "ordner",
+      "einblendung": "Im Dashboard liegen die Seiten jetzt in Ordnern",
+      "sprechtext": "[excited] Zurück im Dashboard: Bäm! Deine Seiten liegen sauber in Ordnern."
+    },
+    {
+      "id": "links",
+      "einblendung": "Die Links deiner Seiten bleiben dabei gleich",
+      "sprechtext": "[excited] Und das Beste: Alle Links bleiben gleich. Deine Klasse merkt davon nichts."
+    },
+    {
+      "id": "aufraeumen",
+      "einblendung": "Er räumt auch auf: Doppeltes und alte Versionen",
+      "sprechtext": "[excited] Er kann noch mehr: aufräumen. Doppelte Seiten und alte Versionen findet er schneller als du deinen Schlüsselbund. [laughs]"
+    },
+    {
+      "id": "endgueltig",
+      "einblendung": "Alte Versionen löscht er endgültig – nur mit deinem Ja",
+      "sprechtext": "Aber Achtung: Gelöschte Versionen sind wirklich weg. Deshalb fragt er auch hier erst nach deinem Ja."
+    },
+    {
+      "id": "papierkorb",
+      "einblendung": "Aus dem Papierkorb holst du Seiten zurück",
+      "sprechtext": "Die doppelte Seite liegt im Papierkorb. Dreißig Tage lang holst du sie von dort zurück."
+    },
+    {
+      "id": "hilfe",
+      "einblendung": "Mehr dazu findest du unter ? → KI",
+      "sprechtext": "[excited] Lust auf mehr? Alles zur KI findest du unter dem Fragezeichen, im Hilfethema KI. Und jetzt: ran an die Ordner!"
+    }
+  ]
+}

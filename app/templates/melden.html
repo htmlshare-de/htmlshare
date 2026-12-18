@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Seite melden — {{ app_name }}{% endblock %}
+{% block body %}
+<main class="flex-grow-1 container py-4" style="max-width: 640px;">
+  <p><a href="/" class="small"><i class="bi bi-arrow-left"></i> {{ app_name }}</a></p>
+  <h1 class="h3 mb-3"><i class="bi bi-flag"></i> Seite melden</h1>
+
+  {% if sent %}
+  <div class="alert alert-success" role="status" data-hs="report-thanks">
+    <strong>Danke für deinen Hinweis.</strong>
+    Wir sehen uns die Seite an. Du bekommst dazu keine Nachricht.
+  </div>
+  <p><a href="/melden">Noch eine Seite melden</a></p>
+  {% else %}
+  <p class="text-muted">
+    Hier kannst du eine Seite melden, die über {{ app_name }} veröffentlicht wurde und die du
+    für bedenklich hältst, zum Beispiel wegen Betrug, rechtswidriger Inhalte oder persönlicher
+    Daten. Ein Mensch aus der Administration sieht sich die Seite an und entscheidet.
+  </p>
+
+  {# Schlichtes Formular ohne Skript; die Antwort ist immer dieselbe. #}
+  <form method="post" action="/melden" data-hs="report-form">
+    <div class="mb-3">
+      <label class="form-label" for="reportAddress">Adresse der Seite</label>
+      <input type="text" class="form-control" id="reportAddress" name="address" required
+             maxlength="500" value="{{ address or '' }}"
+             placeholder="https://{{ pages_host or 'pages.example.org' }}/p/…" data-hs="report-address">
+      <div class="form-text">Kopiere die Adresse aus der Adresszeile deines Browsers.</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="reportReason">Worum geht es?</label>
+      <select class="form-select" id="reportReason" name="reason" required data-hs="report-reason">
+        {% for key, label in reasons.items() %}
+        <option value="{{ key }}"{% if key == "other" %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="reportText">Was ist dir aufgefallen?</label>
+      <textarea class="form-control" id="reportText" name="text" rows="4" maxlength="1000"
+                data-hs="report-text"></textarea>
+      <div class="form-text">Höchstens 1000 Zeichen. Bitte keine Passwörter oder fremden privaten Daten eintragen.</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="reportContact">Deine E-Mail-Adresse (freiwillig)</label>
+      <input type="email" class="form-control" id="reportContact" name="contact" maxlength="254"
+             autocomplete="email" data-hs="report-contact">
+      <div class="form-text">Nur für Rückfragen. Du bekommst keine automatische Antwort.</div>
+    </div>
+    {# Honigtopf: Menschen sehen und füllen dieses Feld nicht. #}
+    <div style="position:absolute; left:-10000px; top:auto; width:1px; height:1px; overflow:hidden;" aria-hidden="true">
+      <label for="reportWebsite">Bitte leer lassen</label>
+      <input type="text" id="reportWebsite" name="website" tabindex="-1" autocomplete="off">
+    </div>
+    <button type="submit" class="btn btn-primary" data-hs="report-submit">Meldung absenden</button>
+  </form>
+  <p class="small text-muted mt-3 mb-0">
+    Gespeichert werden deine Angaben, der Zeitpunkt und ein Prüfwert deiner Internet-Adresse
+    (nicht die Adresse selbst). Erledigte Meldungen werden nach 90 Tagen gelöscht.
+    {% if has_privacy %}Mehr unter <a href="/datenschutz">Datenschutz</a>.{% endif %}
+  </p>
+  {% endif %}
+</main>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ app_name }}{% endblock %}
+{% block head_extra %}
+<style>
+  .landing-frame { flex: 1 1 auto; width: 100%; border: 0; display: block; min-height: 70vh; }
+</style>
+{% endblock %}
+{% block body %}
+{# Infoseite: eine öffentliche HTMLShare-Seite vom Pages-Host,
+   eingebettet unter einem schmalen Kopf. Die Seite selbst läuft dort ohne
+   Cookies — die Cookie-Trennung zwischen den Hosts bleibt erhalten. #}
+<header class="navbar border-bottom bg-body px-3 py-2"
+        style="padding-top: max(.5rem, env(safe-area-inset-top));">
+  <span class="navbar-brand mb-0 h1 fs-5 d-flex align-items-center gap-2">
+    <img src="/branding/icon-192.png" alt="" width="28" height="28" class="rounded">
+    {{ app_name }}
+  </span>
+  <div class="d-flex gap-2">
+    {% if help_public_active %}
+    <a class="btn btn-sm btn-outline-secondary" href="/info/hilfe" data-hs="landing-hilfe">
+      <i class="bi bi-life-preserver"></i><span class="d-none d-sm-inline"> Hilfe</span>
+    </a>
+    {% endif %}
+    {% if signup_enabled %}
+    <a class="btn btn-sm btn-outline-primary" href="/auth/join">
+      <i class="bi bi-qr-code"></i><span class="d-none d-sm-inline"> Ich habe einen Einladungscode</span>
+    </a>
+    {% endif %}
+    <a class="btn btn-sm btn-primary" href="/anmelden">
+      <i class="bi bi-box-arrow-in-right"></i> Anmelden
+    </a>
+  </div>
+</header>
+<iframe class="landing-frame" src="{{ landing_url }}" title="{{ app_name }} — Informationen"></iframe>
+{% endblock %}

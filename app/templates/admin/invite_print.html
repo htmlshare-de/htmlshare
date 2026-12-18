@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ invite.label }} — Einladungscodes{% endblock %}
+{% block head_extra %}
+<style>
+  .qr-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.2cm, 1fr)); gap: .6cm; }
+  .qr-card { border: 1px dashed #999; border-radius: 8px; padding: .4cm; text-align: center; break-inside: avoid; background: #fff; color: #111; }
+  .qr-card img { width: 4.2cm; height: 4.2cm; image-rendering: pixelated; }
+  .qr-card .code { font-family: ui-monospace, monospace; font-size: 9pt; word-break: break-all; }
+  .qr-beamer { text-align: center; padding: 2vh 1rem; }
+  .qr-beamer img { width: min(70vh, 90vw); height: min(70vh, 90vw); image-rendering: pixelated; background: #fff; }
+  @media print {
+    .no-print { display: none !important; }
+    body { background: #fff !important; }
+    @page { margin: 1.2cm; }
+  }
+</style>
+{% endblock %}
+{% block body %}
+<main class="container-fluid py-3">
+  <div class="no-print d-flex align-items-center gap-2 mb-3 flex-wrap">
+    <a class="btn btn-sm btn-outline-secondary" href="/admin/einladungen"><i class="bi bi-arrow-left"></i> Zurück</a>
+    <h1 class="h5 mb-0 me-auto">{{ invite.label }}</h1>
+    {% if items %}
+    <button class="btn btn-sm btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Drucken</button>
+    {% endif %}
+  </div>
+
+  {% if not items %}
+  <div class="alert alert-info">Diese Einladung hat keine gültigen Codes mehr.</div>
+  {% elif invite.kind == 'pool' %}
+  {% set it = items[0] %}
+  <div class="qr-beamer">
+    <h2 class="display-6 mb-3">{{ app_name }} — Konto anlegen</h2>
+    <img src="{{ it.qr }}" alt="QR-Code zum Konto anlegen">
+    <p class="fs-4 mt-3 mb-1">QR-Code scannen oder <strong>{{ join_hint }}</strong> öffnen</p>
+    <p class="fs-5 font-monospace mb-1">Code: {{ it.short }}</p>
+    <p class="text-muted">
+      noch {{ it.remaining }} Registrierung{{ '' if it.remaining == 1 else 'en' }} ·
+      gültig bis {{ expires_datetime }}
+    </p>
+    {% if invite.account_valid_until %}
+    <p class="text-muted">Die Konten gelten bis {{ invite.account_valid_until.strftime('%d.%m.%Y') }}.</p>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="no-print small text-muted">
+    {{ items|length }} gültige Code{{ '' if items|length == 1 else 's' }} — jeder legt genau ein Konto an.
+    Entlang der gestrichelten Linien ausschneiden.
+  </p>
+  <div class="qr-sheet">
+    {% for it in items %}
+    <div class="qr-card">
+      <div class="fw-semibold mb-1">{{ app_name }}</div>
+      <img src="{{ it.qr }}" alt="QR-Code zum Konto anlegen">
+      <div class="small mt-1">QR-Code scannen oder<br><strong>{{ join_hint }}</strong></div>
+      <div class="code mt-1">Code: {{ it.short }}</div>
+      <div class="small text-muted mt-1">{{ invite.label }}{% if expires_date %} · bis {{ expires_date }}{% endif %}</div>
+      {% if invite.account_valid_until %}<div class="small text-muted">Konto gilt bis {{ invite.account_valid_until.strftime('%d.%m.%Y') }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</main>
+{% endblock %}

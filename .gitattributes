@@ -1,0 +1,49 @@
+# EOL-Normalisierung — Std 9.x, Cross-Platform-Konsistenz.
+#
+# Problem ohne diese Datei: Auf Windows-Checkouts mit ``core.autocrlf=true``
+# werden Text-Files mit CRLF ausgecheckt. Der Linux-Container scheitert
+# dann an ``\r``-Zeichen in bash-Skripten (``$'\r': command not found``)
+# und git zeigt "phantom modifications" wegen LF↔CRLF-Konvertierung.
+#
+# Strategie:
+#  - Repo speichert IMMER LF (das Index ist die Wahrheit).
+#  - Cross-platform-Files (Python, JS, CSS, HTML, MD, JSON, YAML, …) werden
+#    sowohl auf Windows als auch Linux mit LF ausgecheckt.
+#  - Shell-Skripte erzwingen LF — sonst Build-Bruch im Docker-Image.
+#  - Binärdateien werden explizit als binary markiert, damit git sie nie
+#    "korrigiert".
+
+# Auto-Detection + LF-Normalisierung als Default.
+* text=auto eol=lf
+
+# Explizit: Shell-Skripte und Linux-spezifische Dateien IMMER LF.
+*.sh         text eol=lf
+docker-entrypoint.sh text eol=lf
+Dockerfile   text eol=lf
+
+# Web-Assets — LF erzwingen (sonst dupliziert bei DnD-/Hash-basierten Tools).
+*.py         text eol=lf
+*.js         text eol=lf
+*.css        text eol=lf
+*.html       text eol=lf
+*.json       text eol=lf
+*.yml        text eol=lf
+*.yaml       text eol=lf
+*.md         text eol=lf
+*.toml       text eol=lf
+*.ini        text eol=lf
+
+# Binärdateien — git darf hier NIE konvertieren.
+*.png        binary
+*.jpg        binary
+*.jpeg       binary
+*.webp       binary
+*.gif        binary
+*.ico        binary
+*.woff       binary
+*.woff2      binary
+*.ttf        binary
+*.pdf        binary
+*.zip        binary
+*.mp4        binary
+*.tar.gz     binary

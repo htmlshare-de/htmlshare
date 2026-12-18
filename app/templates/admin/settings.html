@@ -1,0 +1,1809 @@
+{% extends "base.html" %}
+{% block title %}Einstellungen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" style="max-width: 900px;"
+      x-data="adminSettings()" x-init="load()" @hs-limits-changed.window="reloadNetworks()">
+
+  {% if settings_page == 'system' %}
+  <h1 class="h3 mb-2"><i class="bi bi-hdd-network"></i> System</h1>
+  <p class="text-muted mb-4">
+    Betrieb und Sicherheit der Installation — nur für Superadmins. Was Admins
+    für die Instanz einstellen, steht unter <a href="/admin/settings">Einstellungen</a>.
+  </p>
+  {% else %}
+  <h1 class="h3 mb-4"><i class="bi bi-sliders"></i> Einstellungen</h1>
+  {% endif %}
+
+  {% if groups_enabled %}
+  {# Einstellungen je Gruppe (ADR 0010). #}
+  <div class="alert alert-info small" data-hs="group-settings-hint">
+    <i class="bi bi-collection"></i>
+    Hier stehen die Vorgaben der Instanz. Jede Gruppe kann davon abweichen:
+    <a href="/admin/gruppen" class="alert-link">Admin → Gruppen</a> → „Einstellungen“.
+    Was dort einen eigenen Wert hat, ändert sich durch diese Seite nicht.
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Stats -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-4">
+      <div class="card text-center">
+        <div class="card-body">
+          <div class="display-6" x-text="stats.user_count"></div>
+          <small class="text-muted">Benutzer</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-4">
+      <div class="card text-center">
+        <div class="card-body">
+          <div class="display-6" x-text="stats.page_count"></div>
+          <small class="text-muted">Seiten</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-4">
+      <div class="card text-center">
+        <div class="card-body">
+          <div class="display-6" x-text="formatBytes(stats.total_storage_bytes)"></div>
+          <small class="text-muted">belegter Speicher</small>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="alert alert-success py-2" x-show="saved" x-cloak style="display:none;"><i class="bi bi-check-circle"></i> Gespeichert.</div>
+  <div class="alert alert-danger py-2" x-show="error" x-text="error"></div>
+
+  {% if settings_page != 'system' %}
+  <!-- App-Icon -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">App-Icon</h2>
+      <p class="small text-muted">
+        Wird im Tab, auf dem Home-Bildschirm (PWA) und in der Navbar verwendet.
+        Lade ein quadratisches PNG (idealerweise 512&times;512). Daraus generiert
+        der Server die vier Pflichtgrößen (192, 512, 512-maskable, 180-Apple).
+        Aktuelles Icon bleibt nach Container-Rebuild erhalten.
+      </p>
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <img src="/branding/icon-192.png" alt="" width="64" height="64" class="rounded border"
+             :key="iconCacheBuster">
+        <div>
+          <input type="file" class="form-control form-control-sm" accept="image/png" x-ref="iconFile">
+          <small class="text-muted">PNG, max 5&nbsp;MB.</small>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" @click="uploadIcon()" :disabled="iconUploading">
+        <span x-show="!iconUploading"><i class="bi bi-upload"></i> Icon hochladen</span>
+        <span x-show="iconUploading"><span class="spinner-border spinner-border-sm"></span> uploade…</span>
+      </button>
+      <button class="btn btn-outline-danger btn-sm ms-2" @click="resetIcon()">
+        Auf Standard zurücksetzen
+      </button>
+      <div class="alert alert-success py-2 mt-3" x-show="iconMessage" x-cloak style="display:none;" x-text="iconMessage"></div>
+      <div class="alert alert-danger py-2 mt-3" x-show="iconError" x-cloak style="display:none;" x-text="iconError"></div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Branding -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Branding & Subdomains</h2>
+      <div class="row g-2">
+        <div class="col-md-6" x-show="canEdit('share_host')">
+          <label class="form-label small">App-Subdomain</label>
+          <input type="text" class="form-control" x-model="form.share_host"
+                 @input="hostMismatch = ''" placeholder="share.example.org" :disabled="!canEdit('share_host')">
+        </div>
+        <div class="col-md-6" x-show="canEdit('pages_host')">
+          <label class="form-label small">Page-Subdomain</label>
+          <input type="text" class="form-control" x-model="form.pages_host" placeholder="pages.example.org" :disabled="!canEdit('pages_host')">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small">App-Name</label>
+          <input type="text" class="form-control" x-model="form.app_name" maxlength="80" :disabled="!canEdit('app_name')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Akzentfarbe</label>
+          <input type="color" class="form-control form-control-color w-100" x-model="form.theme_color" :disabled="!canEdit('theme_color')">
+        </div>
+      </div>
+      <div class="alert alert-warning mt-3 mb-0" role="alert" x-show="hostMismatch" x-cloak style="display:none;">
+        <p class="mb-2">
+          <i class="bi bi-exclamation-triangle"></i>
+          <strong>Adresse weicht ab.</strong>
+          <span x-text="hostMismatch"></span>
+        </p>
+        <button class="btn btn-warning btn-sm" type="button" @click="saveBranding(true)">
+          Adresse stimmt, trotzdem speichern
+        </button>
+      </div>
+      <button class="btn btn-primary mt-3" @click="saveBranding()" :disabled="!loaded">
+        Speichern
+      </button>
+      <p class="small text-muted mt-2 mb-0" x-show="!isSuperadmin" x-cloak>
+        <i class="bi bi-lock"></i> Ausgegraute Felder stellt ein Superadmin ein.
+      </p>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page == 'system' %}
+  <!-- Mail -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">SMTP-Mailversand</h2>
+      <p class="small text-muted">
+        Status: <span x-show="form.mail_configured" class="badge text-bg-success">konfiguriert</span>
+        <span x-show="!form.mail_configured" class="badge text-bg-warning">nicht konfiguriert</span>
+      </p>
+      <div class="row g-2">
+        <div class="col-md-8">
+          <label class="form-label small">SMTP-Host</label>
+          <input type="text" class="form-control" x-model="form.mail_host" placeholder="smtp.example.com" :disabled="!canEdit('mail_host')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Port</label>
+          <input type="number" class="form-control" x-model.number="form.mail_port" placeholder="587" :disabled="!canEdit('mail_port')">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small" for="mailsec">Verschlüsselung</label>
+          <select class="form-select" id="mailsec" x-model="form.mail_security" :disabled="!canEdit('mail_security')">
+            <option value="starttls">STARTTLS (Standard, meist Port 587)</option>
+            <option value="ssl">SSL/TLS (meist Port 465)</option>
+            <option value="none">keine (nur Relay im eigenen Netz, meist Port 25)</option>
+          </select>
+        </div>
+        <div class="col-md-6 d-flex align-items-end">
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" x-model="form.mail_auth" id="mailauth" :disabled="!canEdit('mail_auth')">
+            <label class="form-check-label" for="mailauth">Anmeldung mit Benutzer und Passwort</label>
+          </div>
+        </div>
+        <div class="col-12" x-show="form.mail_security === 'none'" x-cloak>
+          <div class="alert alert-warning py-2 small mb-0">
+            <i class="bi bi-exclamation-triangle"></i>
+            Ohne Verschlüsselung gehen Mails und ggf. Zugangsdaten im Klartext
+            über das Netz. Nur für einen Mailrelay im eigenen Netz gedacht,
+            nicht für einen Mailanbieter im Internet.
+          </div>
+        </div>
+        <div class="col-md-6" x-show="form.mail_auth">
+          <label class="form-label small">Benutzer</label>
+          <input type="text" class="form-control" x-model="form.mail_user" :disabled="!canEdit('mail_user')">
+        </div>
+        <div class="col-md-6" x-show="form.mail_auth">
+          <label class="form-label small">Passwort / API-Key (leer = unverändert)</label>
+          <input type="password" class="form-control" x-model="form.mail_password" placeholder="—" :disabled="!canEdit('mail_password')">
+        </div>
+        <div class="col-12 small text-muted" x-show="!form.mail_auth" x-cloak>
+          Ohne Anmeldung: Der Mailserver muss Mails von dieser Instanz anhand
+          ihrer Adresse annehmen. Beim Speichern werden hinterlegter Benutzer
+          und Passwort gelöscht.
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small">Absenderadresse</label>
+          <input type="email" class="form-control" x-model="form.mail_from" :disabled="!canEdit('mail_from')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3" @click="saveMail()">Mail-Einstellungen speichern</button>
+
+      <hr class="my-4">
+
+      <h3 class="h6">Live-Test</h3>
+      <p class="small text-muted">
+        Sendet eine Test-Mail mit den <strong>aktuell gespeicherten</strong> SMTP-Werten.
+        Speichere also zuerst Änderungen, bevor du testest.
+      </p>
+      <div class="row g-2">
+        <div class="col-md-8">
+          <label class="form-label small">Test-Empfänger</label>
+          <input type="email" class="form-control" x-model="mailTestTo" placeholder="dein@postfach.de">
+        </div>
+        <div class="col-md-4 d-flex align-items-end">
+          <button class="btn btn-outline-primary w-100" type="button" @click="sendTestMail()" :disabled="mailTesting">
+            <span x-show="!mailTesting"><i class="bi bi-send"></i> Test senden</span>
+            <span x-show="mailTesting"><span class="spinner-border spinner-border-sm"></span> sende…</span>
+          </button>
+        </div>
+      </div>
+      <div class="alert alert-success py-2 mt-3" x-show="mailTestResult && mailTestResult.sent" x-cloak style="display:none;">
+        <i class="bi bi-check-circle"></i> Test-Mail wurde erfolgreich versendet.
+      </div>
+      <div class="alert alert-danger py-2 mt-3" x-show="mailTestResult && !mailTestResult.sent" x-cloak style="display:none;">
+        <i class="bi bi-exclamation-triangle"></i> <span x-text="mailTestResult?.error"></span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Kontakt der Administration: eigene Karte (seit 0.27.2), auch bei eingeschalteten Gruppen.
+       Genutzt im Hinweis „Admins ernennt nur ein Superadmin …“ und bei abgelehnter IServ-Anmeldung. -->
+  <div class="card mb-3" id="kontakt" data-hs="admin-contact-settings">
+    <div class="card-body">
+      <h2 class="h5">Kontakt der Administration</h2>
+      <p class="small text-muted">
+        An wen sich Lehrkräfte und Admins wenden. Die Angaben erscheinen im Hinweis
+        „Admins ernennt nur ein Superadmin. Soll jemand Admin werden, wende dich an …“ und in der
+        Meldung, wenn eine Anmeldung über IServ abgelehnt wird. Diese Meldung ist ohne Anmeldung
+        sichtbar, die Angaben sind also öffentlich. Leer = „die Administration dieser Instanz“.
+        Zeigt ein Superadmin die Hilfe ohne Anmeldung (System → „Hilfe öffentlich zeigen“), stehen
+        Name und E-Mail außerdem auf jeder öffentlichen Hilfeseite, als Kontakt für alle, die ein
+        Konto möchten.
+      </p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small" for="adminContactName">Name (freiwillig)</label>
+          <input type="text" class="form-control" id="adminContactName" x-model="form.admin_contact_name"
+                 maxlength="80" placeholder="z. B. Vorname Nachname" :disabled="!canEdit('admin_contact_name')">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small" for="adminContactEmail">E-Mail</label>
+          <input type="email" class="form-control" id="adminContactEmail" x-model="form.admin_contact_email"
+                 maxlength="254" placeholder="kontakt@example.org" :disabled="!canEdit('admin_contact_email')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3" data-hs="admin-contact-save"
+              @click="save({admin_contact_name: (form.admin_contact_name || '').trim(), admin_contact_email: (form.admin_contact_email || '').trim()})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' and groups_enabled %}
+  {# Mit Gruppen hat jede Gruppe ihren eigenen IServ (ADR 0010). #}
+  <div class="card mb-3" data-hs="iserv-moved">
+    <div class="card-body">
+      <h2 class="h5">Anmeldung über IServ</h2>
+      <p class="small text-muted mb-0">
+        Auf dieser Instanz sind Gruppen eingeschaltet. Den IServ stellst du deshalb
+        je Gruppe ein: <a href="/admin/gruppen">Admin → Gruppen</a> → „IServ“.
+        Die bisherigen Werte stehen dort an der Standardgruppe.
+      </p>
+    </div>
+  </div>
+  {% endif %}
+  {% if settings_page != 'system' and not groups_enabled %}
+  <!-- IServ-Anmeldung (ADR 0003) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Anmeldung über IServ</h2>
+      <p class="small text-muted">
+        Status:
+        <span x-show="form.iserv_configured && form.iserv_enabled" class="badge text-bg-success">aktiv</span>
+        <span x-show="form.iserv_configured && !form.iserv_enabled" class="badge text-bg-secondary">konfiguriert, ausgeschaltet</span>
+        <span x-show="!form.iserv_configured" class="badge text-bg-warning">nicht konfiguriert</span>
+      </p>
+
+      <div class="row g-2">
+        <div class="col-12" x-show="canEdit('iserv_issuer')">
+          <label class="form-label small">IServ-Adresse</label>
+          <input type="url" class="form-control" x-model="form.iserv_issuer"
+                 placeholder="https://schule.example.org" :disabled="!canEdit('iserv_issuer')">
+          <div class="form-text">Ohne Pfad — die Endpunkte findet die App selbst.</div>
+        </div>
+        <div class="col-12" x-show="canEdit('iserv_internal_hosts')" data-hs="iserv-internal-hosts">
+          <label class="form-label small" for="iservInternalHosts">IServer im internen Netz (Ausnahmeliste)</label>
+          <textarea class="form-control font-monospace" id="iservInternalHosts" rows="2"
+                    x-model="form.iserv_internal_hosts" placeholder="iserv.schule.intern"
+                    :disabled="!canEdit('iserv_internal_hosts')"></textarea>
+          <div class="form-text">
+            Die App ruft IServ-Adressen nur ab, wenn sie ins öffentliche Internet zeigen. Steht ein IServ nur
+            im internen Netz, trag hier seinen Hostnamen ein (einer je Zeile, ohne https://). Gilt für alle Gruppen.
+          </div>
+        </div>
+        <div class="col-md-6" x-show="canEdit('iserv_client_id')">
+          <label class="form-label small">Client-ID</label>
+          <input type="text" class="form-control" x-model="form.iserv_client_id" :disabled="!canEdit('iserv_client_id')">
+        </div>
+        <div class="col-md-6" x-show="canEdit('iserv_client_secret')">
+          <label class="form-label small">Client-Secret (leer = unverändert)</label>
+          <input type="password" class="form-control" x-model="form.iserv_client_secret"
+                 :placeholder="form.iserv_client_secret_set ? 'hinterlegt' : '—'" :disabled="!canEdit('iserv_client_secret')">
+        </div>
+        <div class="col-12">
+          <label class="form-label small" for="iservMarkerNeu">Zugelassene IServ-Rollen und -Gruppen</label>
+          <div class="d-flex flex-wrap gap-1 mb-2" data-testid="iserv-markers">
+            <template x-for="m in markerList()" :key="m">
+              <span class="badge text-bg-secondary d-inline-flex align-items-center gap-1 fw-normal fs-6">
+                <span x-text="m"></span>
+                <button type="button" class="btn-close btn-close-white" style="font-size:.6em"
+                        :aria-label="m + ' entfernen'" @click="removeMarker(m)"
+                        x-show="canEdit('iserv_teacher_markers') && markerList().length > 1"></button>
+              </span>
+            </template>
+          </div>
+          <div class="input-group" style="max-width: 26rem;" x-show="canEdit('iserv_teacher_markers')">
+            <input type="text" class="form-control" id="iservMarkerNeu" x-model="newMarker" maxlength="60"
+                   placeholder="z. B. mitarbeiter" @keydown.enter.prevent="addMarker()">
+            <button class="btn btn-outline-secondary" type="button" @click="addMarker()"
+                    :disabled="newMarker.trim().length < 2">Hinzufügen</button>
+          </div>
+          <div class="form-text">
+            Wer in IServ eine Rolle oder Gruppe hat, deren Name eines dieser
+            Wörter enthält, darf ein Konto bekommen („lehrer“ trifft also auch
+            „Lehrerrat“). Alle bekommen hier dieselbe Rolle: Lehrkraft.
+            Gespeichert wird mit dem Knopf unten.
+          </div>
+          <div class="alert alert-info py-2 mt-2 mb-0 small">
+            <i class="bi bi-info-circle"></i>
+            Dieselben Rollen müssen auch in IServ beim Single-Sign-On-Client
+            freigegeben sein. Sonst weist IServ die Person ab, bevor sie hier
+            ankommt.
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="form-text">
+            Neue IServ-Konten bekommen das Speicherkontingent aus
+            „Speicher je Konto“ (Vorgabe).
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-2 mt-1">
+        <div class="col-12">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="iservEnabled" x-model="form.iserv_enabled" :disabled="!canEdit('iserv_enabled')">
+            <label class="form-check-label" for="iservEnabled">
+              Anmeldung über IServ einschalten
+              <span class="text-muted small d-block">Zeigt den IServ-Knopf auf der Anmeldeseite.</span>
+            </label>
+          </div>
+          <div class="form-check form-switch mt-2">
+            <input class="form-check-input" type="checkbox" id="iservAuto" x-model="form.iserv_autocreate" :disabled="!canEdit('iserv_autocreate')">
+            <label class="form-check-label" for="iservAuto">
+              Zugelassene Personen ohne Konto automatisch anlegen
+              <span class="text-muted small d-block">
+                Wer eine der zugelassenen Rollen oder Gruppen mitbringt,
+                bekommt beim ersten Anmelden ein Konto mit der Rolle
+                Lehrkraft. Admin-Rechte vergibt IServ nie.
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary" @click="saveIserv()">IServ-Einstellungen speichern</button>
+        <button class="btn btn-outline-primary" type="button" @click="testIserv()" :disabled="iservTesting"
+                x-show="canEdit('iserv_issuer')">
+          <span x-show="!iservTesting"><i class="bi bi-plug"></i> Verbindung prüfen</span>
+          <span x-show="iservTesting"><span class="spinner-border spinner-border-sm"></span> prüfe…</span>
+        </button>
+      </div>
+
+      <div class="alert alert-success py-2 mt-3" x-show="iservTest && iservTest.ok" x-cloak style="display:none;">
+        <i class="bi bi-check-circle"></i> <span x-text="iservTest?.message"></span>
+      </div>
+      <div class="alert alert-danger py-2 mt-3" x-show="iservTest && !iservTest.ok" x-cloak style="display:none;">
+        <i class="bi bi-exclamation-triangle"></i> <span x-text="iservTest?.message"></span>
+      </div>
+      <div class="alert alert-warning py-2 mt-3" x-show="iservTest && iservTest.scope_warning" x-cloak style="display:none;">
+        <i class="bi bi-exclamation-triangle"></i> <span x-text="iservTest?.scope_warning"></span>
+      </div>
+
+      <div x-show="canEdit('iserv_issuer')">
+      <hr class="my-4">
+
+      <h3 class="h6">Was in IServ einzutragen ist</h3>
+      <p class="small text-muted">
+        Unter <em>Verwaltung → System → Single-Sign-on → OAuth-Clients</em> einen
+        Client anlegen. Diese Angaben müssen dort exakt so stehen:
+      </p>
+      <dl class="row small mb-0">
+        <dt class="col-sm-4">Weiterleitungs-URI</dt>
+        <dd class="col-sm-8">
+          <code x-text="form.iserv_redirect_uri"></code>
+          <button class="btn btn-link btn-sm p-0 ms-1" type="button"
+                  @click="copy(form.iserv_redirect_uri)">kopieren</button>
+        </dd>
+        <dt class="col-sm-4">Scopes</dt>
+        <dd class="col-sm-8"><code x-text="'openid profile email iserv:uuid ' + (form.iserv_groups_scope || 'iserv:groups') + ' iserv:roles'" data-hs="iserv-scopes"></code>
+          <select class="form-select form-select-sm mt-2" style="max-width: 22rem;" id="iservGroupsScope"
+                  x-model="form.iserv_groups_scope" data-hs="iserv-groups-scope" aria-label="Scope für die Gruppen">
+            <option value="iserv:groups">iserv:groups (ältere Clients)</option>
+            <option value="iserv:auth:groups:v1">iserv:auth:groups:v1 (neu angelegte Clients)</option>
+          </select>
+          <div class="form-text">
+            Bietet IServ beim Anlegen des Clients <code>iserv:groups</code> nicht mehr an,
+            wähl hier <code>iserv:auth:groups:v1</code> und gib genau die angezeigten Scopes frei.
+          </div>
+        </dd>
+        <dt class="col-sm-4">Grant-Typ</dt>
+        <dd class="col-sm-8">nur „Autorisierungs-Code" — alle anderen abschalten</dd>
+        <dt class="col-sm-4">Client-ID und Geheimnis</dt>
+        <dd class="col-sm-8">stehen nach dem Speichern auf der Seite des Clients (Klick auf den Namen in der Liste).
+          Der Client-Typ wird dort nur angezeigt.
+          <a href="/hilfe/themen/admin/iserv-einrichten">Anleitung mit Video</a></dd>
+        <dt class="col-sm-4">Vertrauenswürdig</dt>
+        <dd class="col-sm-8">Ja (erspart den Zustimmungsdialog bei jeder Anmeldung)</dd>
+        <dt class="col-sm-4">Gruppen / Rollen</dt>
+        <dd class="col-sm-8">auf das Kollegium beschränken</dd>
+      </dl>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Speicher je Konto -->
+  <div class="card mb-3" data-hs="storage-defaults">
+    <div class="card-body">
+      <h2 class="h5">Speicher je Konto</h2>
+      <p class="small text-muted">
+        Die Vorgabe gilt für alle Konten ohne eigenen Wert und wirkt sofort.
+        Einzelnen Konten gibst du unter Admin → <a href="/admin/benutzer">Benutzer</a>
+        → Bearbeiten einen eigenen Wert. Konten aus Einladungscodes behalten den
+        Wert ihrer Einladung.
+      </p>
+      <div class="row g-2 align-items-end">
+        <div class="col-md-6">
+          <label class="form-label small" for="defaultStorage">Vorgabe (MB)</label>
+          <input type="number" class="form-control" id="defaultStorage" min="0" max="10240"
+                 x-model.number="form.default_storage_mb" @input.debounce.400ms="previewStorage()" :disabled="!canEdit('default_storage_mb')">
+        </div>
+        <div class="col-md-6 small" x-show="storagePreview" x-cloak>
+          <div>
+            <span x-text="storagePreview?.following_count === 1 ? '1 Konto folgt' : storagePreview?.following_count + ' Konten folgen'"></span> der Vorgabe,
+            <span x-text="storagePreview?.custom_count === 1 ? '1 hat' : storagePreview?.custom_count + ' haben'"></span> einen eigenen Wert.
+          </div>
+          <div class="text-warning" x-show="storagePreview?.over_count > 0">
+            <i class="bi bi-exclamation-triangle"></i>
+            Mit <span x-text="storagePreview?.default_storage_mb"></span> MB
+            <span x-text="storagePreview?.over_count === 1 ? 'läge 1 Konto' : 'lägen ' + storagePreview?.over_count + ' Konten'"></span> über dem Kontingent.
+            Ihre Seiten bleiben erhalten, nur neue Uploads werden abgelehnt.
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({default_storage_mb: form.default_storage_mb})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Token-TTL -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Token-Gültigkeitsdauer</h2>
+      <p class="small text-muted">Wirkt für neu erstellte Einladungs- und Reset-Links.</p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small">Einladungs-Link gültig (Stunden)</label>
+          <input type="number" class="form-control" min="1" max="720" x-model.number="form.user_token_invite_ttl_hours" :disabled="!canEdit('user_token_invite_ttl_hours')">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small">Passwort-Reset-Link gültig (Stunden)</label>
+          <input type="number" class="form-control" min="1" max="720" x-model.number="form.user_token_reset_ttl_hours" :disabled="!canEdit('user_token_reset_ttl_hours')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({user_token_invite_ttl_hours: form.user_token_invite_ttl_hours, user_token_reset_ttl_hours: form.user_token_reset_ttl_hours})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Versand an Kolleg:innen (Postkorb) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Versand an Kolleg:innen (Postkorb)</h2>
+      <p class="small text-muted">
+        Lehrkräfte können Seiten und Ordner an andere Nutzer:innen schicken; die Empfänger:innen
+        nehmen eine eigene Kopie an oder lehnen ab. Die Empfängerliste zeigt nur Namen, keine
+        E-Mail-Adressen. Export und Import als Datei bleiben auch ausgeschaltet möglich.
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="transfersOn" x-model="form.transfers_enabled" :disabled="!canEdit('transfers_enabled')">
+        <label class="form-check-label" for="transfersOn">Senden an Kolleg:innen erlauben</label>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small" for="transferTtl">Abholfrist (Tage)</label>
+          <input type="number" class="form-control" id="transferTtl" min="1" max="365" x-model.number="form.transfer_ttl_days" :disabled="!canEdit('transfer_ttl_days')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="transferPending">Max. offene Sendungen pro Person</label>
+          <input type="number" class="form-control" id="transferPending" min="1" max="500" x-model.number="form.transfer_max_pending_per_recipient" :disabled="!canEdit('transfer_max_pending_per_recipient')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="transferRecipients">Max. Empfänger:innen pro Sendung</label>
+          <input type="number" class="form-control" id="transferRecipients" min="1" max="50" x-model.number="form.transfer_max_recipients" :disabled="!canEdit('transfer_max_recipients')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({transfers_enabled: !!form.transfers_enabled, transfer_ttl_days: form.transfer_ttl_days, transfer_max_pending_per_recipient: form.transfer_max_pending_per_recipient, transfer_max_recipients: form.transfer_max_recipients})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page == 'system' %}
+  <!-- SCORM-Pakete -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">SCORM-Pakete <span class="badge text-bg-warning align-middle">Beta</span></h2>
+      <p class="small text-muted">
+        Lehrkräfte können Lernmodule als SCORM-Paket (ZIP mit <code>imsmanifest.xml</code>, z.&nbsp;B. aus
+        Storyline, iSpring, Captivate oder Lumi) hochladen. Die Seite zeigt dann eine Abspielseite mit
+        Inhaltsverzeichnis; der Fortschritt wird im Browser des Geräts gemerkt.
+        Ausschalten verhindert neue SCORM-Pakete; vorhandene bleiben abspielbar.
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="scormOn" x-model="form.scorm_enabled" :disabled="!canEdit('scorm_enabled')">
+        <label class="form-check-label" for="scormOn">SCORM-Pakete erlauben</label>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small" for="scormMb">Max. Größe eines Pakets (MB)</label>
+          <input type="number" class="form-control" id="scormMb" min="1" max="500" x-model.number="form.scorm_max_upload_mb" :disabled="!canEdit('scorm_max_upload_mb')">
+        </div>
+      </div>
+      <p class="small text-muted mt-2 mb-0">
+        Der Reverse-Proxy (z.&nbsp;B. <code>client_max_body_size</code> im Nginx Proxy Manager) muss
+        Uploads dieser Größe durchlassen.
+      </p>
+      <button class="btn btn-primary mt-3"
+              @click="save({scorm_enabled: !!form.scorm_enabled, scorm_max_upload_mb: form.scorm_max_upload_mb})">
+        Speichern
+      </button>
+    </div>
+  </div>
+
+  <div class="card mb-3" data-hs="links-settings">
+    <div class="card-body">
+      <h2 class="h5">Linksammlung</h2>
+      <p class="small text-muted">
+        Lehrkräfte sammeln Adressen beliebiger Webseiten in einem eigenen Bereich mit Ordnern.
+        Für das Vorschaubild ruft der Server die Seite einmal ab; die fremde Seite sieht dabei nur
+        die Adresse des Servers. Ausschalten blendet den Bereich aus; vorhandene Links bleiben gespeichert.
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="linksOn" x-model="form.links_enabled" :disabled="!canEdit('links_enabled')">
+        <label class="form-check-label" for="linksOn">Linksammlung erlauben</label>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small" for="linksMax">Links je Konto (höchstens)</label>
+          <input type="number" class="form-control" id="linksMax" min="10" max="5000" x-model.number="form.links_max_per_account" :disabled="!canEdit('links_max_per_account')">
+        </div>
+      </div>
+      <p class="small text-muted mt-2 mb-0">
+        Wie viele neue Links ein Konto pro Stunde anlegen darf, steht bei den Zugriffsgrenzen.
+      </p>
+      <button class="btn btn-primary mt-3"
+              @click="save({links_enabled: !!form.links_enabled, links_max_per_account: form.links_max_per_account})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page == 'system' %}
+  <!-- Videos als eigene Seiten -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Videos <span class="badge text-bg-warning align-middle">Beta</span></h2>
+      <p class="small text-muted">
+        Lehrkräfte können kurze Videos als <code>.mp4</code> hochladen und per Einbettcode in ihre
+        Seiten einbauen. Das Video liegt auf dieser Instanz; es wird nicht umgewandelt.
+        Von einem Video bleibt nur die aktuelle Version erhalten.
+        Ausschalten verhindert neue Videos; vorhandene laufen weiter.
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="videoOn" x-model="form.video_enabled" :disabled="!canEdit('video_enabled')">
+        <label class="form-check-label" for="videoOn">Videos erlauben</label>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small" for="videoMb">Max. Größe eines Videos (MB)</label>
+          <input type="number" class="form-control" id="videoMb" min="1" max="50" x-model.number="form.video_max_upload_mb" :disabled="!canEdit('video_max_upload_mb')">
+        </div>
+      </div>
+      <p class="small text-muted mt-2 mb-0">
+        Der Reverse-Proxy (z.&nbsp;B. <code>client_max_body_size</code> im Nginx Proxy Manager) muss
+        Uploads dieser Größe durchlassen. Videos zählen ins Speicherkontingent des Kontos.
+      </p>
+      <button class="btn btn-primary mt-3"
+              @click="save({video_enabled: !!form.video_enabled, video_max_upload_mb: form.video_max_upload_mb})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Eingaben der Schüler:innen speichern (Beta) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Eingaben speichern <span class="badge text-bg-warning align-middle">Beta</span></h2>
+      <p class="small text-muted">
+        Lehrkräfte können je Freigabe einschalten, dass Eingaben der Schüler:innen auf dem Server
+        gespeichert werden. Es gibt keine Konten und keine Namen: Jedes Kind bekommt einen Code und
+        kann damit auf einem anderen Gerät weitermachen. Trotzdem entstehen so Daten von
+        Schüler:innen &mdash; bitte vor dem Einschalten mit der oder dem Datenschutzbeauftragten klären.
+        Ausschalten stoppt das Speichern sofort; vorhandene Stände bleiben bis zum Ablauf der Frist liegen.
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="responsesOn" x-model="form.responses_enabled" :disabled="!canEdit('responses_enabled')">
+        <label class="form-check-label" for="responsesOn">Speichern von Eingaben erlauben</label>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small" for="responsesDays">Aufbewahrung nach letzter Änderung (Tage)</label>
+          <input type="number" class="form-control" id="responsesDays" min="1" max="730" x-model.number="form.responses_retention_days" :disabled="!canEdit('responses_retention_days')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="responsesMax">Max. Stände je Freigabe</label>
+          <input type="number" class="form-control" id="responsesMax" min="1" max="2000" x-model.number="form.responses_max_per_share" :disabled="!canEdit('responses_max_per_share')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="responsesKb">Max. Größe eines Stands (KB)</label>
+          <input type="number" class="form-control" id="responsesKb" min="1" max="512" x-model.number="form.responses_max_kb" :disabled="!canEdit('responses_max_kb')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({responses_enabled: !!form.responses_enabled, responses_retention_days: form.responses_retention_days, responses_max_per_share: form.responses_max_per_share, responses_max_kb: form.responses_max_kb})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Registrierung, Startseite, Rechtliches (ADR 0006) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Registrierung &amp; Startseite</h2>
+      <p class="small text-muted">
+        Für eine Instanz zum Ausprobieren oder für Fortbildungen: Personen legen
+        sich mit einem Einladungscode selbst ein Konto an. Für eine Schulinstanz
+        bleibt das in der Regel aus.
+      </p>
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="signupOn" x-model="form.signup_codes_enabled" :disabled="!canEdit('signup_codes_enabled')">
+        <label class="form-check-label" for="signupOn">
+          Selbstregistrierung per Einladungscode erlauben
+          <span class="text-muted small d-block">Codes erzeugst du unter Admin → <a href="/admin/einladungen">Einladungscodes</a>.</span>
+        </label>
+      </div>
+      <div class="row g-2 mb-3">
+        <div class="col-md-6">
+          <label class="form-label small" for="signupQuota">Speicher neuer Konten (MB, vorbelegt)</label>
+          <input type="number" class="form-control" id="signupQuota" min="1" max="10000" x-model.number="form.signup_default_quota_mb" :disabled="!canEdit('signup_default_quota_mb')">
+        </div>
+      </div>
+
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="landingOn" x-model="form.landing_enabled" :disabled="!canEdit('landing_enabled')">
+        <label class="form-check-label" for="landingOn">
+          Infoseite statt Anmeldeseite zeigen
+          <span class="text-muted small d-block">Besucher ohne Anmeldung sehen auf der Startseite eine deiner öffentlichen Seiten, darüber „Anmelden“.</span>
+        </label>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small" for="landingShare">Seite für die Infoseite</label>
+        <select class="form-select" id="landingShare" x-model.number="form.landing_share_id" :disabled="!canEdit('landing_share_id')">
+          <option :value="0">— keine —</option>
+          <template x-for="c in landingCandidates" :key="c.share_id">
+            <option :value="c.share_id" x-text="c.label" :selected="c.share_id === form.landing_share_id"></option>
+          </template>
+        </select>
+        <div class="form-text">
+          Zur Auswahl stehen deine öffentlichen Freigaben ohne Passwort. Wird die
+          Seite privat oder gelöscht, erscheint wieder die Anmeldeseite.
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small" for="imprintText">Impressum</label>
+        <textarea class="form-control" id="imprintText" rows="5" x-model="form.imprint_text"
+                  placeholder="Leer lassen = keine Impressum-Seite" :disabled="!canEdit('imprint_text')"></textarea>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small" for="privacyText">Datenschutz</label>
+        <textarea class="form-control" id="privacyText" rows="6" x-model="form.privacy_text"
+                  placeholder="Leer lassen = keine Datenschutz-Seite" :disabled="!canEdit('privacy_text')"></textarea>
+        <div class="form-text">Reiner Text, Absätze bleiben erhalten. Erscheint unter /impressum bzw. /datenschutz und als Link auf der Anmeldeseite und im Hilfe-Menü.</div>
+      </div>
+      <button class="btn btn-primary"
+              @click="save({
+                signup_codes_enabled: !!form.signup_codes_enabled,
+                signup_default_quota_mb: form.signup_default_quota_mb,
+                landing_enabled: !!form.landing_enabled,
+                landing_share_id: form.landing_share_id || 0,
+                imprint_text: form.imprint_text || '',
+                privacy_text: form.privacy_text || '',
+              })">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Datenschutz-Check nach dem Upload (services/privacy_check.py) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Datenschutz-Check</h2>
+      <p class="small text-muted">
+        Nach jedem Upload prüft {{ app_name }} die Seite: Welche fremden Anbieter (Tracker,
+        Google Fonts, CDNs, Videos) lädt sie beim Öffnen, und fehlen Dateien aus dem ZIP?
+        Die Lehrkraft sieht einen kurzen Bericht. Der Check läuft lokal, ruft nichts ab,
+        speichert nichts Personenbezogenes und blockiert keinen Upload.
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="privacyCheckOn" x-model="form.privacy_check_enabled" :disabled="!canEdit('privacy_check_enabled')">
+        <label class="form-check-label" for="privacyCheckOn">Datenschutz-Check anzeigen</label>
+      </div>
+      <label class="form-label small" for="privacyExtraHosts">Weitere eigene Hosts (einer pro Zeile)</label>
+      <textarea class="form-control font-monospace" id="privacyExtraHosts" rows="3"
+                placeholder="schule.example.org"
+                x-model="form.privacy_check_extra_hosts" :disabled="!canEdit('privacy_check_extra_hosts')"></textarea>
+      <div class="form-text">
+        Gelten wie die App- und die Pages-Subdomain als eigen und werden nicht gemeldet,
+        z.&nbsp;B. der IServ der Schule. Nur Hostnamen, ohne https:// und Pfad.
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({privacy_check_enabled: !!form.privacy_check_enabled, privacy_check_extra_hosts: form.privacy_check_extra_hosts || ''})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Hilfe: Erklärvideo für Lehrkräfte ohne Anmeldung (services/help.py) -->
+  <div class="card mb-3" id="hilfe-video" data-hs="help-video-settings">
+    <div class="card-body">
+      <h2 class="h5">Hilfe und Erklärvideo</h2>
+      <p class="small text-muted">
+        Die Hilfethemen und Videos sehen alle angemeldeten Konten unter „?“ → „Alle Hilfethemen“.
+        Mit diesem Schalter sind die Videos für Lehrkräfte zusätzlich ohne Anmeldung erreichbar,
+        zum Beispiel als Link in einer Infomail. Jede Seite zeigt nur das Video und einen Link
+        zur Anmeldung. Das Video für die Administration bleibt immer hinter der Anmeldung.
+        Ob auch die Hilfeseiten für Lehrkräfte ohne Anmeldung lesbar sind, schaltet ein Superadmin
+        unter System → „Hilfe öffentlich zeigen“.
+      </p>
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="helpVideoPublic" x-model="form.help_video_public" :disabled="!canEdit('help_video_public')">
+        <label class="form-check-label" for="helpVideoPublic">Videos für Lehrkräfte öffentlich zeigen</label>
+      </div>
+      {% if public_help_videos %}
+      <div class="form-text" x-show="form.help_video_public">
+        Adressen:
+        {% for v in public_help_videos %}
+        <a href="/info/video/{{ v.name }}">https://{{ share_host }}/info/video/{{ v.name }}</a>{{ " · " if not loop.last }}
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="form-text" data-hs="help-video-none">
+        Auf dieser Instanz liegen keine Erklärvideos. Die Hilfeseiten funktionieren auch ohne sie.
+      </div>
+      {% endif %}
+      <div class="mt-3">
+        <button class="btn btn-primary" @click="save({help_video_public: !!form.help_video_public})">
+          Speichern
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page == 'system' %}
+  <!-- Hilfe für Lehrkräfte ohne Anmeldung (services/help.py) -->
+  <div class="card mb-3" id="hilfe-oeffentlich" data-hs="help-public-settings">
+    <div class="card-body">
+      <h2 class="h5">Hilfe öffentlich zeigen</h2>
+      <p class="small text-muted">
+        Mit diesem Schalter ist die Hilfe für Lehrkräfte ohne Anmeldung lesbar, auch für Suchmaschinen:
+        eine Übersicht und die einzelnen Hilfeseiten mit ihren Bildern. Die Hilfe für die Administration,
+        die Neuigkeiten und der Rundgang bleiben immer hinter der Anmeldung. Seiten zu Funktionen, die an
+        dieser Instanz ausgeschaltet sind, erscheinen nicht. Beim Lesen wird kein Cookie gesetzt.
+        Bitte die Datenschutzerklärung der Instanz ergänzen, bevor du es einschaltest.
+      </p>
+      {% if not has_imprint or not has_privacy %}
+      <div class="alert alert-warning small" role="alert" data-hs="help-public-legal-missing">
+        <i class="bi bi-exclamation-triangle"></i>
+        Impressum oder Datenschutz fehlt, die Hilfe ist zurzeit nicht öffentlich. Einschalten lässt sie
+        sich erst, wenn beide Texte gefüllt sind:
+        <a class="alert-link" href="/admin/settings#imprintText">Einstellungen → Impressum und Datenschutz</a>.
+      </div>
+      {% endif %}
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="helpPublic"
+               x-model="form.help_public" :disabled="!canEdit('help_public')">
+        <label class="form-check-label" for="helpPublic">Hilfe für Lehrkräfte öffentlich zeigen</label>
+      </div>
+      <div class="form-text" data-hs="help-public-state">
+        <span x-show="form.help_public_active"><i class="bi bi-globe2"></i> Die Hilfe ist zurzeit öffentlich:</span>
+        <span x-show="!form.help_public_active">Adresse, sobald eingeschaltet:</span>
+        <a href="/info/hilfe">https://{{ share_host }}/info/hilfe</a>
+      </div>
+      <div class="form-text" data-hs="help-public-pages">
+        {{ help_public_pages.shown }} von {{ help_public_pages.total }} Hilfeseiten gehören dazu (Stand beim Laden dieser Seite).
+        {% if help_public_pages.hidden %}
+        <span data-hs="help-public-hidden">Es fehlen, weil ihre Funktion ausgeschaltet ist:
+        {{ help_public_pages.hidden | join(", ") }}.</span>
+        {% endif %}
+      </div>
+      <div class="form-text" x-show="!form.help_video_public">
+        Die Videos erscheinen erst, wenn „Videos für Lehrkräfte öffentlich zeigen“ an ist
+        (<a href="/admin/settings#hilfe-video">Einstellungen → Hilfe und Erklärvideo</a>).
+      </div>
+      <div class="form-text">
+        Steht unter <a href="/admin/settings#kontakt">Kontakt der Administration</a> eine E-Mail-Adresse,
+        erscheint sie mit dem Namen auf jeder öffentlichen Hilfeseite („Du möchtest {{ app_name }}
+        ausprobieren? Schreib an …“).
+      </div>
+      <div class="mt-3">
+        <button class="btn btn-primary" data-hs="help-public-save" @click="save({help_public: !!form.help_public})">
+          Speichern
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page == 'system' %}
+  <!-- Link auf den Quellcode (AGPL §13) -->
+  <div class="card mb-3" id="quellcode" data-hs="source-url-settings">
+    <div class="card-body">
+      <h2 class="h5">Quellcode</h2>
+      <p class="small text-muted">
+        HTMLShare steht unter der GNU AGPL. Wer eine veränderte Fassung als Webdienst betreibt,
+        muss den Nutzerinnen und Nutzern den Quellcode anbieten. Dafür steht im Hilfe-Menü und
+        im Fuß der öffentlichen Hilfe der Link „Quellcode (AGPL)“. Hast du den Code verändert,
+        trag hier die Adresse deines Quellcodes ein. Leer blendet den Link aus.
+      </p>
+      <div class="mb-2">
+        <label class="form-label small" for="sourceUrl">Adresse des Quellcodes</label>
+        <input type="url" class="form-control" id="sourceUrl" maxlength="500"
+               placeholder="https://github.com/htmlshare-de/htmlshare"
+               x-model="form.source_url" :disabled="!canEdit('source_url')">
+        <div class="form-text">Nur Adressen mit <code>https://</code>.</div>
+      </div>
+      <button class="btn btn-primary mt-2" :disabled="!canEdit('source_url')"
+              @click="save({source_url: form.source_url || ''})">
+        Speichern
+      </button>
+    </div>
+  </div>
+
+  <!-- Feedback-Knopf (services/feedback.py) -->
+  <div class="card mb-3" id="feedback" data-hs="feedback-settings">
+    <div class="card-body">
+      <h2 class="h5">Feedback</h2>
+      <p class="small text-muted">
+        Lehrkräfte sehen oben den Knopf „Feedback“, auch im Standardmodus. Text, Screenshots und
+        Sprachnachricht gehen als eine Mail an die Adresse unten; auf der Instanz wird nichts
+        gespeichert. Soll er nur im Expertenmodus erscheinen, nimmst du ihn im Reiter
+        „Standardmodus“ der <a href="/admin/permissions">Berechtigungen</a> heraus.
+        Bitte die Datenschutzerklärung der Instanz ergänzen, bevor du es einschaltest.
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="feedbackEnabled"
+               x-model="form.feedback_enabled" :disabled="!canEdit('feedback_enabled')">
+        <label class="form-check-label" for="feedbackEnabled">Feedback-Knopf einschalten</label>
+      </div>
+      <div class="mb-2">
+        <label class="form-label small" for="feedbackRecipient">Empfänger-Adresse</label>
+        <input type="email" class="form-control" id="feedbackRecipient" maxlength="254"
+               x-model="form.feedback_recipient" :disabled="!canEdit('feedback_recipient')">
+        <div class="form-text">Mails mit Anhängen bis 10 MB; „Antworten“ geht direkt an die Lehrkraft.</div>
+      </div>
+      <button class="btn btn-primary mt-2"
+              @click="save({feedback_enabled: !!form.feedback_enabled, feedback_recipient: form.feedback_recipient || ''})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page == 'system' %}
+  <!-- Zwei-Faktor-Anmeldung für den Admin-Bereich (services/mfa.py) -->
+  <div class="card mb-3" id="zwei-faktor" data-hs="mfa-settings">
+    <div class="card-body">
+      <h2 class="h5">Zwei-Faktor-Anmeldung (Admin-Bereich)</h2>
+      <p class="small text-muted">
+        Wer den Admin-Bereich betritt, bestätigt das mit einem Code aus einer
+        Authenticator-App. Die Anmeldung selbst (Passwort, IServ) bleibt unverändert;
+        Lehrkräfte sind nicht betroffen. Eingerichtet wird im eigenen
+        <a href="/profil#zwei-faktor">Profil</a>; in der
+        <a href="/admin/users">Benutzerverwaltung</a> lässt sie sich je Konto zur Pflicht
+        machen oder zurücksetzen.
+      </p>
+      <div class="mb-3">
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="mfaPolicy" id="mfaOff" value="off"
+                 x-model="form.admin_2fa_policy" :disabled="!canEdit('admin_2fa_policy')">
+          <label class="form-check-label" for="mfaOff">Aus</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="mfaPolicy" id="mfaOptional" value="optional"
+                 x-model="form.admin_2fa_policy" :disabled="!canEdit('admin_2fa_policy')">
+          <label class="form-check-label" for="mfaOptional">Freiwillig für Admins</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="mfaPolicy" id="mfaRequired" value="required"
+                 x-model="form.admin_2fa_policy" :disabled="!canEdit('admin_2fa_policy')">
+          <label class="form-check-label" for="mfaRequired">Pflicht für alle Admins</label>
+        </div>
+      </div>
+      <div class="mb-3" data-hs="superadmin-mfa-policy">
+        <label class="form-label small" for="mfaSuperPolicy">Richtlinie für Superadmins</label>
+        <select class="form-select" id="mfaSuperPolicy" x-model="form.superadmin_2fa_policy">
+          <option value="off">Aus</option>
+          <option value="optional">Freiwillig</option>
+          <option value="required">Pflicht</option>
+        </select>
+        <div class="form-text">
+          Updates und das Ernennen von Superadmins verlangen den Code immer — unabhängig davon.
+        </div>
+      </div>
+      <div class="alert alert-info small py-2" x-show="!form.admin_2fa_self_ready" x-cloak>
+        <i class="bi bi-info-circle"></i>
+        Richte zuerst selbst die Zwei-Faktor-Anmeldung im Profil ein.
+        „Pflicht für alle Admins“ lässt sich erst danach wählen.
+      </div>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small" for="mfaWindow">Bestätigung gilt (Minuten, gleitend)</label>
+          <input type="number" class="form-control" id="mfaWindow" min="5" max="480"
+                 x-model.number="form.admin_2fa_window_minutes" :disabled="!canEdit('admin_2fa_window_minutes')">
+        </div>
+      </div>
+      <div class="alert alert-danger py-2 mt-3 mb-0" x-show="mfaError" x-text="mfaError" x-cloak></div>
+      <button class="btn btn-primary mt-3" @click="saveMfa()">Speichern</button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page == 'system' %}
+  <!-- Updates aus dem Admin-Bereich (services/updates.py) -->
+  <div class="card mb-3" id="updates" data-hs="updates-settings">
+    <div class="card-body">
+      <h2 class="h5"><i class="bi bi-arrow-repeat"></i> Updates aus dem Admin-Bereich</h2>
+      <p class="small text-muted">
+        Zeigt unter <a href="/admin/wartung#updates">Wartung</a> die Karte „Version und Updates“:
+        laufende Version, verfügbare Versionen mit Release-Text und den Verlauf. Ein Update
+        anstoßen kann jeder Superadmin (ernannt im Benutzer-Bereich oder auf dem Server mit
+        <code>python -m app.cli grant-superadmin &lt;E-Mail&gt;</code>), und jedes Update verlangt
+        einen frischen Code aus der Authenticator-App. Ausgeführt wird es vom Update-Dienst
+        auf dem Server; ohne ihn bleibt die Karte bei „Kein Update-Dienst eingerichtet“.
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="updatesUiOn"
+               x-model="form.updates_ui_enabled" :disabled="!canEdit('updates_ui_enabled')">
+        <label class="form-check-label" for="updatesUiOn">Updates im Admin-Bereich anzeigen</label>
+      </div>
+      <button class="btn btn-primary" @click="save({updates_ui_enabled: !!form.updates_ui_enabled})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page == 'system' %}
+  <!-- Audit-Log: Löschfrist (services/audit.py) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Audit-Log</h2>
+      <p class="small text-muted">
+        Das Audit-Log hält fest, wer wann was getan hat, samt IP-Adresse und Browser-Kennung.
+        Einträge, die älter als die Frist sind, löscht der nächtliche Aufräumlauf.
+        <strong>0 = nie löschen.</strong>
+      </p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small" for="auditDays">Einträge löschen nach (Tage)</label>
+          <input type="number" class="form-control" id="auditDays" min="0" max="3650"
+                 x-model.number="form.audit_retention_days" :disabled="!canEdit('audit_retention_days')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({audit_retention_days: form.audit_retention_days || 0})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Papierkorb-Frist (services/cleanup.py, services/user_purge.py) -->
+  <div class="card mb-3" data-hs="trash-days">
+    <div class="card-body">
+      <h2 class="h5">Papierkorb</h2>
+      <p class="small text-muted">
+        Gelöschte Seiten, Ordner, Tags und Konten bleiben so lange im Papierkorb und lassen
+        sich wiederherstellen. Danach löscht der nächtliche Aufräumlauf sie endgültig, bei
+        Konten samt allen Dateien.
+      </p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small" for="trashDays">Papierkorb-Frist (Seiten, Ordner, Konten) in Tagen</label>
+          <input type="number" class="form-control" id="trashDays" min="1" max="365"
+                 x-model.number="form.cleanup_soft_delete_days" :disabled="!canEdit('cleanup_soft_delete_days')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({cleanup_soft_delete_days: form.cleanup_soft_delete_days || 30})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page != 'system' %}
+  <!-- Befristete Konten (services/account_expiry.py) -->
+  <div class="card mb-3" data-hs="account-expiry-card">
+    <div class="card-body">
+      <h2 class="h5">Befristete Konten</h2>
+      <p class="small text-muted">
+        Konten können ein Ablaufdatum haben: aus einer Einladung („Konten gültig bis“) oder
+        einzeln in der Benutzerverwaltung. Vor dem Stichtag zeigt die App ein rotes Banner und
+        schickt eine Mail. Nach dem Stichtag ist das Konto gesperrt; die Person kann sich noch
+        anmelden und eine Sicherung ihrer Seiten herunterladen. Solange sie das nicht getan
+        hat, erinnert alle 30 Tage eine Mail, zuletzt 7 Tage vor der Löschung. Diese Mails
+        gehen unabhängig vom Schalter „Ablauf-Erinnerungen“ raus, sobald der Mailversand
+        eingerichtet ist.
+      </p>
+      <div class="alert alert-secondary py-2 small" x-show="!form.mail_configured" x-cloak>
+        Ohne SMTP-Mailversand gibt es nur das Banner und die Abschiedsseite, keine Mails.
+      </div>
+      <div class="row g-2 mb-3">
+        <div class="col-md-6">
+          <label class="form-label small" for="accountExpiryNoticeDays">Hinweis Tage vorher (1–60)</label>
+          <input type="number" class="form-control" id="accountExpiryNoticeDays" min="1" max="60"
+                 x-model.number="form.account_expiry_notice_days" :disabled="!canEdit('account_expiry_notice_days')">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small" for="accountExpiryPurgeDays">Löschen nach der Sperre (Tage, 14–365)</label>
+          <input type="number" class="form-control" id="accountExpiryPurgeDays" min="14" max="365"
+                 x-model.number="form.account_expiry_purge_days" :disabled="!canEdit('account_expiry_purge_days')">
+        </div>
+      </div>
+      <label class="form-label small" for="accountExpiryNote">Zusatztext (optional, höchstens 1000 Zeichen)</label>
+      <textarea class="form-control" id="accountExpiryNote" rows="3" maxlength="1000"
+                x-model="form.account_expiry_note" :disabled="!canEdit('account_expiry_note')"
+                placeholder="z. B. Hinweis auf Alternativen oder einen Ansprechpartner"></textarea>
+      <div class="form-text">
+        Erscheint im Banner, auf der Seite „Konto abgelaufen“ und in den Mails. Nur Text, keine Formatierung.
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({account_expiry_notice_days: form.account_expiry_notice_days || 14, account_expiry_purge_days: form.account_expiry_purge_days || 90, account_expiry_note: form.account_expiry_note || ''})">
+        Speichern
+      </button>
+    </div>
+  </div>
+
+  <!-- Ablauf-Erinnerungen per Mail (services/reminders.py) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Ablauf-Erinnerungen</h2>
+      <p class="small text-muted">
+        Jeden Morgen um 6:30 Uhr bekommt jede Lehrkraft eine Sammelmail, wenn ihre öffentlichen
+        Freigaben oder API-Tokens in den nächsten Tagen ablaufen, mit Link zum Verlängern.
+        Je Ablaufdatum gibt es nur eine Erinnerung; Freigaben mit absichtlich kurzer Laufzeit
+        werden übersprungen. Lehrkräfte können die Mail im Profil abschalten.
+      </p>
+      <div class="alert alert-secondary py-2 small" x-show="!form.mail_configured" x-cloak>
+        Erst den SMTP-Mailversand einrichten.
+      </div>
+      <fieldset :disabled="!form.mail_configured">
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" role="switch" id="expiryRemindersOn"
+                 x-model="form.expiry_reminders_enabled" :disabled="!canEdit('expiry_reminders_enabled')">
+          <label class="form-check-label" for="expiryRemindersOn">Erinnerungsmails verschicken</label>
+        </div>
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label small" for="expiryReminderDays">Tage vorher (1–60)</label>
+            <input type="number" class="form-control" id="expiryReminderDays" min="1" max="60"
+                   x-model.number="form.expiry_reminder_days" :disabled="!canEdit('expiry_reminder_days')">
+          </div>
+        </div>
+        <div class="form-text">
+          Vor dem ersten Einschalten mit der SMTP-Testmail prüfen, ob Mails an die Adressen
+          der Lehrkräfte (z.&nbsp;B. IServ) zugestellt werden.
+        </div>
+        <button class="btn btn-primary mt-3"
+                @click="save({expiry_reminders_enabled: !!form.expiry_reminders_enabled, expiry_reminder_days: form.expiry_reminder_days || 7})">
+          Speichern
+        </button>
+      </fieldset>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page == 'system' %}
+  <!-- Sicherung je Konto (services/backups.py) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Sicherungen</h2>
+      <p class="small text-muted">
+        Lehrkräfte können ihr ganzes Konto als ZIP sichern: alle Ordner und Seiten (nur die
+        aktuelle Version), Titelbilder, Tags, Freigaben mit Passwort-Hash und Ablauf sowie die
+        Profil-Einstellungen. Nicht dabei sind ältere Versionen, Eingaben der Schüler:innen,
+        Statistik und API-Tokens. Die Sicherung entsteht im Hintergrund und liegt danach zum
+        Herunterladen bereit; je Person bleibt nur die neueste. Die Dateien belegen Platz auf
+        dem Server; ob sie gegen das Kontingent der Person zählen, stellst du unten ein.
+      </p>
+      <div class="small mb-3">
+        Belegt: <strong x-text="formatBytes(form.backup_used_bytes || 0)"></strong>
+        · offene Aufträge: <strong x-text="form.backup_open_jobs || 0"></strong>
+      </div>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="backupsOn"
+               x-model="form.backups_enabled" :disabled="!canEdit('backups_enabled')">
+        <label class="form-check-label" for="backupsOn">Sicherungen erlauben</label>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small" for="backupRetention">Aufbewahren (Tage, 1–30)</label>
+          <input type="number" class="form-control" id="backupRetention" min="1" max="30"
+                 x-model.number="form.backup_retention_days" :disabled="!canEdit('backup_retention_days')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="backupMaxMb">Höchstgröße (MB, 0 = Kontingent)</label>
+          <input type="number" class="form-control" id="backupMaxMb" min="0" max="10240"
+                 x-model.number="form.backup_max_mb" :disabled="!canEdit('backup_max_mb')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="backupPerDay">Sicherungen je Person in 24&nbsp;h (1–20)</label>
+          <input type="number" class="form-control" id="backupPerDay" min="1" max="20"
+                 x-model.number="form.backup_max_per_day" :disabled="!canEdit('backup_max_per_day')">
+        </div>
+      </div>
+      <div class="form-text">
+        Bei 0 gilt das Speicherkontingent der Person zuzüglich 10&nbsp;% und 50&nbsp;MB.
+      </div>
+      <div class="form-check form-switch mt-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="backupsCountQuota"
+               data-hs="backups-count-quota" x-model="form.backups_count_toward_quota" :disabled="!canEdit('backups_count_toward_quota')">
+        <label class="form-check-label" for="backupsCountQuota">Gespeicherte Sicherungen zählen gegen das Kontingent</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Ein: Die fertige Sicherung einer Person und eine hochgeladene, noch nicht eingespielte
+        Sicherung belegen ihr Speicherkontingent, bis sie gelöscht oder abgelaufen sind. Aus:
+        Sicherungen belegen nur Platz auf dem Server.
+      </p>
+      <h3 class="h6 mt-4">Automatische Sicherung</h3>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="autobackupOn"
+               data-hs="autobackup-on" x-model="form.autobackup_enabled" :disabled="!canEdit('autobackup_enabled')">
+        <label class="form-check-label" for="autobackupOn">Automatische Sicherung erlauben</label>
+      </div>
+      <div class="row g-2 mt-1">
+        <div class="col-md-4">
+          <label class="form-label small" for="autobackupInterval">Häufigkeit (Tage, 1–365)</label>
+          <input type="number" class="form-control" id="autobackupInterval" min="1" max="365"
+                 data-hs="autobackup-interval" x-model.number="form.autobackup_interval_days" :disabled="!canEdit('autobackup_interval_days')">
+        </div>
+      </div>
+      <p class="small text-muted mb-0 mt-1">
+        Lehrkräfte schalten die Automatik im Profil selbst ein. Jeden Morgen um 06:35 entsteht
+        für sie eine neue Sicherung, sobald ihre letzte älter ist als die eingestellte Zahl
+        an Tagen (vorausgesetzt, eine E-Mail-Adresse ist hinterlegt). Automatische Sicherungen
+        zählen nicht gegen das Tageslimit. Bis die Person eine fertige Sicherung heruntergeladen
+        hat, ist ihr Konto-Menü rot markiert.
+      </p>
+      <div class="form-check form-switch mt-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="backupRemindersOn"
+               data-hs="backup-ready-mail" x-model="form.backup_reminders_enabled" :disabled="!canEdit('backup_reminders_enabled') || !form.mail_configured">
+        <label class="form-check-label" for="backupRemindersOn">E-Mail, wenn eine automatische Sicherung fertig ist</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Die Mail enthält einen Link ins Profil; heruntergeladen wird nach der Anmeldung.
+        Braucht den SMTP-Mailversand.
+      </p>
+      <div class="form-check form-switch mt-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="backupMailLink"
+               data-hs="backup-mail-link" x-model="form.backup_mail_download_link"
+               :disabled="!canEdit('backup_mail_download_link') || !form.mail_configured || !form.backup_reminders_enabled">
+        <label class="form-check-label" for="backupMailLink">Download-Link ohne Anmeldung in der Mail</label>
+      </div>
+      <div class="alert alert-warning small mt-2 mb-0" role="note" data-hs="backup-mail-link-warning">
+        <strong>Vorsicht:</strong> Wer diesen Link hat — etwa weil die Mail weitergeleitet,
+        mitgelesen oder in einem geteilten Postfach liegt — lädt ohne Anmeldung die ganze
+        Sicherung herunter: alle Seiten, Ordner, Tags, Freigaben samt Passwort-Prüfwerten und
+        die Profil-Einstellungen. Der Link gilt <strong>24&nbsp;Stunden ab Versand</strong> und
+        nur für <strong>einen</strong> Download; danach und nach einem Download im Profil ist er
+        ungültig. Schaltest du die Option aus, gelten auch bereits verschickte Links nicht mehr.
+      </div>
+      <div class="form-check form-switch mt-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="backupResponsesAllowed"
+               data-hs="backup-responses-allowed" x-model="form.backup_responses_allowed"
+               :disabled="!canEdit('backup_responses_allowed')">
+        <label class="form-check-label" for="backupResponsesAllowed">Eingaben in Sicherungen erlauben</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Ein: Wer das Recht „Eingaben der Schüler:innen speichern“ hat, kann beim Anfordern einer Sicherung die
+        gespeicherten Eingaben der Schüler:innen mitnehmen (personenbezogene Daten). Automatische
+        Sicherungen enthalten nie Eingaben, und die Mail zu einer Sicherung mit Eingaben enthält
+        keinen Download-Link. Ältere Versionen dürfen alle mitsichern, die Sicherungen anfordern dürfen.
+      </p>
+      <button class="btn btn-primary mt-3"
+              @click="save({backups_enabled: !!form.backups_enabled, backup_retention_days: form.backup_retention_days || 7, backup_max_mb: form.backup_max_mb || 0, backup_max_per_day: form.backup_max_per_day || 3, backup_reminders_enabled: !!form.backup_reminders_enabled, backups_count_toward_quota: !!form.backups_count_toward_quota, autobackup_enabled: !!form.autobackup_enabled, autobackup_interval_days: form.autobackup_interval_days, backup_mail_download_link: !!form.backup_mail_download_link, backup_responses_allowed: !!form.backup_responses_allowed})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if settings_page == 'system' %}
+  <!-- Zugriffsgrenzen (services/throttle.py) -->
+  <div class="card mb-4" id="zugriffsgrenzen" data-hs="limits-card">
+    <div class="card-body">
+      <h2 class="h5"><i class="bi bi-speedometer2"></i> Zugriffsgrenzen</h2>
+      <p class="small text-muted">
+        Schutz gegen Raten und Fluten. Eine ganze Schule kommt meist von <strong>einer</strong>
+        Adresse; knapp gezählt werden deshalb nur Fehlversuche, und zwar je Konto, je Freigabe
+        oder je Code. Die Zahlen je Adresse sind großzügig. Ist eine Grenze erreicht, antwortet
+        die App für den Rest des Zeitfensters mit „Zu viele Versuche“.
+      </p>
+      <div class="row g-2">
+        <template x-for="l in limitFields" :key="l.key">
+          <div class="col-md-6">
+            <label class="form-label small" :for="'lim-' + l.key">
+              <span x-text="l.label"></span> <span class="text-muted" x-text="'(' + l.low + '–' + l.high + ')'"></span>
+            </label>
+            <input type="number" class="form-control" :id="'lim-' + l.key" :min="l.low" :max="l.high"
+                   x-model.number="form[l.key]" :disabled="!canEdit(l.key)" :data-hs="'limit-' + l.key">
+          </div>
+        </template>
+      </div>
+      <div class="form-text">
+        Zu jeder Grenze „je … und Adresse“ gehört eine zweite je Adresse mit dem Fünffachen,
+        damit niemand sie durch Wechseln der Freigabe oder des Kontos umgeht.
+      </div>
+      <h3 class="h6 mt-4">Schulnetz</h3>
+      <div class="row g-2">
+        <div class="col-md-8">
+          <label class="form-label small" for="schoolNetworks">Adressen oder Netze, eine je Zeile</label>
+          <textarea class="form-control font-monospace" id="schoolNetworks" rows="3"
+                    placeholder="203.0.113.7&#10;203.0.113.0/24" data-hs="limit-school_networks"
+                    x-model="form.school_networks" :disabled="!canEdit('school_networks')"></textarea>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="schoolFactor">Faktor für diese Adressen (1–100)</label>
+          <input type="number" class="form-control" id="schoolFactor" min="1" max="100" data-hs="limit-school_net_factor"
+                 x-model.number="form.school_net_factor" :disabled="!canEdit('school_net_factor')">
+        </div>
+      </div>
+      <p class="small text-muted mb-0 mt-1">
+        Die Ausgangsadresse einer Schule (die Adresse, unter der ihr Netz im Internet erscheint).
+        Für diese Adressen gelten alle Grenzen je Adresse mit dem Faktor. Bei eingeschalteten
+        Gruppen trägst du das Netz besser bei der Gruppe ein (Gruppen → Einstellungen →
+        Zugriffsgrenzen); alle Einträge gelten zusammen. Erlaubt sind Netze bis /16 (IPv4)
+        und /32 (IPv6), höchstens 20 Einträge.
+      </p>
+      <h3 class="h6 mt-4">Budget je Konto</h3>
+      <p class="small text-muted">
+        Schutz vor einem angemeldeten Konto, das entgleist, etwa einem Skript mit API-Token in
+        einer Schleife. Gezählt werden ändernde Zugriffe je Konto, gleich ob im Browser, per
+        API-Token, KI-Assistent oder Partner-App; mehrere Tokens eines Kontos teilen sich ein
+        Budget. Lesen zählt nicht, Superadmins sind ausgenommen.
+      </p>
+      <div class="row g-2">
+        <template x-for="l in budgetFields" :key="l.key">
+          <div class="col-md-6">
+            <label class="form-label small" :for="'lim-' + l.key">
+              <span x-text="l.label"></span> <span class="text-muted" x-text="'(' + l.low + '–' + l.high + ')'"></span>
+            </label>
+            <input type="number" class="form-control" :id="'lim-' + l.key" :min="l.low" :max="l.high"
+                   x-model.number="form[l.key]" :disabled="!canEdit(l.key)" :data-hs="'limit-' + l.key">
+          </div>
+        </template>
+      </div>
+      <div class="form-text">
+        Bei eingeschalteten Gruppen gilt für alle Konten einer Gruppe zusammen die Zahl je Konto
+        mal dem Faktor. Die drei Zahlen lassen sich je Gruppe überschreiben (Gruppen →
+        Einstellungen → Zugriffsgrenzen).
+      </div>
+      <div class="form-check form-switch mt-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="budgetsObserve"
+               data-hs="limit-budgets_observe_only" x-model="form.budgets_observe_only"
+               :disabled="!canEdit('budgets_observe_only')">
+        <label class="form-check-label" for="budgetsObserve">Budgets und Mail-Grenze nur beobachten</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Treffer werden mitgeschrieben, aber niemand wird gebremst und keine Mail zurückgehalten.
+        In der Vorgabe an. Sieh im Verlauf unten ein bis zwei Wochen nach, ob jemand die Zahlen
+        mit normaler Arbeit erreicht, und schalte dann scharf.
+      </p>
+      <h3 class="h6 mt-4">Tagesgrenze für Mails</h3>
+      <p class="small text-muted">
+        Schützt den Ruf des Absenders und das Postfach beim Anbieter. Gezählt werden Empfänger
+        je Kalendertag. An der Grenze gehen Einladungen und Passwort-Mails nicht raus; die
+        Oberfläche zeigt dann den Link zum Weitergeben. Mails des Postkorbs entfallen,
+        Erinnerungen werden am nächsten Tag nachgeholt, eine Rundmail wird ganz abgelehnt.
+        Mails zum Ablauf eines Kontos und Mails an Superadmins gehen immer raus.
+        Heute verschickt: <strong x-text="form.mails_today" data-hs="mails-today"></strong>.
+      </p>
+      <div class="row g-2">
+        <template x-for="l in mailFields" :key="l.key">
+          <div class="col-md-6">
+            <label class="form-label small" :for="'lim-' + l.key">
+              <span x-text="l.label"></span> <span class="text-muted" x-text="'(' + l.low + '–' + l.high + ', 0 = keine Grenze)'"></span>
+            </label>
+            <input type="number" class="form-control" :id="'lim-' + l.key" :min="l.low" :max="l.high"
+                   x-model.number="form[l.key]" :disabled="!canEdit(l.key)" :data-hs="'limit-' + l.key">
+          </div>
+        </template>
+      </div>
+      <div class="form-text">
+        Die Zahl je Gruppe lässt sich je Gruppe überschreiben (Gruppen → Einstellungen →
+        Zugriffsgrenzen). Superadmins sind von der Grenze je Gruppe ausgenommen, nicht von der
+        der Instanz.
+      </div>
+      <h3 class="h6 mt-4">Beobachten und Benachrichtigen</h3>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="limitsObserve"
+               data-hs="limit-limits_observe_only" x-model="form.limits_observe_only"
+               :disabled="!canEdit('limits_observe_only')">
+        <label class="form-check-label" for="limitsObserve">Nur beobachten: Treffer mitschreiben, aber niemanden sperren</label>
+      </div>
+      <p class="small text-muted mb-2">
+        Zum Einstellen der Zahlen: Eine Woche beobachten, im Verlauf unten nachsehen, dann
+        scharf schalten. Solange der Schalter an ist, schützen die einstellbaren Grenzen nicht.
+        Die Zwei-Faktor-Abfrage und die Schreibgrenze je Code sperren immer.
+      </p>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="limitsMail"
+               data-hs="limit-limits_mail_enabled" x-model="form.limits_mail_enabled"
+               :disabled="!canEdit('limits_mail_enabled') || !form.mail_configured">
+        <label class="form-check-label" for="limitsMail">Tagesmail an die Superadmins, wenn Grenzen erreicht wurden</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Jeden Morgen um 07:05, nur wenn es in den 24 Stunden davor Treffer gab. Braucht den
+        SMTP-Mailversand.
+      </p>
+      <button class="btn btn-primary mt-3" data-hs="limits-save" @click="saveLimits()">Speichern</button>
+    </div>
+  </div>
+  {% set limits_full = true %}
+  {% include "admin/_limits_monitor.html" %}
+  {% endif %}
+
+  {% if settings_page == 'system' %}
+  <!-- API-Token-Default-TTL -->
+  <div class="card">
+    <div class="card-body">
+      <h2 class="h5">API-Tokens</h2>
+      <p class="small text-muted">
+        Mit API-Tokens arbeiten Werkzeuge (z.&nbsp;B. GitHub Actions) über die REST-API.
+        Ausschalten verhindert neue Tokens und weist vorhandene ab, löscht sie aber nicht:
+        Nach dem Wiedereinschalten gelten sie wieder (sofern nicht abgelaufen oder widerrufen).
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="apiTokensOn" x-model="form.api_tokens_enabled" :disabled="!canEdit('api_tokens_enabled')">
+        <label class="form-check-label" for="apiTokensOn">API-Tokens erlauben</label>
+      </div>
+      <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" role="switch" id="mcpOn"
+               x-model="form.mcp_enabled" :disabled="!canEdit('mcp_enabled') || !form.api_tokens_enabled">
+        <label class="form-check-label" for="mcpOn">MCP-Endpunkt für KI-Assistenten erlauben</label>
+      </div>
+      <p class="small text-muted mb-3">
+        Unter <code>/api/v1/mcp</code> arbeiten KI-Assistenten (z.&nbsp;B. Claude Code) mit dem
+        Token einer Lehrkraft an deren eigenen Seiten. Seiteninhalte gehen dabei an den
+        KI-Anbieter, nur auf Wunsch der Lehrkraft. Wirkt nur, solange API-Tokens erlaubt sind.
+      </p>
+      <div class="form-check form-switch mb-1" data-hs="mcp-skills-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="mcpSkillsOn"
+               x-model="form.mcp_skills_enabled"
+               :disabled="!canEdit('mcp_skills_enabled') || !form.api_tokens_enabled || !form.mcp_enabled">
+        <label class="form-check-label" for="mcpSkillsOn">Skills und Aufräum-Werkzeuge für KI-Assistenten</label>
+      </div>
+      <p class="small text-muted mb-3">
+        Der KI-Assistent bekommt die Anleitungen von {{ app_name }} (Seite bauen, prüfen, veröffentlichen,
+        sortieren, aufräumen) und darf dafür Ordner anlegen, Seiten verschieben, umbenennen und in den
+        Papierkorb legen sowie ältere Versionen endgültig löschen – immer nur im eigenen Konto der
+        Lehrkraft. Ordner löschen, Papierkorb leeren und Freigaben ändern kann er nicht.
+        Bestehende Verbindungen über claude.ai oder ChatGPT müssen für die Ordner-Rechte einmal
+        getrennt und neu verbunden werden. Wirkt nur, solange der MCP-Endpunkt erlaubt ist.
+      </p>
+      <div class="form-check form-switch mb-1" data-hs="partner-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="partnerOn"
+               x-model="form.partner_apps_enabled" :disabled="!canEdit('partner_apps_enabled') || !form.api_tokens_enabled">
+        <label class="form-check-label" for="partnerOn">Partner-Apps erlauben (z.&nbsp;B. Scormit)</label>
+      </div>
+      <p class="small text-muted mb-3">
+        Partner-Apps senden SCORM-Pakete als nicht öffentliche Seiten in die Konten von Lehrkräften,
+        deren Zuordnung unter <a href="/admin/partner">Partner-Apps</a> bestätigt ist. Wirkt nur,
+        solange API-Tokens erlaubt sind.
+      </p>
+      <p class="small text-muted">
+        Die Gültigkeitsdauer ist der vorbelegte Wert in der Create-Form unter
+        „KI &amp; Verbindungen". Erlaubt 1 bis 3650 Tage.
+      </p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small">Default-Gültigkeitsdauer neuer Tokens (Tage)</label>
+          <input type="number" class="form-control" min="1" max="3650"
+                 x-model.number="form.api_token_default_ttl_days" :disabled="!canEdit('api_token_default_ttl_days')">
+        </div>
+      </div>
+      <hr>
+      <h3 class="h6" data-hs="admin-api">Verwaltung per API</h3>
+      <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" role="switch" id="adminApiOn"
+               x-model="form.admin_api_enabled" :disabled="!form.api_tokens_enabled">
+        <label class="form-check-label" for="adminApiOn">Tokens mit Verwaltungsrechten erlauben</label>
+      </div>
+      <p class="small text-muted">
+        Dann können Konten mit den passenden Rechten Tokens mit Admin-Scopes anlegen
+        (z.&nbsp;B. <code>users:admin</code>, <code>permissions:admin</code>) — nur im Browser,
+        mit frischem Code aus der Authenticator-App und mit Ablaufdatum. Für Admins
+        gibst du die Scopes unter <a href="/admin/permissions">Berechtigungen</a> frei.
+        Ausschalten macht alle solchen Tokens sofort wirkungslos, löscht sie aber nicht.
+      </p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small">Höchstlaufzeit solcher Tokens (Tage, 1–90)</label>
+          <input type="number" class="form-control" min="1" max="90"
+                 x-model.number="form.admin_token_max_days">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({api_tokens_enabled: !!form.api_tokens_enabled, mcp_enabled: !!form.mcp_enabled, mcp_skills_enabled: !!form.mcp_skills_enabled, partner_apps_enabled: !!form.partner_apps_enabled, api_token_default_ttl_days: form.api_token_default_ttl_days, admin_api_enabled: !!form.admin_api_enabled, admin_token_max_days: form.admin_token_max_days || 90})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+</main>
+
+<script>
+function adminSettings() {
+  return {
+    form: {
+      share_host: '', pages_host: '', app_name: '', theme_color: '#0d6efd',
+      mail_host: '', mail_port: 587, mail_user: '', mail_password: '',
+      mail_from: '', mail_security: 'starttls', mail_auth: true, mail_configured: false,
+      user_token_invite_ttl_hours: 168, user_token_reset_ttl_hours: 168,
+      api_token_default_ttl_days: 365,
+      iserv_enabled: false, iserv_issuer: '', iserv_client_id: '',
+      iserv_client_secret: '', iserv_client_secret_set: false,
+      iserv_autocreate: false, iserv_teacher_markers: '',
+      admin_contact_name: '', admin_contact_email: '',
+      default_storage_mb: 500, iserv_configured: false,
+      iserv_redirect_uri: '', iserv_scopes: '', iserv_groups_scope: 'iserv:groups',
+      transfers_enabled: true, transfer_ttl_days: 30,
+      transfer_max_pending_per_recipient: 50, transfer_max_recipients: 20,
+      responses_enabled: false, responses_retention_days: 90,
+      responses_max_per_share: 300, responses_max_kb: 64,
+      signup_codes_enabled: false, signup_default_quota_mb: 25,
+      landing_enabled: false, landing_share_id: 0,
+      imprint_text: '', privacy_text: '',
+      audit_retention_days: 0,
+      cleanup_soft_delete_days: 30,
+      api_tokens_enabled: true,
+      mcp_enabled: false,
+      mcp_skills_enabled: false,
+      partner_apps_enabled: false,
+      scorm_enabled: false, scorm_max_upload_mb: 50,
+      video_enabled: false, video_max_upload_mb: 20,
+      links_enabled: false, links_max_per_account: 500,
+      privacy_check_enabled: true, privacy_check_extra_hosts: '',
+      help_video_public: false,
+      help_public: false, help_public_active: false,
+      source_url: '',
+      expiry_reminders_enabled: false, expiry_reminder_days: 7,
+      account_expiry_notice_days: 14, account_expiry_purge_days: 90, account_expiry_note: '',
+      backups_enabled: false, backup_retention_days: 7, backup_max_mb: 0,
+      backup_max_per_day: 3, backup_reminders_enabled: false, backups_count_toward_quota: false,
+      autobackup_enabled: false, autobackup_interval_days: 30, backup_mail_download_link: false,
+      backup_responses_allowed: false,
+      backup_used_bytes: 0, backup_open_jobs: 0,
+      admin_2fa_policy: 'off', admin_2fa_window_minutes: 30, admin_2fa_self_ready: false,
+      updates_ui_enabled: false,
+      superadmin_2fa_policy: 'off', admin_api_enabled: false, admin_token_max_days: 90,
+      limit_login_ip: 300, limit_login_fail: 10, limit_iserv_ip: 120, limit_join_ip: 100, limit_unlock_ip: 600, limit_unlock_fail: 20, limit_responses_join: 300, limit_responses_read: 300, limit_responses_fail: 20, limit_report_ip: 5,
+      school_net_factor: 10, school_networks: '',
+      limits_observe_only: false, limits_mail_enabled: false,
+      budget_writes: 1500, budget_uploads: 300, budget_transfers: 30, budget_links: 60, budget_group_factor: 20,
+      budgets_observe_only: true,
+      mail_max_per_day: 5000, mail_max_per_day_group: 1000, mails_today: 0,
+      editable: [], features: {},
+    },
+    // Wie ``LIMITS`` in services/throttle.py; ein Test hält beide gleich.
+    limitFields: [
+      { key: 'limit_login_ip', label: 'Anmeldungen je Adresse in 5 Minuten', low: 10, high: 10000 },
+      { key: 'limit_login_fail', label: 'Falsche Passwörter je Konto und Adresse in 5 Minuten', low: 3, high: 100 },
+      { key: 'limit_iserv_ip', label: 'IServ-Anmeldungen je Adresse in 5 Minuten', low: 10, high: 10000 },
+      { key: 'limit_join_ip', label: 'Eingelöste Einladungen je Adresse in 10 Minuten', low: 10, high: 10000 },
+      { key: 'limit_unlock_ip', label: 'Passwort-Eingaben für Freigaben je Adresse in 5 Minuten', low: 20, high: 20000 },
+      { key: 'limit_unlock_fail', label: 'Falsche Passwörter je Freigabe und Adresse in 5 Minuten', low: 3, high: 200 },
+      { key: 'limit_responses_join', label: 'Eingaben: neue Codes je Freigabe und Adresse pro Stunde', low: 10, high: 5000 },
+      { key: 'limit_responses_read', label: 'Eingaben: Lesezugriffe je Code in 5 Minuten', low: 30, high: 5000 },
+      { key: 'limit_responses_fail', label: 'Eingaben: falsche Codes je Freigabe und Adresse in 5 Minuten', low: 3, high: 200 },
+      { key: 'limit_report_ip', label: 'Meldungen „Seite melden“ je Adresse pro Stunde', low: 1, high: 1000 },
+    ],
+    // Wie ``BUDGETS`` und ``BUDGET_FACTOR`` in services/throttle.py; ein Test hält beide gleich.
+    budgetFields: [
+      { key: 'budget_writes', label: 'Änderungen je Konto in 5 Minuten', low: 100, high: 50000 },
+      { key: 'budget_uploads', label: 'Uploads je Konto pro Stunde', low: 20, high: 10000 },
+      { key: 'budget_transfers', label: 'Sendungen im Postkorb je Konto pro Stunde', low: 5, high: 1000 },
+      { key: 'budget_links', label: 'Neue Links je Konto pro Stunde', low: 5, high: 5000 },
+      { key: 'budget_group_factor', label: 'Faktor für alle Konten einer Gruppe zusammen', low: 2, high: 1000 },
+    ],
+    // Wie ``MAIL_LIMITS`` in services/throttle.py; ein Test hält beide gleich.
+    mailFields: [
+      { key: 'mail_max_per_day', label: 'Mails je Tag, ganze Instanz', low: 0, high: 100000 },
+      { key: 'mail_max_per_day_group', label: 'Mails je Tag, je Gruppe', low: 0, high: 100000 },
+    ],
+    // Der Verlauf hat eine Adresse als Schulnetz eingetragen: nur dieses Feld
+    // nachladen, damit ungespeicherte Eingaben in der Maske bleiben.
+    async reloadNetworks() {
+      const r = await HS.fetch('/api/v1/admin/settings');
+      if (!r.ok) return;
+      const d = (await r.json()).data || {};
+      if (typeof d.school_networks === 'string') this.form.school_networks = d.school_networks;
+    },
+    saveLimits() {
+      const payload = {
+        school_networks: this.form.school_networks || '', school_net_factor: this.form.school_net_factor,
+        limits_observe_only: !!this.form.limits_observe_only, limits_mail_enabled: !!this.form.limits_mail_enabled,
+      };
+      for (const l of this.limitFields) payload[l.key] = this.form[l.key];
+      for (const l of this.budgetFields) payload[l.key] = this.form[l.key];
+      for (const l of this.mailFields) payload[l.key] = this.form[l.key];
+      payload.budgets_observe_only = !!this.form.budgets_observe_only;
+      return this.save(payload);
+    },
+    isSuperadmin: {{ 'true' if user.role == 'superadmin' else 'false' }},
+    canEdit(key) { return (this.form.editable || []).includes(key); },
+    mfaError: '',
+    landingCandidates: [],
+    storagePreview: null,
+    stats: { user_count: 0, page_count: 0, total_storage_bytes: 0 },
+    saved: false, error: '', errorCode: '',
+    // Erst nach erfolgreichem load() wird gespeichert. Sonst gingen die
+    // leeren Vorgaben des Formulars als Werte an den Server.
+    loaded: false,
+    hostMismatch: '',
+    mailTestTo: '', mailTesting: false, mailTestResult: null,
+    iservTesting: false, iservTest: null, newMarker: '',
+    iconUploading: false, iconMessage: '', iconError: '', iconCacheBuster: Date.now(),
+
+    async load() {
+      const [s, st, lc] = await Promise.all([
+        HS.fetch('/api/v1/admin/settings').then(r => r.json()),
+        HS.fetch('/api/v1/admin/stats').then(r => r.json()).catch(() => ({ data: this.stats })),
+        HS.fetch('/api/v1/admin/landing-candidates').then(r => r.json()).catch(() => ({ data: [] })),
+      ]);
+      if (!s || !s.data) {
+        this.error = 'Die Einstellungen konnten nicht geladen werden. Bitte Seite neu laden.';
+        return;
+      }
+      // Instanz-Schalter, die das Konto nicht ändern darf, nur lesend anzeigen.
+      Object.assign(this.form, s.data.features || {}, s.data);
+      // Noch kein Mailserver eingetragen: Anmeldung als üblichen Fall vorschlagen.
+      if (!s.data.mail_host) this.form.mail_auth = true;
+      this.form.landing_share_id = s.data.landing_share_id || 0;
+      this.landingCandidates = lc.data || [];
+      this.stats = st.data || this.stats;
+      this.loaded = true;
+      await this.previewStorage();
+    },
+
+    async previewStorage() {
+      const mb = parseInt(this.form.default_storage_mb, 10);
+      if (Number.isNaN(mb) || mb < 0 || mb > 10240) { this.storagePreview = null; return; }
+      const r = await HS.fetch('/api/v1/admin/storage-default-preview?mb=' + mb);
+      this.storagePreview = r.ok ? (await r.json()).data : null;
+    },
+
+    async save(payload) {
+      this.error = ''; this.errorCode = ''; this.saved = false;
+      if (!this.loaded) {
+        this.error = 'Die Einstellungen sind noch nicht geladen. Bitte Seite neu laden.';
+        return false;
+      }
+      // Nur Felder senden, die das Konto ändern darf.
+      payload = Object.fromEntries(Object.entries(payload).filter(([k]) => this.canEdit(k)));
+      if (Object.keys(payload).length === 0) return true;
+      const r = await HS.fetch('/api/v1/admin/settings', { method: 'PUT', json: payload });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        this.error = j.error?.message || 'Speichern fehlgeschlagen.';
+        this.errorCode = j.error?.code || '';
+        return false;
+      }
+      this.saved = true;
+      setTimeout(() => this.saved = false, 2500);
+      await this.load();
+      return true;
+    },
+
+    async saveMfa() {
+      this.mfaError = '';
+      const ok = await this.save({
+        admin_2fa_policy: this.form.admin_2fa_policy,
+        superadmin_2fa_policy: this.form.superadmin_2fa_policy,
+        admin_2fa_window_minutes: this.form.admin_2fa_window_minutes || 30,
+      });
+      if (!ok) { this.mfaError = this.error; this.error = ''; }
+    },
+
+    async saveBranding(confirm = false) {
+      const payload = {
+        share_host: this.form.share_host, pages_host: this.form.pages_host,
+        app_name: this.form.app_name, theme_color: this.form.theme_color,
+      };
+      if (confirm === true) payload.confirm_host_mismatch = true;
+      const ok = await this.save(payload);
+      if (ok) { this.hostMismatch = ''; return; }
+      if (this.errorCode === 'HOST_MISMATCH') {
+        this.hostMismatch = this.error;
+        this.error = '';
+      }
+    },
+
+    async saveMail() {
+      // Nur Felder mit echtem Inhalt senden, sonst würden leere Strings
+      // bestehende DB-Werte überschreiben (das war ein Bug bei vorherigen
+      // Iterationen — User dachte, die Felder wären leer, sie waren aber
+      // nur nicht aus dem Server geladen).
+      const payload = {
+        mail_security: this.form.mail_security || 'starttls',
+        mail_auth: !!this.form.mail_auth,
+      };
+      if (this.form.mail_host)     payload.mail_host = this.form.mail_host.trim();
+      if (this.form.mail_port)     payload.mail_port = parseInt(this.form.mail_port, 10);
+      if (this.form.mail_from)     payload.mail_from = this.form.mail_from.trim();
+      if (this.form.mail_auth) {
+        if (this.form.mail_user)     payload.mail_user = this.form.mail_user.trim();
+        if (this.form.mail_password) payload.mail_password = this.form.mail_password;
+      }
+      await this.save(payload);
+      this.form.mail_password = '';
+    },
+
+    async saveIserv() {
+      // Gleiche Vorsicht wie bei den Mail-Feldern: leere Textfelder heißen
+      // "unverändert", sonst räumt ein Klick die Zugangsdaten ab.
+      const payload = {
+        iserv_enabled: !!this.form.iserv_enabled,
+        iserv_autocreate: !!this.form.iserv_autocreate,
+      };
+      if (this.canEdit('iserv_internal_hosts')) payload.iserv_internal_hosts = this.form.iserv_internal_hosts || '';
+      if (this.form.iserv_issuer)          payload.iserv_issuer = this.form.iserv_issuer.trim();
+      if (this.form.iserv_client_id)       payload.iserv_client_id = this.form.iserv_client_id.trim();
+      if (this.form.iserv_client_secret)   payload.iserv_client_secret = this.form.iserv_client_secret.trim();
+      if (this.form.iserv_teacher_markers) payload.iserv_teacher_markers = this.form.iserv_teacher_markers.trim();
+      if (this.canEdit('iserv_groups_scope') && this.form.iserv_groups_scope) payload.iserv_groups_scope = this.form.iserv_groups_scope;
+      // Der Kontakt darf geleert werden, deshalb immer mitsenden.
+      payload.admin_contact_name = (this.form.admin_contact_name || '').trim();
+      payload.admin_contact_email = (this.form.admin_contact_email || '').trim();
+      await this.save(payload);
+      this.form.iserv_client_secret = '';
+    },
+
+    // Zugelassene IServ-Rollen: im Formular ein Kommatext (so liegt er auch
+    // in der Datenbank), in der Oberfläche eine Liste.
+    markerList() {
+      const out = [];
+      for (const teil of String(this.form.iserv_teacher_markers || '').split(',')) {
+        const m = teil.trim().toLowerCase();
+        if (m && !out.includes(m)) out.push(m);
+      }
+      return out;
+    },
+    addMarker() {
+      const liste = this.markerList();
+      for (const teil of this.newMarker.split(',')) {
+        const m = teil.trim().toLowerCase();
+        if (m.length >= 2 && !liste.includes(m)) liste.push(m);
+      }
+      this.form.iserv_teacher_markers = liste.join(',');
+      this.newMarker = '';
+    },
+    removeMarker(marker) {
+      this.form.iserv_teacher_markers = this.markerList().filter(m => m !== marker).join(',');
+    },
+
+    async testIserv() {
+      this.iservTesting = true;
+      this.iservTest = null;
+      try {
+        const r = await HS.fetch('/api/v1/admin/settings/iserv-test', { method: 'POST' });
+        const j = await r.json();
+        this.iservTest = r.ok
+          ? j.data
+          : { ok: false, message: j.error?.message || 'Prüfung fehlgeschlagen.' };
+      } catch (e) {
+        this.iservTest = { ok: false, message: 'Netzwerk-Fehler.' };
+      } finally {
+        this.iservTesting = false;
+      }
+    },
+
+    copy(text) {
+      if (!text) return;
+      navigator.clipboard?.writeText(text);
+    },
+
+    async uploadIcon() {
+      this.iconError = ''; this.iconMessage = '';
+      const file = this.$refs.iconFile.files[0];
+      if (!file) { this.iconError = 'Bitte zuerst ein PNG auswählen.'; return; }
+      this.iconUploading = true;
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const r = await HS.fetch('/api/v1/admin/settings/icon', { method: 'POST', body: fd });
+        if (!r.ok) {
+          const j = await r.json().catch(() => ({}));
+          this.iconError = j.error?.message || 'Upload fehlgeschlagen.';
+        } else {
+          this.iconMessage = 'Icon aktualisiert. Browser-Reload zeigt neue Version.';
+          this.iconCacheBuster = Date.now();
+          this.$refs.iconFile.value = '';
+        }
+      } finally {
+        this.iconUploading = false;
+      }
+    },
+
+    async resetIcon() {
+      if (!confirm('Custom-Icon entfernen und auf Standard zurücksetzen?')) return;
+      const r = await HS.fetch('/api/v1/admin/settings/icon', { method: 'DELETE' });
+      if (r.ok) {
+        this.iconMessage = 'Custom-Icon entfernt. Standard ist wieder aktiv.';
+        this.iconCacheBuster = Date.now();
+      } else {
+        this.iconError = 'Löschen fehlgeschlagen.';
+      }
+    },
+
+    async sendTestMail() {
+      if (!this.mailTestTo || !this.mailTestTo.includes('@')) {
+        this.mailTestResult = { sent: false, error: 'Bitte eine gültige Empfängeradresse eingeben.' };
+        return;
+      }
+      this.mailTesting = true;
+      this.mailTestResult = null;
+      try {
+        const r = await HS.fetch('/api/v1/admin/settings/mail-test', {
+          method: 'POST', json: { test_to: this.mailTestTo.trim() }
+        });
+        const j = await r.json();
+        if (!r.ok) {
+          this.mailTestResult = { sent: false, error: j.error?.message || 'Test fehlgeschlagen.' };
+        } else {
+          this.mailTestResult = j.data;
+        }
+      } catch (e) {
+        this.mailTestResult = { sent: false, error: 'Netzwerk-Fehler.' };
+      } finally {
+        this.mailTesting = false;
+      }
+    },
+
+    formatBytes(b) {
+      if (!b) return '0 B';
+      const u = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(u.length - 1, Math.floor(Math.log(b) / Math.log(1024)));
+      return (b / Math.pow(1024, i)).toFixed(i ? 1 : 0) + ' ' + u[i];
+    },
+  };
+}
+</script>
+{% endblock %}

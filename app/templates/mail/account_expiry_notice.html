@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>{{ subject }}</title>
+</head>
+<body style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; color: #222; line-height: 1.5; max-width: 640px; margin: 0 auto; padding: 1.5em;">
+  <h2 style="color: #dc3545; margin-top: 0;">{{ subject }}</h2>
+
+  <p>Hallo {{ first_name or "zusammen" }},</p>
+
+  <p>
+    dein Konto in {{ app_name }} gilt bis <strong>{{ valid_until }}</strong>,
+    {% if days_left <= 0 %}also nur noch heute{% elif days_left == 1 %}also noch 1 Tag{% else %}also noch {{ days_left }} Tage{% endif %}.
+    Danach wird es gesperrt: Deine Seiten und Freigaben sind dann nicht mehr erreichbar.
+  </p>
+
+  {% if can_backup %}
+  <p>
+    Du kannst das Konto nicht selbst verlängern. Was du tun kannst: eine
+    <strong>Sicherung</strong> aller Seiten herunterladen, im Profil unter „Sicherung“:
+    <a href="{{ profile_url }}#sicherung">{{ profile_url }}#sicherung</a>
+  </p>
+
+  <p>
+    Auch nach der Sperre kannst du dich noch anmelden und die Sicherung herunterladen.
+    {{ purge_days }} Tage nach der Sperre werden das Konto und alle Seiten endgültig gelöscht.
+  </p>
+  {% else %}
+  <p>
+    Du kannst das Konto nicht selbst verlängern. Nach der Sperre kannst du dich
+    aber noch anmelden und eine <strong>Sicherung</strong> aller Seiten herunterladen:
+    <a href="{{ login_url }}">{{ login_url }}</a>
+  </p>
+
+  <p>
+    {{ purge_days }} Tage nach der Sperre werden das Konto und alle Seiten endgültig gelöscht.
+  </p>
+  {% endif %}
+
+  {% if note %}
+  <p style="white-space: pre-line; background: #f6f6f6; padding: 0.75em 1em; border-radius: 6px;">{{ note }}</p>
+  {% endif %}
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 2em 0 1em;">
+  <p style="color: #888; font-size: 0.85em;">
+    Diese Mail kommt einmal je Ablaufdatum und lässt sich nicht abschalten, weil sie eine Sperre ankündigt.
+  </p>
+</body>
+</html>
