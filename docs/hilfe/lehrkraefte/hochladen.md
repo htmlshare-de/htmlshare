@@ -2,7 +2,7 @@
 titel: Hochladen
 rolle: lehrkraefte
 routen: []
-stand: 2026-12-03
+stand: 2026-12-19
 oeffentlich: true
 ---
 
@@ -19,6 +19,7 @@ Den Eintrag **Paket / ZIP importieren** und den Knopf **SCORM-Paket** siehst du 
 | `.zip` mit `index.html` auf der obersten Ebene | eine Seite mit allen Dateien aus dem ZIP (Bilder, CSS, weitere HTML-Dateien) |
 | SCORM-Paket (ZIP mit `imsmanifest.xml`) | ein Lernmodul, siehe [SCORM-Pakete](scorm.md) |
 | `.mp4` | ein Video zum Einbauen in deine Seiten, siehe [Videos](videos.md). Nur, wenn es an eurer Instanz eingeschaltet ist. |
+| `.mov`, `.m4v` | ein Video, das HTMLShare erst in eine `.mp4` umwandelt, siehe [Videos](videos.md). Nur, wenn an eurer Instanz die Umwandlung an ist. |
 
 Wie groß eine Datei höchstens sein darf, legt die Administration fest. Der Dialog zum Code-Einfügen zeigt die Grenze unten rechts an.
 

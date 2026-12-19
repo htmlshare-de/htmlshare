@@ -33,6 +33,27 @@ proxy_read_timeout 300s;
 proxy_send_timeout 300s;
 ```
 
+Schaltet ihr die Video-Umwandlung ein (Admin → System → Videos), braucht die
+Upload-Adresse für Originale eine größere Grenze (Vorgabe 500 MB). Ergänze dafür
+im selben Feld:
+
+```nginx
+location = /api/v1/video-jobs/upload {
+    client_max_body_size 510m;
+    proxy_pass $forward_scheme://$server:$port;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 600s;
+    proxy_send_timeout 600s;
+}
+```
+
+Eine eigene `location` übernimmt nichts aus dem Proxy-Host, deshalb stehen
+`proxy_pass` und die Header darin. `$forward_scheme`, `$server` und `$port`
+setzt NPM aus dem Reiter **Details**. Stellst du im Admin-Bereich eine größere
+Grenze für Originale ein, heb `client_max_body_size` mit an.
+
 NPM gibt den Host-Header von sich aus unverändert weiter und setzt
 `X-Forwarded-For` und `X-Forwarded-Proto`. Mehr ist nicht nötig.
 

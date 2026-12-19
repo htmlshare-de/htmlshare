@@ -16,8 +16,9 @@ Betreiber einer eigenen Instanz steht der kurze Weg in
 ## Tests
 
 - Jeder Pull Request und jeder Push auf `main` lässt `.github/workflows/ci.yml`
-  laufen: die App-Tests mit Postgres 16, die Tests der Deploy-Skripte und die
-  Renderer-Tests mit Chromium.
+  laufen: die App-Tests mit Postgres 16, die Tests der Deploy-Skripte, die
+  Renderer-Tests mit Chromium und die Tests des Umwandlungsdienstes mit dem
+  selbst gebauten ffmpeg (keine Pflichtprüfung).
 - Vor einem Release läuft die ganze Suite auf genau dem Stand, der getaggt wird.
   `release.yml` lässt sie vor dem Bauen der Images noch einmal laufen.
 - Lokal: siehe [`CONTRIBUTING.md`](../CONTRIBUTING.md). Tests teilen sich eine

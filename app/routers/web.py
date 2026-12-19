@@ -540,7 +540,7 @@ def dashboard(
                 previews_enabled=previews_svc.enabled(),
                 terms_pending=bool(ctx.get("terms_modal_required")),
                 ui_visible=ctx["ui_visible"],
-                **tour_svc.features_from_db(db),
+                **tour_svc.features_from_db(db, user.user),
             ),
         },
     )
@@ -575,7 +575,7 @@ def hilfe(
             transfers_enabled=ctx["transfers_enabled"],
             previews_enabled=previews_enabled,
             ui_visible=expert_visible,
-            **tour_svc.features_from_db(db),
+            **tour_svc.features_from_db(db, user.user),
         )
         if not s.frame
     ]

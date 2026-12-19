@@ -16,7 +16,7 @@ import pytest
 from markupsafe import escape
 from sqlalchemy import text
 
-from app.services import previews, tour
+from app.services import previews, tour, video_jobs
 
 
 def _accept_terms(client) -> None:
@@ -43,6 +43,12 @@ def previews_on(monkeypatch):
     monkeypatch.setattr(previews, "enabled", lambda: True)
 
 
+@pytest.fixture(autouse=True)
+def transcoder_configured(monkeypatch):
+    """Umwandlungsdienst gilt als eingerichtet (in Tests fehlt TRANSCODER_TOKEN)."""
+    monkeypatch.setattr(video_jobs, "configured", lambda: True)
+
+
 @pytest.fixture
 def previews_off(monkeypatch):
     monkeypatch.setattr(previews, "enabled", lambda: False)
@@ -57,7 +63,7 @@ def _set_transfers(db, enabled: bool) -> None:
 
 def _set_features(
     db, *, privacy=True, reminders=False, smtp=True, tokens=True, mcp=False, scorm=False,
-    links=False, video=False,
+    links=False, video=False, convert=False,
 ) -> None:
     """Schalter der Schritte seit Version 4 (Datenschutz-Check, Erinnerung, MCP)."""
     from app.services import settings as settings_repo
@@ -76,12 +82,13 @@ def _set_features(
     settings_repo.set_value(db, "scorm_enabled", scorm)
     settings_repo.set_value(db, "links_enabled", links)
     settings_repo.set_value(db, "video_enabled", video)
+    settings_repo.set_value(db, "video_convert_enabled", convert)
     db.commit()
 
 
 ALL_ON = dict(
     privacy=True, reminders=True, smtp=True, tokens=True, mcp=True, scorm=True,
-    links=True, video=True,
+    links=True, video=True, convert=True,
 )
 
 
@@ -190,7 +197,7 @@ def test_whats_new_lists_steps_since_last_seen(client, completed_setup, db, prev
     """Bestandskonten bekommen genau die Schritte, die seit ihrem Stand dazukamen."""
     _set_transfers(db, True)
     _set_features(db, **ALL_ON)
-    assert tour.TOUR_VERSION == 7
+    assert tour.TOUR_VERSION == 8
     _accept_terms(client)
 
     def fresh_after(seen: int) -> list[str]:
@@ -200,12 +207,13 @@ def test_whats_new_lists_steps_since_last_seen(client, completed_setup, db, prev
         assert cfg["autostart"] == "new"
         return [s["id"] for s in cfg["steps"] if not s["frame"] and s["since"] > cfg["seen"]]
 
-    assert fresh_after(1) == ["postkorb-drop", "previews", *V4, "scorm", "ui-mode", *V7]
-    assert fresh_after(2) == ["previews", *V4, "scorm", "ui-mode", *V7]
-    assert fresh_after(3) == [*V4, "scorm", "ui-mode", *V7]
-    assert fresh_after(4) == ["scorm", "ui-mode", *V7]
-    assert fresh_after(5) == ["ui-mode", *V7]
-    assert fresh_after(6) == V7
+    assert fresh_after(1) == ["postkorb-drop", "previews", *V4, "scorm", "ui-mode", *V7, *V8]
+    assert fresh_after(2) == ["previews", *V4, "scorm", "ui-mode", *V7, *V8]
+    assert fresh_after(3) == [*V4, "scorm", "ui-mode", *V7, *V8]
+    assert fresh_after(4) == ["scorm", "ui-mode", *V7, *V8]
+    assert fresh_after(5) == ["ui-mode", *V7, *V8]
+    assert fresh_after(6) == [*V7, *V8]
+    assert fresh_after(7) == V8
     html = _dashboard(client)
     assert 'data-hs-drop="postkorb"' in html
     assert 'data-tour="previews-toggle"' in html
@@ -313,6 +321,8 @@ def test_whats_new_without_previews(client, completed_setup, db, previews_off):
 V4 = ["privacy-check", "expiry-reminders", "mcp"]
 # Linksammlung und Videos (Version 7)
 V7 = ["links", "video"]
+# Video-Umwandlung (Version 8)
+V8 = ["video-convert"]
 
 
 @pytest.mark.parametrize(
@@ -337,6 +347,61 @@ def test_v7_steps_follow_switches(client, completed_setup, db, previews_on, feat
     hilfe = client.get("/hilfe").text
     for sid in V7:
         assert (f'id="hilfe-{sid}"' in hilfe) == (sid in expected), sid
+
+
+@pytest.mark.parametrize(
+    ("features", "expected"),
+    [
+        (dict(), []),
+        (dict(video=True), []),
+        # Umwandlung braucht die Videos selbst
+        (dict(convert=True), []),
+        (dict(video=True, convert=True), V8),
+    ],
+)
+def test_v8_step_follows_switches(client, completed_setup, db, previews_on, features, expected):
+    """„Videos vom iPad umwandeln“ nur, wenn das Konto wirklich umwandeln darf."""
+    _set_transfers(db, True)
+    _set_features(db, **features)
+    _accept_terms(client)
+    client.post("/api/v1/me/tour", data={"version": "7"})
+    cfg = _tour(_dashboard(client))
+    fresh = [s["id"] for s in cfg["steps"] if not s["frame"] and s["since"] > cfg["seen"]]
+    assert fresh == expected
+    assert ('id="hilfe-video-convert"' in client.get("/hilfe").text) == bool(expected)
+
+
+def test_v8_step_needs_service(client, completed_setup, db, previews_on, monkeypatch):
+    """Ohne TRANSCODER_TOKEN fehlt der Schritt, auch mit eingeschaltetem Schalter."""
+    monkeypatch.setattr(video_jobs, "configured", lambda: False)
+    _set_features(db, video=True, convert=True)
+    _accept_terms(client)
+    ids = [s["id"] for s in _tour(_dashboard(client))["steps"]]
+    assert "video" in ids and "video-convert" not in ids
+
+
+def test_v8_step_follows_permission(client, completed_setup, db, previews_on, make_teacher):
+    """Wem das Recht „Videos umwandeln lassen“ fehlt, dem zeigt der Rundgang den Schritt nicht."""
+    from app.models import User
+    from app.services import permissions
+
+    _set_features(db, video=True, convert=True)
+    teacher, tid = make_teacher()
+    _accept_terms(teacher)
+    assert "video-convert" in [s["id"] for s in _tour(_dashboard(teacher))["steps"]]
+    permissions.set_override(db, target=db.get(User, tid), key="feature.video_convert",
+                             granted=False, actor_user_id=None)
+    db.commit()
+    ids = [s["id"] for s in _tour(_dashboard(teacher))["steps"]]
+    assert "video" in ids and "video-convert" not in ids
+
+
+def test_v8_step_has_target_and_comes_before_help():
+    ids = [s.id for s in tour.STEPS]
+    step = {s.id: s for s in tour.STEPS}["video-convert"]
+    assert step.target == "dropzone" and step.since == 8
+    assert step.requires == "video_convert" and step.ui == "ui.video_convert"
+    assert ids.index("video") < ids.index("video-convert") < ids.index("help")
 
 
 def test_v7_steps_have_targets_and_come_before_help():
