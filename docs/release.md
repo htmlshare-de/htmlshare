@@ -12,6 +12,8 @@ Betreiber einer eigenen Instanz steht der kurze Weg in
 - Fehlerbehebungen gibt es nur für die neueste Linie, also keine Release-Zweige.
 - Einen Tag nie verschieben oder neu setzen. Ist ein Tag falsch, folgt die
   nächste Nummer.
+- Jede Version bekommt eine gestaltete Update-Info, auch eine reine
+  Fehlerbehebung (siehe „Update-Info“ unten). Ohne sie ist der Release-PR rot.
 
 ## Tests
 
@@ -70,6 +72,9 @@ Sonst wartet jeder Pull Request auf eine Prüfung, die nie kommt.
    - `DEV_VERSION` in `app/version.py` auf die nächste Version mit `-dev` setzen
      (z. B. `0.6.1-dev`).
    - `deploy/upgrade.json` prüfen (Zwischenstopp, siehe unten).
+   - Die Update-Info `app/templates/mail/updates/X.Y.Z-<name>/` anlegen, falls
+     sie noch fehlt (siehe „Update-Info“). Der Test
+     `test_newest_release_has_update_mail` prüft das.
 2. Nach dem Merge den Merge-Commit taggen und hochladen:
 
    ```sh
@@ -97,6 +102,27 @@ Sonst bleibt dort `null`.
 
 **Vorabversion** (`vX.Y.Z-rcN`): kein Release-PR, nur der Tag auf `origin/main`.
 Gedacht ist sie für eine Test-Instanz (siehe unten).
+
+## Update-Info
+
+Zu jeder Version gehört eine gestaltete Mail, die ein Superadmin unter
+Admin → Wartung („Update-Info“, Inhalt **Vorlage**) an alle Konten schickt.
+Sie kommt mit dem Release auf jede Instanz und erscheint dort erst, wenn die
+Version läuft.
+
+- Ordner `app/templates/mail/updates/X.Y.Z-<name>/`, `<name>` klein mit
+  Bindestrichen, z. B. `0.40.1-fehlerbehebungen`.
+- `vorlage.json` mit `titel`, `betreff` (Platzhalter `{app_name}`),
+  `ab_version` (genau `X.Y.Z`), `braucht` (Schalter, ohne die die Mail nicht
+  angeboten wird; meist leer) und `bilder` (Name → Datei).
+- `mail.html` erbt von `_rahmen.html`. Blöcke zu abschaltbaren Funktionen
+  stehen in `{% if on.<schalter> %}`, damit sie fehlen, wo die Funktion aus ist.
+- Bilder als `.jpg` oder `.png`, je höchstens 300 KB; sie gehen als
+  eingebettete Anhänge mit. Keine fremden Adressen, kein Zählpixel.
+- Geschrieben für Lehrkräfte: was sie davon merken, kurz, ohne Fachwörter. Bei
+  einer reinen Fehlerbehebung genügt ein kurzer Text ohne Bild.
+- Vor dem Merge eine Testmail an sich selbst schicken (Test-Instanz oder
+  lokal) und in einem Mailprogramm ansehen.
 
 ## Ausrollen
 
