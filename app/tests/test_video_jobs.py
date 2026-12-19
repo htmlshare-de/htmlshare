@@ -246,11 +246,15 @@ def test_original_below_floor_for_its_length_is_marked(db, enabled, svc, monkeyp
 
 
 def test_normal_original_is_not_marked(db, enabled, svc, monkeypatch):
-    s = _suggest_for(db, monkeypatch, 8)
-    assert s["above_original"] is False
-    assert not any(i["above_original"] for i in s["items"])
-    s = _suggest_for(db, monkeypatch, 400)
-    assert s["above_original"] is False
+    # Ein offener Auftrag je Konto: dieselbe Zeile mit zwei Größen prüfen.
+    job = _job(db, _upload(db))
+    monkeypatch.setattr(video_jobs, "original_mb", REAL_ORIGINAL_MB)
+    for size_mb in (8, 400):
+        job.original_bytes = size_mb * 1024 * 1024
+        db.commit()
+        s = video_jobs.suggestions(db, _admin(db), job)
+        assert s["above_original"] is False, size_mb
+        assert not any(i["above_original"] for i in s["items"]), size_mb
 
 
 def test_view_reports_above_original(db, enabled, svc, monkeypatch):
