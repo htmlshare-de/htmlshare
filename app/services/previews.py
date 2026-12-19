@@ -109,6 +109,9 @@ def _render_html(page: Page) -> bytes:
 
 
 def _from_html(page: Page, _path: Path) -> bytes:
+    from . import usage
+
+    usage.add("renders", 1, user_id=page.user_id)
     png = _render_html(page)
     try:
         with Image.open(io.BytesIO(png)) as image:

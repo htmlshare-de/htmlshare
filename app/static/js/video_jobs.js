@@ -176,6 +176,15 @@ function hsVideoJobs() {
            + 'Wähle mehr MB oder kürze das Video.';
     },
 
+    // Sehr kleines Original (Issue #4): das umgewandelte Video wird größer.
+    vjAboveOriginal() {
+      const d = this.vjDialog;
+      const orig = Number((d.job && d.job.original_bytes) || 0);
+      if (!orig || !d.mb || d.mb * 1024 * 1024 <= orig) return '';
+      return `Das Original ist mit ${this.formatBytes(orig)} schon sehr klein. `
+           + `Umgewandelt wird das Video etwa ${d.mb} MB groß, also größer; dafür läuft es in jedem Browser.`;
+    },
+
     vjDuration(job) {
       const s = Math.round(Number((job && job.probe && job.probe.duration_s) || 0));
       return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`;

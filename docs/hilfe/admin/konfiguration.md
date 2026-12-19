@@ -407,7 +407,7 @@ Ist ein Budget scharf und erreicht, sieht das Konto „Du hast in kurzer Zeit se
 
 Die drei Zahlen je Konto lassen sich für eine Gruppe überschreiben: Admin → **Gruppen** → **Einstellungen** → „Zugriffsgrenzen“. Faktor und Schalter gelten für die ganze Instanz.
 
-> **Hinweis:** Gezählt werden Anfragen, nicht Megabyte. Die Menge begrenzen das Speicherkontingent je Konto und die Speichergrenze je Gruppe.
+> **Hinweis:** Gezählt werden Anfragen, nicht Megabyte. Die Menge begrenzen das Speicherkontingent je Konto und die Speichergrenze je Gruppe. Den ausgelieferten Traffic begrenzt die Traffic-Grenze je Monat (unten).
 
 #### Tagesgrenze für Mails
 
@@ -428,6 +428,18 @@ Was an der Grenze passiert, hängt von der Mail ab:
 | Mail des Postkorbs | Entfällt. Die Sendung liegt trotzdem im Postkorb. |
 | Erinnerung vor dem Ablauf, „Sicherung bereit“ | Wird am nächsten Tag nachgeholt. |
 | Rundmail (Wartungs-Mail, Update-Info) | Wird ganz abgelehnt, nicht halb verschickt. Die Vorschau zeigt vorher, wie viele Mails heute noch gehen. |
+
+#### Traffic je Monat
+
+Gezählt werden die MB, die freigegebene Seiten über die Seiten-Adresse ausliefern, je Kalendermonat. Die Zahlen stehen unter Admin → **Statistik**.
+
+| Feld | Vorgabe | Gilt für |
+|---|---|---|
+| **Traffic je Konto und Monat (MB)** | 0 | jedes Konto; je Gruppe überschreibbar |
+| **Traffic je Gruppe und Monat (MB)** | 0 | alle Konten einer Gruppe zusammen; je Gruppe überschreibbar |
+| **An der Grenze bremsen** | aus | aus: nur warnen; an: Seiten über der Grenze zeigen bis Monatsende einen Hinweis |
+
+`0` heißt: keine Grenze. Bei 80 % und 100 % geht einmal im Monat eine Mail an die Admins der Gruppe und an die Superadmins. Mehr unter [Statistik](statistik.md).
 | Mails zum Ablauf eines Kontos, Mails an Superadmins, Testmail | Gehen immer raus und werden nur gezählt. |
 
 Superadmins sind von der Grenze je Gruppe ausgenommen, nicht von der der Instanz. Lädt ein Superadmin jemanden in eine volle Gruppe ein, geht die Mail raus.

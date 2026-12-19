@@ -190,6 +190,8 @@ _ENTRIES: list[Permission] = [
     # eigenen Gruppe bearbeiten und einzelne Freigaben sperren.
     Permission("admin.reports", "admin",
                "Meldungen bearbeiten und Freigaben sperren", min_role=A, defaults=_A),
+    Permission("admin.statistics", "admin",
+               "Statistik: Last und Traffic der Gruppe ansehen", min_role=A, defaults=_A),
     Permission("admin.content_others", "admin",
                "Inhalte anderer Konten einsehen und bearbeiten (nie per Token)", min_role=A),
     # --- System (nur Superadmin) --------------------------------------------
@@ -994,6 +996,10 @@ SETTING_OWNER: dict[str, str] = {
     # Tagesgrenze für Mails (services/mail_limits.py)
     "mail_max_per_day": _SYSTEM,
     "mail_max_per_day_group": _SYSTEM,
+    # Traffic-Grenze (services/usage_limits.py)
+    "traffic_month_mb_user": _SYSTEM,
+    "traffic_month_mb_group": _SYSTEM,
+    "traffic_block_enabled": _SYSTEM,
 }
 
 # Nur-Lese-Felder aus ``AppSettingsOut``, die kein Update-Feld sind.

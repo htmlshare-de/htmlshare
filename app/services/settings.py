@@ -186,6 +186,13 @@ DEFAULTS: dict[str, Any] = {
     # Updates aus dem Admin-Bereich (services/updates.py). Aus, bis der Admin sie
     # einschaltet; ohne Update-Dienst auf dem Host bleibt die Karte leer.
     "updates_ui_enabled": False,
+    # Zeitplan für automatische Updates (services/updates.plan_auto). Nur über
+    # PUT /api/v1/admin/updates/auto mit frischem TOTP-Code änderbar.
+    "auto_update_enabled": False,
+    "auto_update_days": [0, 1, 2, 3, 4, 5, 6],  # 0 = Montag … 6 = Sonntag
+    "auto_update_time": "16:00",  # Ortszeit (APP_TIMEZONE)
+    "auto_update_scope": "patch",  # "patch" = nur Fehlerbehebungen, "all" = alle
+    "auto_update_min_age_days": 2,
     # Rollen und Berechtigungen (services/permissions.py, ADR 0009).
     # Richtlinie für Superadmins wie
     # admin_2fa_policy (die gilt seitdem nur für Admins).
@@ -250,6 +257,14 @@ DEFAULTS: dict[str, Any] = {
     # Kalendertag, 0 = keine Grenze.
     "mail_max_per_day": 5000,
     "mail_max_per_day_group": 1000,
+    # Traffic-Grenze (services/usage_limits.py): MB je Kalendermonat,
+    # 0 = keine Grenze; Bremse nur mit dem Schalter.
+    "traffic_month_mb_user": 0,
+    "traffic_month_mb_group": 0,
+    "traffic_block_enabled": False,
+    # Statistik (services/usage.py): erster Tag, ab dem access_log vollständig
+    # ist. Setzt nur das Aufräumen; nicht in der Maske.
+    "access_log_complete_from": "",
 }
 
 

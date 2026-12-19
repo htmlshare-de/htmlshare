@@ -188,7 +188,7 @@ Die Datei `/etc/htmlshare-updater/<instanz>.conf` steuert das Verhalten. Alle An
 | `BACKUP_DIR` | Ordner für die Sicherungen vor einem Update | `/var/backups/htmlshare/<instanz>` |
 | `KEEP_BACKUPS` | wie viele dieser Sicherungen bleiben | `10` |
 | `HEALTH_TIMEOUT` | wie viele Sekunden das Skript auf die neue Version wartet | `180` |
-| `AUTO_UPDATE` | `1` spielt nachts um 03:00 Uhr von selbst die neueste erlaubte Version ein | `0` |
+| `AUTO_UPDATE` | `1` spielt nachts um 03:00 Uhr von selbst die neueste erlaubte Version ein. Besser ist der Zeitplan im Admin-Bereich (Abschnitt „Automatische Updates“); beides zusammen nicht einschalten. | `0` |
 | `ADMIN_MAIL`, `MAIL_FROM`, `SMTP_URL` | Mail des Servers, wenn ein Update scheitert | leer |
 
 ## Update-Dienst einrichten
@@ -247,6 +247,29 @@ Der Dienst aktualisiert stündlich und nach jedem Update die Liste der verfügba
 Alle aktiven Admins bekommen eine Mail. Während des Updates ist die App kurz nicht erreichbar; die Karte lädt neu, sobald die neue Version antwortet. Scheitert das Update, steht in der Karte, ob automatisch zurückgenommen wurde oder ob die Sicherung nötig ist. Der Pfad der Sicherung steht dort und in der Mail des Servers.
 
 Alle Einzelheiten der Karte stehen unter [Wartung und Banner](wartung.md).
+
+### Automatische Updates
+
+Unter der Liste der Versionen steht der Bereich **Automatische Updates**. Dort legst du fest, ob und wann neue Versionen von selbst eingespielt werden. Vorgabe ist aus.
+
+1. Klicke auf **Zeitplan ändern …**.
+2. Schalte **Updates automatisch einspielen** ein.
+3. Wähle die Wochentage und die Uhrzeit (Ortszeit). Vorgabe: jeden Tag um 16:00 Uhr.
+4. Wähle, was eingespielt wird: **Nur Fehlerbehebungen** (zum Beispiel von 0.40.0 auf 0.40.1) oder **Alle neuen Versionen**.
+5. Lege die **Reifezeit** fest: So viele Tage nach dem Erscheinen wartet eine Version mindestens. Vorgabe: 2 Tage.
+6. Trage den aktuellen **Code aus der Authenticator-App** ein und speichere.
+
+So läuft es danach:
+
+- Ist eine passende Version reif, plant die App sie für den nächsten gewählten Termin ein. Das geplante Update steht dann oben in der Karte, mit dem Zusatz „nach Zeitplan“.
+- Alle Superadmins bekommen dazu eine Mail. Ab 24 Stunden vor dem Termin sehen alle einen Hinweis-Banner.
+- Zum Termin läuft das Update wie eines, das du per Knopf geplant hast: erst die Sicherung, dann die neue Version.
+- Scheitert ein automatisches Update, versucht die App diese Version nicht noch einmal. Der Bereich nennt sie; per Knopf kannst du sie trotzdem einspielen. Die nächste neuere Version kommt wieder automatisch.
+- Brichst du ein automatisch geplantes Update ab, wird diese Version ebenfalls übersprungen.
+- Änderst du den Zeitplan, nimmt die App ein schon geplantes Update zurück und plant es zum neuen Termin. Schaltest du die Automatik aus, entfällt es.
+- War die App zum Termin nicht erreichbar, plant sie das Update für den nächsten Termin neu.
+
+Die Uhrzeit gilt als Wanduhr: 16:00 Uhr bleibt 16:00 Uhr, auch nach der Zeitumstellung.
 
 ## Rücknahme
 

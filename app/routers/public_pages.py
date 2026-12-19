@@ -68,6 +68,8 @@ from ..services import (
     shares as shares_service,
     throttle,
     unlock as unlock_service,
+    usage,
+    usage_limits,
     visibility,
 )
 from ..services.crypto import hash_ip, verify_password
@@ -135,6 +137,20 @@ def _blocked_response(request: Request) -> Response:
     )
 
 
+def _traffic_response(request: Request) -> Response:
+    """503, wenn die Traffic-Grenze erreicht ist und die Bremse an ist.
+
+    Gilt bis zum Monatsende oder bis ein Admin die Grenze anhebt
+    (services/usage_limits.py). Nennt weder Grenze noch Konto.
+    """
+    return templates.TemplateResponse(
+        "pages/traffic.html",
+        {"request": request},
+        status_code=503,
+        headers={"Retry-After": "3600", "Cache-Control": "no-store"},
+    )
+
+
 def _report_url(db: Session, kind: str, share) -> str | None:
     """Link „Seite melden“ für Seiten, die die App selbst zeichnet."""
     share_host = settings_repo.get_scalar(db, "share_host") or ""
@@ -174,6 +190,7 @@ def _record_access(
     )
     page.downloads += 1
     db.commit()
+    usage.add("views", 1, user_id=page.user_id, page_id=page.id)
 
 
 def _page_unlock_cookie(share: PageShare) -> str:
@@ -483,6 +500,10 @@ def _serve_page(
     if pages_host and host == pages_host:
         if not share.is_public:
             raise NotFound("page", "Diese Seite existiert nicht.")
+        if usage_limits.blocked(page.user_id):
+            return _traffic_response(request)
+        # Traffic zählt die Middleware (services/usage.py), auch für Assets.
+        usage.mark_delivery(request, user_id=page.user_id, page_id=page.id)
         if _page_password_required(share, request):
             return templates.TemplateResponse(
                 "pages/unlock.html",
@@ -706,6 +727,9 @@ def serve_folder(
     if pages_host and host == pages_host:
         if not share.is_public:
             raise NotFound("folder", "Dieser Ordner existiert nicht.")
+        if usage_limits.blocked(folder.user_id):
+            return _traffic_response(request)
+        usage.mark_delivery(request, user_id=folder.user_id)
         if _folder_password_required(share, request):
             return templates.TemplateResponse(
                 "pages/folder_unlock.html",

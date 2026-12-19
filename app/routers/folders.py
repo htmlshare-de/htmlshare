@@ -6,8 +6,7 @@ und liegen deshalb auf Folder-Ebene (siehe ``folder_stats`` unten).
 """
 from __future__ import annotations
 
-from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -17,7 +16,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import CurrentUser, require_feature, require_scope
 from ..exceptions import AppError, NotFound
-from ..models import AccessLog, Folder, Page
+from ..models import Folder, Page
 from ..schemas import Envelope, envelope
 from ..schemas.folder import (
     MAX_FOLDER_DEPTH,
@@ -34,6 +33,7 @@ from ..schemas.folder import (
 from ..schemas.page import StatsOut, StatsPoint
 from ..services import audit, relink, shares as shares_service
 from ..services import folders as folders_service
+from ..services import usage as usage_service
 
 router = APIRouter(prefix="/api/v1/folders", tags=["folders"])
 
@@ -486,19 +486,10 @@ def folder_stats(
     ).scalars().all()
     if not page_ids:
         return envelope(StatsOut(total=0, days=days, series=[]))
-    since = datetime.now(timezone.utc) - timedelta(days=days)
-    rows = db.execute(
-        select(AccessLog.accessed_at).where(
-            AccessLog.page_id.in_(page_ids),
-            AccessLog.accessed_at >= since,
-        )
-    ).scalars().all()
-    buckets: dict[str, int] = defaultdict(int)
-    for ts in rows:
-        buckets[ts.date().isoformat()] += 1
+    total, buckets = usage_service.page_views(db, list(page_ids), days)
     return envelope(
         StatsOut(
-            total=len(rows),
+            total=total,
             days=days,
             series=[StatsPoint(date=d, count=c) for d, c in sorted(buckets.items())],
         )

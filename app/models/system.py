@@ -93,9 +93,11 @@ class AppUpdate(Base):
     daraus macht, kommt über ``status.json`` zurück (``services/updates.py``).
     ``request_id`` ist die Kennung im Protokoll: bei Aufträgen aus der App
     ``str(uuid)``, bei nächtlichen Läufen des Host-Dienstes ``auto-…``
-    (``kind='auto'``, ohne Auslöser). Höchstens ein offener Auftrag aus der
-    App, erzwungen durch ``uq_app_updates_one_active`` (nur in der Migration,
-    der Index hat einen konstanten Ausdruck).
+    (``kind='auto'``, ohne Auslöser). ``kind='plan'`` legt der Zeitplan der
+    App an (Migration 0055), ebenfalls ohne Auslöser. Höchstens ein offener
+    Auftrag aus der App (``manual`` und ``plan`` zusammen), erzwungen durch
+    ``uq_app_updates_one_active`` (nur in der Migration, der Index hat einen
+    konstanten Ausdruck).
     """
 
     __tablename__ = "app_updates"
@@ -105,7 +107,7 @@ class AppUpdate(Base):
             "'rolled_back','rejected','cancelled')",
             name="status",
         ),
-        CheckConstraint("kind IN ('manual','auto')", name="kind"),
+        CheckConstraint("kind IN ('manual','plan','auto')", name="kind"),
         Index("ix_app_updates_requested_at", "requested_at"),
     )
 
@@ -390,3 +392,70 @@ class VideoJob(Base):
     )
     mail_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class UsageDaily(Base):
+    """Statistik: Summe je Tag (Ortszeit), Kennzahl, Gruppe, Konto und Seite (Migration 0056).
+
+    ``page_id`` nur bei ``views`` und ``bytes_out``. Bei ``storage_bytes``
+    steht der Stand des Tages statt einer Summe. Keine IP, keine Uhrzeit.
+    Eindeutig über ``uq_usage_daily_key`` (nur in der Migration, mit
+    ``COALESCE``). Schreiben: ``services/usage.py``; Frist 400 Tage.
+    """
+
+    __tablename__ = "usage_daily"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    metric: Mapped[str] = mapped_column(String(20), nullable=False)
+    group_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("groups.id", ondelete="SET NULL"), nullable=True
+    )
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    page_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("pages.id", ondelete="SET NULL"), nullable=True
+    )
+    value: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+
+
+class UsageHourly(Base):
+    """Statistik je Stunde (UTC) und Gruppe, ohne Konto und Seite (Migration 0056).
+
+    Nur für den Graphen „24 Stunden“; Frist 8 Tage.
+    """
+
+    __tablename__ = "usage_hourly"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    hour: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    metric: Mapped[str] = mapped_column(String(20), nullable=False)
+    group_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("groups.id", ondelete="SET NULL"), nullable=True
+    )
+    value: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+
+
+class UsageAlert(Base):
+    """Schon verschickte Warnung der Traffic-Grenze (Migration 0056).
+
+    Je Monat, Bezug (Konto oder Gruppe) und Stufe höchstens eine Zeile, damit
+    jede Warnung einmal im Monat rausgeht.
+    """
+
+    __tablename__ = "usage_alerts"
+    __table_args__ = (
+        CheckConstraint("scope IN ('user','group')", name="scope"),
+        CheckConstraint("level IN ('near','hit')", name="level"),
+        UniqueConstraint("month", "scope", "ref", "level"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    month: Mapped[date] = mapped_column(Date, nullable=False)
+    scope: Mapped[str] = mapped_column(String(8), nullable=False)
+    ref: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    level: Mapped[str] = mapped_column(String(8), nullable=False)
+    sent_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

@@ -144,8 +144,8 @@ ohne E-Mail, ohne Inhalt. Die Lehrkraft sieht ihre Verbindungen unter
 
 | Datenart | Inhalt | Speicherdauer |
 |---|---|---|
-| `page_id`, `accessed_at` | welche Seite, wann | unbegrenzt (Statistik) |
-| `ip_hash` | **SHA-256-Hash** der Client-IP mit Salt aus `APP_SECRET` | unbegrenzt — der **Klartext der IP wird nicht gespeichert** |
+| `page_id`, `accessed_at` | welche Seite, wann | 90 Tage, dann löscht der nächtliche Aufräumlauf |
+| `ip_hash` | **SHA-256-Hash** der Client-IP mit Salt aus `APP_SECRET` | 90 Tage — der **Klartext der IP wird nicht gespeichert** |
 
 Aus dem Hash lässt sich die IP nicht zurückrechnen (Pre-Image-resistance);
 gleiche IPs erzeugen aber gleiche Hashes, sodass Wiederbesuche grob
@@ -155,6 +155,21 @@ notwendige Cookie `csrftoken` (Schutz vor gefälschten Anfragen): ein
 Zufallswert ohne Bezug zu Person, Konto oder Aufruf, der nicht auf dem Server
 gespeichert wird und beim Schließen des Browsers verfällt. Anmelde-,
 Sitzungs- oder Tracking-Cookies gibt es dort nicht.
+
+### 5.5a Statistik der Last (Tabellen `usage_daily`, `usage_hourly`, `usage_alerts`)
+
+| Tabelle | Inhalt | Speicherdauer |
+|---|---|---|
+| `usage_daily` | Summe je Tag (Ortszeit), Kennzahl, Gruppe, Konto und Seite: Aufrufe, ausgelieferte und hochgeladene Bytes, Renderer-Läufe, Sekunden der Video-Umwandlung, Anfragen mit Token, Speicherstand | 400 Tage (13 Monate) |
+| `usage_hourly` | Summe je Stunde (UTC), Kennzahl und Gruppe — ohne Konto und Seite | 8 Tage |
+| `usage_alerts` | welche Warnung der Traffic-Grenze (80 % / 100 %) in einem Monat für ein Konto oder eine Gruppe schon verschickt wurde | 13 Monate |
+
+Keine IP-Adresse, kein Prüfwert, keine Uhrzeit einzelner Aufrufe. Wird ein
+Konto oder eine Seite gelöscht, bleiben die Summen ohne Bezug stehen
+(Fremdschlüssel `ON DELETE SET NULL`). Lesen dürfen Superadmins (ganze
+Instanz) und Admins mit dem Recht `admin.statistics` (nur die eigene Gruppe).
+Die Statistik einer Seite für die Lehrkraft liest Aufrufe vor dem ältesten
+Tag in `access_log` aus `usage_daily`.
 
 ### 5.6 Audit-Log (Tabelle `audit_log`)
 

@@ -20,6 +20,7 @@ from app.services import video_jobs
 
 KI = "0.36.0-ki-assistent"
 VIDEO = "0.40.0-videos-umwandeln"
+ANSAGE = "0.41.0-updates-mit-ansage"
 API = "/api/v1/admin/maintenance/changelog"
 
 
@@ -127,7 +128,9 @@ def test_templates_endpoint(admin, db):
     r = admin.get(f"{API}/templates")
     assert r.status_code == 200, r.text
     ids = [t["id"] for t in r.json()["data"]]
-    assert ids[0] == KI
+    assert KI in ids
+    # Neueste Vorlage zuerst; welche das ist, hängt von der laufenden Version ab.
+    assert ids == sorted(ids, key=lambda i: tuple(int(x) for x in i.split("-")[0].split(".")), reverse=True)
     _set(db, "mcp_enabled", False)
     assert KI not in [t["id"] for t in admin.get(f"{API}/templates").json()["data"]]
 
@@ -270,6 +273,59 @@ def test_video_template_embeds_image_as_cid(db, completed_setup, monkeypatch):
     assert "data:image" not in rendered.html
 
 
+# --- Vorlage 0.41.0: Updates mit Ansage ---------------------------------------------
+
+
+def _auto_on(db):
+    _set(db, "updates_ui_enabled", True)
+    _set(db, "auto_update_enabled", True)
+
+
+def test_ansage_template_offered_everywhere_from_0_41(db, completed_setup, monkeypatch):
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.40.9")
+    assert ANSAGE not in _ids(db)
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.41.0")
+    ids = _ids(db)
+    assert ids[0] == ANSAGE  # neueste zuerst, also vorausgewählt
+
+
+def test_ansage_switch_needs_updates_and_schedule(db, completed_setup):
+    assert update_mails.switches(db, None)["auto_update"] is False
+    _set(db, "auto_update_enabled", True)
+    assert update_mails.switches(db, None)["auto_update"] is False  # Updates-Karte aus
+    _set(db, "updates_ui_enabled", True)
+    assert update_mails.switches(db, None)["auto_update"] is True
+
+
+def test_ansage_template_content(db, completed_setup, monkeypatch):
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.41.0")
+    _set(db, "share_host", "share.schule.example")
+    _set(db, "app_name", "Schul-Share")
+    item = next(t for t in update_mails.available(db, None) if t["id"] == ANSAGE)
+    assert item["betreff"] == "Neu in Schul-Share: Updates mit Ansage"
+    html = update_mails.render(db, ANSAGE, "x", None, preview=True).html
+    assert 'src="data:image/jpeg;base64,' in html
+    assert 'href="https://share.schule.example/dashboard"' in html
+    assert "Vorher Bescheid" in html and "Nur kurz weg" in html and "Vorher gesichert" in html
+    assert "Schul-Share ist dann ein paar Minuten nicht erreichbar" in html
+    assert "Kleinere Verbesserungen und Fehlerbehebungen" in html
+    # Ohne Zeitplan und ohne Umwandlung fehlen die Blöcke dazu.
+    assert "Feste Zeiten" not in html and "Ehrlicher Video-Hinweis" not in html
+    _auto_on(db)
+    _convert_on(db, monkeypatch)
+    html = update_mails.render(db, ANSAGE, "x", None, preview=True).html
+    assert "Feste Zeiten" in html and "Einen Tag vorher Bescheid" in html
+    assert "Ehrlicher Video-Hinweis" in html
+
+
+def test_ansage_template_embeds_image_as_cid(db, completed_setup, monkeypatch):
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.41.0")
+    _set(db, "share_host", "share.schule.example")
+    rendered = update_mails.render(db, ANSAGE, "x", None, preview=False)
+    assert [a.cid for a in rendered.inline] == [f"banner.{ANSAGE}@share.schule.example"]
+    assert "data:image" not in rendered.html
+
+
 # --- MIME ----------------------------------------------------------------------
 
 
@@ -395,3 +451,36 @@ def test_session_is_left_clean(db: Session, completed_setup):
     _mcp_on(db)
     update_mails.render(db, KI, "x", None, preview=True)
     assert group_settings.INFO_KEY not in db.info
+
+
+# --- Pflicht: jede Version bekommt eine Update-Info ---------------------------------
+
+
+def _changelog_versions() -> list[tuple[int, int, int]]:
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "CHANGELOG.md"
+    if not path.is_file():
+        pytest.skip("CHANGELOG.md liegt nicht im Image; der Test läuft im Repo (CI).")
+    found = re.findall(r"^## \[(\d+)\.(\d+)\.(\d+)\]", path.read_text(encoding="utf-8"), re.M)
+    return [tuple(int(x) for x in v) for v in found]
+
+
+def test_newest_release_has_update_mail():
+    """Jede Version bekommt eine gestaltete Update-Info, auch reine Fehlerbehebungen.
+
+    Der Release-PR benennt ``## [Unreleased]`` in ``## [X.Y.Z]`` um; ab dann
+    muss es eine Vorlage ``app/templates/mail/updates/X.Y.Z-<name>/`` mit
+    ``"ab_version": "X.Y.Z"`` geben, sonst ist der PR rot.
+    """
+    versions = _changelog_versions()
+    assert versions, "CHANGELOG.md nennt keine Version"
+    newest = max(versions)
+    ids = [t.id for t in update_mails.all_templates() if t.since == newest]
+    label = ".".join(map(str, newest))
+    assert ids, (
+        f"Für {label} fehlt die Update-Info. Lege app/templates/mail/updates/"
+        f"{label}-<name>/ mit vorlage.json (ab_version {label}) und mail.html an "
+        "(siehe docs/release.md, „Update-Info“)."
+    )
+    assert all(i.startswith(label + "-") for i in ids)

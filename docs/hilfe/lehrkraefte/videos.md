@@ -44,7 +44,7 @@ Ist die Umwandlung an, macht HTMLShare aus deinem Video eine `.mp4`, die alle ü
    - **Mittel** (vorgewählt), für die meisten Fälle,
    - **Groß**, nur wenn die Grenze eurer Instanz es zulässt.
 
-   Mit dem Regler stellst du die Größe genauer ein. Die Auflösung (etwa 480p, 720p oder 1080p) passt sich daran an. Ist die Größe für die Länge sehr knapp, steht darunter ein Hinweis; dann kürz das Video lieber.
+   Mit dem Regler stellst du die Größe genauer ein. Die Auflösung (etwa 480p, 720p oder 1080p) passt sich daran an. Ist die Größe für die Länge sehr knapp, steht darunter ein Hinweis; dann kürz das Video lieber. Größer als das Original wird das Video meist nicht. Nur wenn das Original schon sehr klein ist, etwa ein kurzer Schnipsel vom iPhone, wird es etwas größer; auch das sagt ein Hinweis.
 4. Prüf Titel und Ordner. Setz bei Bedarf den Haken **Mail an mich, wenn das Video fertig ist**.
 5. Klick auf **Umwandeln**. Der Streifen zeigt jetzt „In der Warteschlange“ oder „Wird umgewandelt“ mit Prozent und Restzeit.
 

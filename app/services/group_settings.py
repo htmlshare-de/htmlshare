@@ -185,6 +185,19 @@ SPECS: dict[str, Spec] = {
         "limits", "Mails je Tag, je Gruppe", INT, 0, 100000,
         hint="Empfänger je Kalendertag für diese Gruppe; 0 = keine Grenze.",
     ),
+    # Traffic-Grenze je Kalendermonat; Wertebereich wie ``usage_limits.LIMITS``.
+    "traffic_month_mb_user": Spec(
+        "limits", "Traffic je Konto und Monat (MB)", INT, 0, 10_000_000,
+        hint="Ausgelieferte Seiten je Konto; 0 = keine Grenze. Bei 80 % und 100 % kommt eine Mail.",
+    ),
+    "traffic_month_mb_group": Spec(
+        "limits", "Traffic je Gruppe und Monat (MB)", INT, 0, 100_000_000,
+        hint="Alle Konten der Gruppe zusammen; 0 = keine Grenze.",
+    ),
+    "traffic_block_enabled": Spec(
+        "limits", "An der Traffic-Grenze bremsen", BOOL,
+        hint="Aus: nur warnen. An: Seiten über der Grenze zeigen bis Monatsende einen Hinweis.",
+    ),
 }
 
 KEYS = frozenset(SPECS)
@@ -226,6 +239,8 @@ INSTANCE_ONLY = frozenset(
         "audit_retention_days", "cleanup_soft_delete_days",
         # Betrieb und Superadmins
         "updates_ui_enabled", "superadmin_2fa_policy",
+        "auto_update_enabled", "auto_update_days", "auto_update_time",
+        "auto_update_scope", "auto_update_min_age_days",
         "admin_api_enabled", "admin_token_max_days",
         # Rechte-Matrix und Standardmodus
         "permissions_known_keys", "permissions_new_keys", "ui_standard_items",
@@ -249,6 +264,8 @@ INSTANCE_ONLY = frozenset(
         "budget_group_factor", "budgets_observe_only",
         # Tagesgrenze für Mails: die Summe der Instanz.
         "mail_max_per_day",
+        # Statistik: Stand des Aufräumens.
+        "access_log_complete_from",
     }
 )
 

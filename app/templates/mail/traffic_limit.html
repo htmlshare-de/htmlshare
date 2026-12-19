@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>{{ subject }}</title></head>
+<body style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#222;line-height:1.5;">
+<p>{{ what }} <strong>„{{ name }}“</strong> hat die Traffic-Grenze in diesem Monat <strong>{{ reached }}</strong>.</p>
+<table cellpadding="4" style="border-collapse:collapse;">
+<tr><td>Ausgeliefert</td><td><strong>{{ used_mb }} MB</strong></td></tr>
+<tr><td>Grenze</td><td>{{ limit_mb }} MB je Monat</td></tr>
+</table>
+{% if hit %}<p>Die Seiten laufen weiter, außer die Bremse ist für diese Gruppe eingeschaltet.</p>{% endif %}
+<p><a href="{{ url }}">Zahlen und Grenzen ansehen</a></p>
+<p style="color:#888;font-size:12px;">Diese Mail ging an die Admins der Gruppe und die Superadmins von {{ app_name }}. Jede Stufe kommt höchstens einmal im Monat.</p>
+</body></html>

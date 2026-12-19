@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+{% block title %}Statistik — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container py-4" style="max-width: 1100px;" x-data="adminStatistics()" x-init="load()" data-hs="statistics-page">
+  <h1 class="h3 mb-2"><i class="bi bi-bar-chart-line"></i> Statistik</h1>
+  <div class="alert alert-light border small" data-hs="statistics-hint">
+    Diese Zahlen zeigen die Last auf {{ app_name }}. Sie sind nicht dafür gedacht, die Arbeit
+    einzelner Lehrkräfte zu bewerten.
+  </div>
+
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="btn-group" role="group" aria-label="Zeitraum">
+      <template x-for="r in ranges" :key="r.key">
+        <button type="button" class="btn btn-sm" :class="range === r.key ? 'btn-primary' : 'btn-outline-primary'"
+                @click="setRange(r.key)" :data-hs="'statistics-range-' + r.key" x-text="r.label"></button>
+      </template>
+    </div>
+    <template x-if="data.can_choose_group">
+      <select class="form-select form-select-sm w-auto" x-model="group" @change="load()" data-hs="statistics-group" aria-label="Bereich">
+        <option value="">Instanz</option>
+        <template x-for="g in data.groups" :key="g.id">
+          <option :value="String(g.id)" x-text="g.name"></option>
+        </template>
+      </select>
+    </template>
+    <span class="text-muted small" x-show="!data.can_choose_group && data.group_name" x-text="'Gruppe: ' + data.group_name" x-cloak></span>
+  </div>
+
+  <div class="alert alert-danger" x-show="error" x-text="error" x-cloak></div>
+
+  <template x-if="loaded">
+    <div>
+      <!-- Kacheln -->
+      <div class="row g-2 mb-4" data-hs="statistics-tiles">
+        <template x-for="t in tiles()" :key="t.key">
+          <div class="col-6 col-md-4 col-lg-3">
+            <div class="card h-100"><div class="card-body py-2">
+              <div class="small text-muted" x-text="t.label"></div>
+              <div class="fs-5 fw-semibold" x-text="t.value" :data-hs="'statistics-tile-' + t.key"></div>
+              <template x-if="t.key === 'bytes_out' && data.month_traffic.limit_mb > 0">
+                <div class="mt-1">
+                  <div class="progress" style="height: 6px;" role="progressbar" :aria-valuenow="monthPercent()" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar" :class="monthPercent() >= 100 ? 'bg-danger' : (monthPercent() >= 80 ? 'bg-warning' : '')" :style="'width:' + Math.min(100, monthPercent()) + '%'"></div>
+                  </div>
+                  <div class="small text-muted" x-text="'Monat: ' + mb(data.month_traffic.used_bytes) + ' von ' + data.month_traffic.limit_mb + ' MB'"></div>
+                </div>
+              </template>
+            </div></div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Graphen -->
+      <template x-for="c in charts" :key="c.key">
+        <div class="card mb-3">
+          <div class="card-body">
+            <h2 class="h6" x-text="c.title"></h2>
+            <div style="height: 240px;"><canvas :id="'chart-' + c.key" role="img" :aria-label="c.title"></canvas></div>
+            <details class="mt-2">
+              <summary class="small text-muted">Als Tabelle</summary>
+              <div class="table-responsive">
+                <table class="table table-sm small mb-0" :data-hs="'statistics-chart-table-' + c.key">
+                  <thead><tr><th scope="col">Zeit</th><template x-for="s in c.cols" :key="s.key"><th scope="col" x-text="s.label"></th></template></tr></thead>
+                  <tbody>
+                    <template x-for="(label, i) in data.labels" :key="label + i">
+                      <tr><td x-text="label"></td><template x-for="s in c.cols" :key="s.key"><td x-text="cell(s, i)"></td></template></tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </div>
+        </div>
+      </template>
+
+      <!-- Tabelle -->
+      <div class="card mb-3">
+        <div class="card-body">
+          <h2 class="h6 mb-1" x-text="data.table_kind === 'group' ? 'Je Gruppe' : 'Je Konto'"></h2>
+          <p class="small text-muted mb-2" x-show="data.table_since_yesterday" x-cloak>Summen seit gestern 0 Uhr.</p>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0" data-hs="statistics-table">
+              <thead>
+                <tr>
+                  <template x-for="col in columns()" :key="col.key">
+                    <th scope="col" :class="col.num && 'text-end'">
+                      <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" @click="sortBy(col.key)"
+                              :aria-sort="sort.key === col.key ? (sort.desc ? 'descending' : 'ascending') : 'none'">
+                        <span x-text="col.label"></span>
+                        <i class="bi" :class="sort.key === col.key ? (sort.desc ? 'bi-caret-down-fill' : 'bi-caret-up-fill') : ''"></i>
+                      </button>
+                    </th>
+                  </template>
+                  <th scope="col"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="row in sortedRows()" :key="row.kind + (row.id ?? 'x')">
+                  <tr :data-hs="'statistics-row-' + row.kind + '-' + (row.id ?? 'none')">
+                    <template x-for="col in columns()" :key="col.key">
+                      <td :class="col.num && 'text-end'" x-text="fmt(col, row)"></td>
+                    </template>
+                    <td class="text-end text-nowrap">
+                      <template x-if="row.kind === 'user'">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" @click="openUser(row)" :data-hs="'statistics-user-' + row.id">Seiten</button>
+                      </template>
+                      <template x-if="row.kind === 'group' && row.id !== null">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" @click="group = String(row.id); load()">Öffnen</button>
+                      </template>
+                      <template x-if="row.kind === 'user' && data.can_edit_user_quota">
+                        <a class="btn btn-sm btn-link" href="/admin/users">Kontingent</a>
+                      </template>
+                      <template x-if="row.kind === 'group' && row.id !== null && data.can_edit_group_limits">
+                        <a class="btn btn-sm btn-link" href="/admin/gruppen">Grenzen</a>
+                      </template>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <p class="small text-muted mt-2 mb-0">
+            <template x-if="data.can_edit_instance_limits">
+              <span>Die Traffic-Grenze der Instanz steht unter <a href="/admin/system#zugriffsgrenzen">System → Zugriffsgrenzen</a>.</span>
+            </template>
+            <template x-if="!data.can_edit_instance_limits">
+              <span>Grenzen für Traffic und Speicher setzen die Superadmins.</span>
+            </template>
+          </p>
+        </div>
+      </div>
+
+      <!-- Konto -->
+      <div class="card mb-3" x-show="detail" x-cloak data-hs="statistics-user-detail">
+        <div class="card-body" x-show="detail">
+          <div class="d-flex justify-content-between align-items-start">
+            <h2 class="h6" x-text="detail ? detail.user.name : ''"></h2>
+            <button type="button" class="btn-close" aria-label="Schließen" @click="detail = null"></button>
+          </div>
+          <p class="small text-muted" x-show="detail && detail.since_yesterday">Summen seit gestern 0 Uhr.</p>
+          <template x-if="detail">
+            <div>
+              <p class="small mb-2">
+                <span x-text="'Aufrufe: ' + num(detail.totals.views)"></span> ·
+                <span x-text="'Traffic: ' + mb(detail.totals.bytes_out)"></span> ·
+                <span x-text="'Uploads: ' + mb(detail.totals.bytes_in)"></span> ·
+                <span x-text="'Speicher: ' + mb(detail.totals.storage_bytes)"></span>
+              </p>
+              <h3 class="h6 small">Meistgenutzte Seiten</h3>
+              <p class="small text-muted" x-show="!detail.top_pages.length">Keine Aufrufe im Zeitraum.</p>
+              <table class="table table-sm small" x-show="detail.top_pages.length">
+                <thead><tr><th scope="col">Seite</th><th scope="col" class="text-end">Aufrufe</th><th scope="col" class="text-end">Traffic</th></tr></thead>
+                <tbody>
+                  <template x-for="p in detail.top_pages" :key="p.page_id">
+                    <tr>
+                      <td><span x-text="p.title"></span> <span class="badge text-bg-light" x-show="p.deleted">gelöscht</span></td>
+                      <td class="text-end" x-text="num(p.views)"></td>
+                      <td class="text-end" x-text="mb(p.bytes_out)"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+  </template>
+</main>
+
+<script>
+function adminStatistics() {
+  const charts = {};  // nicht im Alpine-Zustand: Chart.js verträgt den Proxy nicht
+  const COLORS = ['#0d6efd', '#198754', '#fd7e14', '#6f42c1', '#dc3545', '#adb5bd'];
+  // Die Linie der Aufrufe hebt sich von allen Balkenfarben ab (hell und dunkel).
+  const lineColor = () => getComputedStyle(document.documentElement).getPropertyValue('--bs-emphasis-color').trim() || '#212529';
+  const MB = 1024 * 1024;
+  return {
+    ranges: [
+      { key: '24h', label: '24 Stunden' }, { key: '7d', label: '7 Tage' },
+      { key: '30d', label: '30 Tage' }, { key: '12m', label: '12 Monate' },
+    ],
+    range: '7d', group: '', loaded: false, error: '', detail: null,
+    sort: { key: 'bytes_out', desc: true },
+    data: { labels: [], series: {}, totals: {}, rows: [], groups: [], month_traffic: {} },
+    charts: [
+      { key: 'traffic', title: 'Aufrufe und Traffic',
+        cols: [{ key: 'views', label: 'Aufrufe' }, { key: 'bytes_out', label: 'Traffic (MB)', mb: true }] },
+      { key: 'storage', title: 'Uploads und Speicher',
+        cols: [{ key: 'bytes_in', label: 'Uploads (MB)', mb: true }, { key: 'storage', label: 'Speicher (MB)', mb: true }] },
+      { key: 'work', title: 'Arbeit im Hintergrund',
+        cols: [{ key: 'renders', label: 'Renderer' }, { key: 'video_seconds', label: 'Video (Min.)', min: true },
+               { key: 'api_requests', label: 'KI und API' }] },
+    ],
+
+    async load() {
+      this.error = '';
+      const q = '?range=' + this.range + (this.group ? '&group=' + encodeURIComponent(this.group) : '');
+      const r = await HS.fetch('/api/v1/admin/statistics' + q);
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        this.error = j.error?.message || 'Die Statistik konnte nicht geladen werden.';
+        return;
+      }
+      this.data = (await r.json()).data;
+      this.detail = null;
+      this.loaded = true;
+      this.$nextTick(() => this.draw());
+    },
+    setRange(r) { this.range = r; this.load(); },
+
+    num(n) { return (n || 0).toLocaleString('de-DE'); },
+    mb(n) {
+      const v = (n || 0) / MB;
+      return (v >= 100 ? Math.round(v).toLocaleString('de-DE') : v.toLocaleString('de-DE', { maximumFractionDigits: 1 })) + ' MB';
+    },
+    minutes(s) { return Math.round((s || 0) / 60).toLocaleString('de-DE') + ' Min.'; },
+    monthPercent() {
+      const m = this.data.month_traffic || {};
+      return m.limit_mb > 0 ? Math.round(100 * (m.used_bytes || 0) / (m.limit_mb * MB)) : 0;
+    },
+    tiles() {
+      const t = this.data.totals || {};
+      return [
+        { key: 'views', label: 'Aufrufe', value: this.num(t.views) },
+        { key: 'bytes_out', label: 'Traffic', value: this.mb(t.bytes_out) },
+        { key: 'bytes_in', label: 'Uploads', value: this.mb(t.bytes_in) },
+        { key: 'storage_bytes', label: 'Speicher (jetzt)', value: this.mb(t.storage_bytes) },
+        { key: 'mails', label: this.range === '24h' ? 'Mails (seit gestern)' : 'Mails', value: this.num(t.mails) },
+        { key: 'video_seconds', label: 'Video-Umwandlung', value: this.minutes(t.video_seconds) },
+        { key: 'renders', label: 'Renderer-Läufe', value: this.num(t.renders) },
+        { key: 'api_requests', label: 'KI- und API-Anfragen', value: this.num(t.api_requests) },
+        { key: 'limits_hit', label: 'Erreichte Grenzen (Monat)', value: this.num(t.limits_hit) },
+      ];
+    },
+    values(key) {
+      if (key === 'storage') return this.data.storage_series || [];
+      return (this.data.series || {})[key] || [];
+    },
+    cell(col, i) {
+      const v = this.values(col.key)[i];
+      if (v === undefined) return '–';
+      if (col.mb) return this.mb(v);
+      if (col.min) return this.minutes(v);
+      return this.num(v);
+    },
+
+    draw() {
+      if (typeof Chart === 'undefined') return;
+      for (const k of Object.keys(charts)) { charts[k].destroy(); delete charts[k]; }
+      const labels = this.data.labels;
+      const toMb = a => a.map(v => Math.round(100 * v / MB) / 100);
+      const sets = {
+        traffic: () => {
+          const out = [];
+          const byGroup = this.data.group_traffic;
+          if (byGroup && Object.keys(byGroup).length) {
+            Object.entries(byGroup).forEach(([name, a], i) => out.push({
+              type: 'bar', label: name + ' (MB)', data: toMb(a), backgroundColor: COLORS[i % COLORS.length], stack: 'mb', yAxisID: 'y',
+            }));
+          } else {
+            out.push({ type: 'bar', label: 'Traffic (MB)', data: toMb(this.values('bytes_out')), backgroundColor: COLORS[0], yAxisID: 'y' });
+          }
+          out.push({ type: 'line', label: 'Aufrufe', data: this.values('views'), borderColor: lineColor(), backgroundColor: lineColor(), yAxisID: 'y1', tension: 0.2 });
+          return out;
+        },
+        storage: () => {
+          const out = [{ type: 'bar', label: 'Uploads (MB)', data: toMb(this.values('bytes_in')), backgroundColor: COLORS[1], yAxisID: 'y' }];
+          if (this.data.storage_series) out.push({ type: 'line', label: 'Speicher (MB)', data: toMb(this.data.storage_series), borderColor: COLORS[3], backgroundColor: COLORS[3], yAxisID: 'y1', tension: 0.2 });
+          return out;
+        },
+        work: () => [
+          { type: 'bar', label: 'Renderer', data: this.values('renders'), backgroundColor: COLORS[2], yAxisID: 'y' },
+          { type: 'bar', label: 'KI und API', data: this.values('api_requests'), backgroundColor: COLORS[0], yAxisID: 'y' },
+          { type: 'line', label: 'Video (Min.)', data: this.values('video_seconds').map(s => Math.round(s / 60)), borderColor: COLORS[3], backgroundColor: COLORS[3], yAxisID: 'y1', tension: 0.2 },
+        ],
+      };
+      for (const c of this.charts) {
+        const canvas = document.getElementById('chart-' + c.key);
+        if (!canvas) continue;
+        const stacked = c.key === 'traffic' && !!this.data.group_traffic;
+        charts[c.key] = new Chart(canvas.getContext('2d'), {
+          data: { labels, datasets: sets[c.key]() },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } },
+            scales: {
+              x: { stacked, ticks: { maxRotation: 0, autoSkip: true } },
+              y: { stacked, beginAtZero: true, position: 'left' },
+              y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { precision: 0 } },
+            },
+          },
+        });
+      }
+    },
+
+    columns() {
+      const cols = [{ key: 'name', label: this.data.table_kind === 'group' ? 'Gruppe' : 'Konto' }];
+      if (this.data.table_kind === 'group') cols.push({ key: 'members', label: 'Konten', num: true });
+      return cols.concat([
+        { key: 'views', label: 'Aufrufe', num: true },
+        { key: 'bytes_out', label: 'Traffic', num: true, mb: true },
+        { key: 'bytes_in', label: 'Uploads', num: true, mb: true },
+        { key: 'storage_bytes', label: 'Speicher', num: true, mb: true },
+        { key: 'renders', label: 'Renderer', num: true },
+        { key: 'video_seconds', label: 'Video', num: true, min: true },
+        { key: 'api_requests', label: 'KI/API', num: true },
+      ]);
+    },
+    fmt(col, row) {
+      const v = row[col.key];
+      if (col.mb) return this.mb(v);
+      if (col.min) return this.minutes(v);
+      if (col.num) return this.num(v);
+      return v ?? '';
+    },
+    sortBy(key) {
+      if (this.sort.key === key) this.sort.desc = !this.sort.desc;
+      else this.sort = { key, desc: key !== 'name' };
+    },
+    sortedRows() {
+      const { key, desc } = this.sort;
+      const rows = [...(this.data.rows || [])];
+      rows.sort((a, b) => {
+        const x = a[key], y = b[key];
+        const c = typeof x === 'string' ? x.localeCompare(y || '', 'de') : (x || 0) - (y || 0);
+        return desc ? -c : c;
+      });
+      return rows;
+    },
+
+    async openUser(row) {
+      const r = await HS.fetch('/api/v1/admin/statistics/users/' + row.id + '?range=' + this.range);
+      if (!r.ok) { this.error = 'Die Zahlen des Kontos konnten nicht geladen werden.'; return; }
+      this.detail = (await r.json()).data;
+    },
+  };
+}
+</script>
+{% endblock %}

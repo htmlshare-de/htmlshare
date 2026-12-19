@@ -12,6 +12,8 @@ Betreiber einer eigenen Instanz steht der kurze Weg in
 - Fehlerbehebungen gibt es nur für die neueste Linie, also keine Release-Zweige.
 - Einen Tag nie verschieben oder neu setzen. Ist ein Tag falsch, folgt die
   nächste Nummer.
+- Jede Version bekommt eine gestaltete Update-Info, auch eine reine
+  Fehlerbehebung (siehe „Update-Info“ unten). Ohne sie ist der Release-PR rot.
 
 ## Tests
 
@@ -70,6 +72,9 @@ Sonst wartet jeder Pull Request auf eine Prüfung, die nie kommt.
    - `DEV_VERSION` in `app/version.py` auf die nächste Version mit `-dev` setzen
      (z. B. `0.6.1-dev`).
    - `deploy/upgrade.json` prüfen (Zwischenstopp, siehe unten).
+   - Die Update-Info `app/templates/mail/updates/X.Y.Z-<name>/` anlegen, falls
+     sie noch fehlt (siehe „Update-Info“). Der Test
+     `test_newest_release_has_update_mail` prüft das.
 2. Nach dem Merge den Merge-Commit taggen und hochladen:
 
    ```sh
@@ -97,6 +102,27 @@ Sonst bleibt dort `null`.
 
 **Vorabversion** (`vX.Y.Z-rcN`): kein Release-PR, nur der Tag auf `origin/main`.
 Gedacht ist sie für eine Test-Instanz (siehe unten).
+
+## Update-Info
+
+Zu jeder Version gehört eine gestaltete Mail, die ein Superadmin unter
+Admin → Wartung („Update-Info“, Inhalt **Vorlage**) an alle Konten schickt.
+Sie kommt mit dem Release auf jede Instanz und erscheint dort erst, wenn die
+Version läuft.
+
+- Ordner `app/templates/mail/updates/X.Y.Z-<name>/`, `<name>` klein mit
+  Bindestrichen, z. B. `0.40.1-fehlerbehebungen`.
+- `vorlage.json` mit `titel`, `betreff` (Platzhalter `{app_name}`),
+  `ab_version` (genau `X.Y.Z`), `braucht` (Schalter, ohne die die Mail nicht
+  angeboten wird; meist leer) und `bilder` (Name → Datei).
+- `mail.html` erbt von `_rahmen.html`. Blöcke zu abschaltbaren Funktionen
+  stehen in `{% if on.<schalter> %}`, damit sie fehlen, wo die Funktion aus ist.
+- Bilder als `.jpg` oder `.png`, je höchstens 300 KB; sie gehen als
+  eingebettete Anhänge mit. Keine fremden Adressen, kein Zählpixel.
+- Geschrieben für Lehrkräfte: was sie davon merken, kurz, ohne Fachwörter. Bei
+  einer reinen Fehlerbehebung genügt ein kurzer Text ohne Bild.
+- Vor dem Merge eine Testmail an sich selbst schicken (Test-Instanz oder
+  lokal) und in einem Mailprogramm ansehen.
 
 ## Ausrollen
 
@@ -153,7 +179,8 @@ Units (Vorlagen mit dem Instanznamen): `htmlshare-updater@<i>.path` startet
 `htmlshare-updater@<i>.service`, sobald ein Auftrag liegt;
 `htmlshare-updater-refresh@<i>.timer` aktualisiert stündlich die Liste;
 `htmlshare-updater-auto@<i>.timer` holt um 03:00 (Europe/Berlin) die neueste
-erlaubte Version, nur wenn `AUTO_UPDATE=1` (gedacht für eine Test-Instanz).
+erlaubte Version, nur wenn `AUTO_UPDATE=1`. Ersetzt durch den Zeitplan im
+Admin-Bereich (siehe unten); beides zusammen nicht einschalten.
 Scheitert ein Update, schickt der Host selbst eine Mail (`ADMIN_MAIL`,
 `MAIL_FROM`, `SMTP_URL` in der Konfiguration), weil die App dann vielleicht
 nicht läuft.
@@ -194,6 +221,14 @@ sich bis zum Start abbrechen. Während des Updates ist die App kurz weg; die
 Karte wartet und lädt neu, sobald die neue Version antwortet. Scheitert das
 Update, steht in der Karte, ob automatisch zurückgerollt wurde oder ob die
 Sicherung nötig ist (Pfad dort und in der Mail des Hosts).
+
+Zeitplan („Automatische Updates“ in derselben Karte, `PUT
+/api/v1/admin/updates/auto`, frischer TOTP-Code): Wochentage, Uhrzeit
+(Ortszeit, Vorgabe 16:00), Umfang `patch` (gleiche erste und zweite Zahl, keine
+Vorabversion) oder `all`, Reifezeit in Tagen (Vorgabe 2, gemessen am Datum des
+Tags). Der Takt der App legt für den nächsten Termin einen geplanten Auftrag
+(`kind=plan`) an; Banner erst 24 Stunden vorher. Gescheiterte oder von Hand
+abgebrochene Versionen plant er nicht noch einmal. Der Host bleibt unverändert.
 
 ## Test-Instanz
 

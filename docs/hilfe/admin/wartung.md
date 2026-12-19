@@ -55,7 +55,7 @@ Diese Karte verschickt eine Mail über neue Funktionen. Es geht nicht um ein War
 
 Unter **Inhalt** wählst du zwischen einer **Vorlage** und **Freitext**:
 
-- Eine **Vorlage** kommt mit einem Update und ist fertig gestaltet: kurze Texte, Bilder und ein Knopf, der auf eure Instanz führt. Die neueste ist vorausgewählt. Blöcke zu Funktionen, die bei euch ausgeschaltet sind, fehlen in der Mail. Die Bilder stecken in der Mail selbst und erscheinen sofort, ohne Nachladen aus dem Netz. Es gibt weder Zählpixel noch Klick-Zählung.
+- Eine **Vorlage** kommt mit einem Update und ist fertig gestaltet: kurze Texte, Bilder und ein Knopf, der auf eure Instanz führt. Zu jeder neuen Version gibt es eine eigene Vorlage, auch wenn sie nur Fehler behebt; die neueste ist vorausgewählt. Blöcke zu Funktionen, die bei euch ausgeschaltet sind, fehlen in der Mail. Die Bilder stecken in der Mail selbst und erscheinen sofort, ohne Nachladen aus dem Netz. Es gibt weder Zählpixel noch Klick-Zählung.
 - Beim **Freitext** schreibst du die Neuerungen selbst, eine pro Zeile. Jede Zeile wird in der Mail ein eigener Aufzählungspunkt.
 
 ![Karte „Update-Info“ mit gewählter Vorlage, vorausgefülltem Betreff und der Vorschau der gestalteten Mail](../bilder/admin/wartung-3.png)
@@ -104,9 +104,11 @@ Alle aktiven Admins bekommen eine Mail. Vor dem Update sichert der Server die Da
 
 Ein geplantes Update brichst du bis zum Start mit **Geplantes Update abbrechen** ab.
 
+Darunter legst du im Bereich **Automatische Updates** fest, ob und wann neue Versionen von selbst kommen. Wie das geht, steht unter [Backup und Update](backup-und-update.md#automatische-updates).
+
 ### Verlauf
 
-Die Tabelle **Verlauf** zeigt die letzten Aufträge mit **Angefordert**, **Ziel**, **Von**, **Ausgelöst von**, **Status** und **Meldung**.
+Die Tabelle **Verlauf** zeigt die letzten Aufträge mit **Angefordert**, **Ziel**, **Von**, **Ausgelöst von**, **Status** und **Meldung**. Bei Updates nach Zeitplan steht unter **Ausgelöst von** „Zeitplan“.
 
 | Status | Bedeutung |
 |---|---|

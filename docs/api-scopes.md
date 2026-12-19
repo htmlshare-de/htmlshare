@@ -279,7 +279,7 @@ Ist „Videos erlauben“ an (`video_enabled`), gibt es zusätzlich:
 | Werkzeug | Scope | Was es tut |
 |---|---|---|
 | `video_upload_link` | `pages:write` | Einmal-Adresse zum Ablegen **eines** Videos (braucht das Recht „Videos“). Eingabe `title`, optional `folder_id`, `is_public` (Vorgabe `false`); bei Umwandlung dazu `preset` oder `target_mb` und `notify_mail`. Ergebnis `upload_url`, `expires_at`, `max_mb`, `converts` und ein `curl`-Beispiel. |
-| `video_job_status` | `pages:read` | Nur mit Umwandlung (Recht „Videos umwandeln lassen“): Stand der eigenen Aufträge, ohne Eingabe alle offenen und die der letzten 7 Tage, mit `job` einer. Bei `done` dazu `page_id`, `embed_url`, `embed_state`. Abbrechen geht nur im Dashboard. |
+| `video_job_status` | `pages:read` | Nur mit Umwandlung (Recht „Videos umwandeln lassen“): Stand der eigenen Aufträge, ohne Eingabe alle offenen und die der letzten 7 Tage, mit `job` einer. Bei `done` dazu `page_id`, `embed_url`, `embed_state`. `above_original` ist `true`, wenn das Video größer wird als das Original (sehr kleines Original); dazu `original_bytes`, `target_mb`, `result_bytes`. Abbrechen geht nur im Dashboard. |
 
 Ein Video ist eine Binärdatei und passt nicht durch ein Werkzeug. Die Datei
 geht deshalb an die Einmal-Adresse `https://<share_host>/vu/<token>`:

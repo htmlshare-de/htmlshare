@@ -1,0 +1,10 @@
+{{ what }} „{{ name }}“ hat die Traffic-Grenze in diesem Monat {{ reached }}.
+
+Ausgeliefert: {{ used_mb }} MB
+Grenze: {{ limit_mb }} MB je Monat
+{% if hit %}
+Die Seiten laufen weiter, außer die Bremse ist für diese Gruppe eingeschaltet.
+{% endif %}
+Zahlen und Grenzen: {{ url }}
+
+Diese Mail ging an die Admins der Gruppe und die Superadmins von {{ app_name }}. Jede Stufe kommt höchstens einmal im Monat.

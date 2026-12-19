@@ -124,6 +124,9 @@ def process_next(db: Session) -> bool:
     if link is None:
         return False
     link_id, url = link.id, link.url
+    from . import usage
+
+    usage.add("renders", 1, user_id=link.user_id)
     result: dict | None = None
     final = False
     reason = ""

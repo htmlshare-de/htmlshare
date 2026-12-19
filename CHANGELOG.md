@@ -6,9 +6,24 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+## [0.41.0] — 2026-12-19
+
 ### Added
 
 - **Update-Info „Videos direkt vom iPad hochladen“** (Vorlage `0.40.0-videos-umwandeln`): gestaltete Mail zur Video-Umwandlung mit Bild des Dialogs, drei Gründen und drei Schritten. Der Admin-Bereich bietet sie nur an, wo die Umwandlung an und der Umwandlungsdienst eingerichtet ist; dafür kennt `braucht` den neuen Schalter `video_convert`.
+- **Update-Info „Updates mit Ansage“** (Vorlage `0.41.0-updates-mit-ansage`): erklärt Lehrkräften den Hinweis vor einem Update, mit Bild des Banners. Die Sätze zu festen Zeiten stehen nur drin, wo der Zeitplan an ist (neuer Schalter `auto_update` für `braucht` und Blöcke), der Video-Hinweis nur mit Umwandlung.
+- **Automatische Updates nach Zeitplan**: Superadmins stellen unter Admin → Wartung ein, ob und wann neue Versionen von selbst kommen: Wochentage, Uhrzeit, nur Fehlerbehebungen oder alle Versionen und eine Reifezeit in Tagen (Vorgabe aus; an: täglich 16:00 Uhr, nur Fehlerbehebungen, 2 Tage). Die App plant das Update dann selbst ein, schickt die Mail und setzt ab 24 Stunden vorher den Banner. Scheitert ein automatisches Update, wird diese Version nicht noch einmal versucht. Neue Auftragsart `plan` (Migration 0055), neue Adresse `PUT /api/v1/admin/updates/auto`.
+- **Statistik für Admins und Superadmins** (Admin → Statistik, Recht `admin.statistics`): Aufrufe, Traffic, Uploads, Speicher, Mails, Video-Minuten, Renderer-Läufe und Anfragen mit Token für 24 Stunden, 7 Tage, 30 Tage oder 12 Monate, mit Graphen und sortierbarer Tabelle. Superadmins sehen die Instanz je Gruppe oder eine Gruppe je Konto, Admins nur die eigene Gruppe. Je Konto nur Summen und die zehn meistgenutzten Seiten. Die App zählt im Speicher und schreibt jede Minute Summen in die neuen Tabellen `usage_daily`, `usage_hourly` und `usage_alerts` (Migration 0056, übernimmt die alten Aufrufe als Tagessummen). Neue Adressen `GET /api/v1/admin/statistics` und `GET /api/v1/admin/statistics/users/{uid}`.
+- **Traffic-Grenze je Monat**: neue Einstellungen `traffic_month_mb_user`, `traffic_month_mb_group` (MB, 0 = keine Grenze) und `traffic_block_enabled` (Vorgabe aus), für die Instanz und je Gruppe. Bei 80 % und 100 % geht einmal im Monat eine Mail an die Admins der Gruppe und die Superadmins. Mit Bremse zeigen Seiten über der Grenze bis Monatsende eine Hinweisseite mit Status 503.
+
+### Changed
+
+- **Aufrufe freigegebener Seiten** (`access_log`, mit Prüfwert der IP-Adresse) löscht der nächtliche Aufräumlauf jetzt nach 90 Tagen. Die Statistik einer Seite für die Lehrkraft reicht weiter 365 Tage zurück; ältere Tage kommen aus den Tagessummen.
+- Jede Version bekommt eine gestaltete Update-Info, auch eine reine Fehlerbehebung. Ein Test macht den Release-PR rot, wenn die Vorlage zur neuesten Version im CHANGELOG fehlt; die Regeln für Vorlagen stehen in `docs/release.md`.
+
+### Fixed
+
+- Video-Umwandlung: Die Aussage zu 0.40.0 „größer als das Original wird das Ergebnis nie“ stimmte nicht immer. Ist das Original kleiner als 1 MB oder unter der Untergrenze für seine Länge (etwa ein kurzer HEVC-Schnipsel vom iPhone), wird das H.264-Video größer. Der Dialog sagt das jetzt mit einem Hinweis und schreibt „so groß wie das Original“ nur noch, wenn es stimmt; `video_job_status` liefert dafür `above_original` mit `original_bytes`, `target_mb` und `result_bytes` (#4).
 
 ## [0.40.0] — 2026-12-19
 

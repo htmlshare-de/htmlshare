@@ -38,6 +38,7 @@ CONTROL_SKIP: dict[str, str] = {
     "POST /api/v1/admin/settings/iserv-test": "ruft IServ",
     "POST /api/v1/admin/updates": "Updates sind in Tests aus (404 UPDATE_DISABLED)",
     "DELETE /api/v1/admin/updates/{update_uuid}": "Updates sind in Tests aus (404 UPDATE_DISABLED)",
+    "PUT /api/v1/admin/updates/auto": "Updates sind in Tests aus (404 UPDATE_DISABLED)",
 }
 
 # Kontrolle erreicht den Handler, der Fehler ist fachlich (kein Rechteproblem).
@@ -79,6 +80,10 @@ def _requests(w) -> dict[str, dict]:
         "POST /api/v1/admin/throttle/school-net": {
             "path": "/api/v1/admin/throttle/school-net", "json": {"ip": "203.0.113.7", "group_id": ga}},
         "POST /api/v1/admin/updates": {"path": "/api/v1/admin/updates", "json": {"target": "v9.9.9"}},
+        "PUT /api/v1/admin/updates/auto": {
+            "path": "/api/v1/admin/updates/auto", "json": {
+                "enabled": True, "days": [0, 1, 2, 3, 4, 5, 6], "time": "16:00",
+                "scope": "all", "min_age_days": 0}},
         "PUT /api/v1/admin/groups/{group_id}/rules": {
             "path": f"/api/v1/admin/groups/{ga}/rules", "json": {"denied": ["feature.github"]}},
         "PUT /api/v1/admin/legal/terms": {

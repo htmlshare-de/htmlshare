@@ -61,6 +61,12 @@ Für die Statistik speichert die App je Aufruf, welche Seite wann geöffnet wurd
 
 Schüler:innen haben kein Konto. Über einen Aufruf allein sind sie nicht identifizierbar.
 
+Die einzelnen Aufrufe löscht die App nach 90 Tagen.
+
+### Statistik der Last
+
+Für die [Statistik](statistik.md) zählt die App je Tag, Konto und Seite Summen: Aufrufe, ausgelieferte und hochgeladene MB, Läufe des Renderers, Minuten der Video-Umwandlung, Anfragen mit Token und den Speicherstand. Dazu kommen je Stunde Summen je Gruppe, ohne Konto und Seite. Es gibt keine IP-Adresse, keinen Prüfwert und keine Uhrzeit einzelner Aufrufe. Die Summen je Stunde werden nach 8 Tagen gelöscht, die Summen je Tag nach 13 Monaten. Sehen können sie Superadmins und die Admins der eigenen Gruppe.
+
 ### Hilfe ohne Anmeldung
 
 Schaltet ein Superadmin **Hilfe für Lehrkräfte öffentlich zeigen** ein (siehe [Konfiguration](konfiguration.md)), sind die Hilfeseiten für Lehrkräfte mit ihren Bildern für alle lesbar, auch für Suchmaschinen. Die Vorgabe ist aus.
@@ -133,7 +139,9 @@ Am Stand werden keine IP-Adressen, Namen oder Gerätekennungen gespeichert. Der 
 | Aufträge der Video-Umwandlung (ohne das Video) | 30 Tage nach dem Ende | – |
 | Einladungs- und Reset-Links | mit Einlösung oder Ablauf ungültig | Einstellungen → „Token-Gültigkeitsdauer“ |
 | Verbundene Apps | sofort unwirksam durch „Trennen“; beendete Verbindungen werden 30 Tage später gelöscht | – |
-| Statistik der Aufrufe | bleibt erhalten, solange die Seite besteht | – |
+| Einzelne Aufrufe freigegebener Seiten (mit Prüfwert der IP-Adresse) | nach 90 Tagen | – |
+| Statistik der Last je Stunde und Gruppe | nach 8 Tagen | – |
+| Statistik der Last je Tag, Konto und Seite (Summen, ohne IP) | nach 13 Monaten | – |
 | Tägliche Sicherungen der Datenbank | nach 30 Tagen | – |
 | Sicherungen vor Updates | die letzten 10 bleiben | Datei der Instanz auf dem Server, siehe [Backup und Update](backup-und-update.md) |
 

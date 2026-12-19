@@ -21,6 +21,11 @@ gegen ``releases.json`` nur, damit die Oberfläche klare Meldungen geben kann.
 
 Zeitpunkte liegen in der Datenbank in UTC; ``at`` aus dem Formular ist
 Ortszeit (``services/localtime.py``).
+
+Zeitplan (``plan_auto``): Ist die Automatik an, legt der Takt selbst einen
+geplanten Auftrag (``kind='plan'``) für den nächsten gewählten Termin an,
+sobald ein passendes Release reif ist. Danach läuft er wie ein geplanter
+Auftrag per Knopf. Der Host bleibt unverändert.
 """
 from __future__ import annotations
 
@@ -30,7 +35,7 @@ import os
 import re
 import uuid as uuid_mod
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -547,6 +552,317 @@ def cancel(db: Session, row: AppUpdate, *, actor_user_id: int | None, request=No
     return [Event("result", row.id)]
 
 
+# --- Zeitplan (automatische Updates) -----------------------------------------
+
+AUTO_SCOPES = ("patch", "all")
+AUTO_MAX_AGE_DAYS = 30
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+# Das Banner eines automatisch geplanten Updates erscheint erst so lange vor
+# dem Termin, damit ein Sonntagstermin nicht die ganze Woche oben steht.
+AUTO_BANNER_LEAD = timedelta(hours=24)
+# Ergebnisse, nach denen der Zeitplan eine Version nicht noch einmal plant.
+SKIP_STATUSES = ("failed", "rolled_back", "rejected", "cancelled")
+# Abbrüche ohne Überspringen: Die Version wird beim nächsten Takt neu geplant.
+PLAN_DISABLED = "Automatik ausgeschaltet; nicht gestartet."
+PLAN_RESCHEDULED = "Zeitplan geändert; wird neu geplant."
+PLAN_MISSED = "Termin verpasst (App war nicht erreichbar); wird neu geplant."
+NOT_SKIPPING = (PLAN_DISABLED, PLAN_RESCHEDULED, PLAN_MISSED)
+
+
+@dataclass(frozen=True)
+class AutoConfig:
+    enabled: bool
+    days: tuple[int, ...]
+    time: str
+    scope: str
+    min_age_days: int
+
+    def as_dict(self) -> dict:
+        return {
+            "enabled": self.enabled,
+            "days": list(self.days),
+            "time": self.time,
+            "scope": self.scope,
+            "min_age_days": self.min_age_days,
+        }
+
+
+def _default(key: str) -> Any:
+    return settings_repo.DEFAULTS[key]
+
+
+def validate_auto(raw: dict) -> AutoConfig:
+    """Eingaben der Karte prüfen; ``ValidationError`` mit dem Feld."""
+    days = raw.get("days")
+    if not isinstance(days, (list, tuple)) or not days:
+        raise ValidationError("Bitte mindestens einen Wochentag wählen.", field="days")
+    if any(not isinstance(d, int) or isinstance(d, bool) or not 0 <= d <= 6 for d in days):
+        raise ValidationError("Wochentage sind 0 (Montag) bis 6 (Sonntag).", field="days")
+    clock = str(raw.get("time") or "").strip()
+    if not TIME_RE.fullmatch(clock):
+        raise ValidationError("Bitte eine Uhrzeit wie 16:00 angeben.", field="time")
+    scope = raw.get("scope")
+    if scope not in AUTO_SCOPES:
+        raise ValidationError("Unbekannter Umfang.", field="scope")
+    age = raw.get("min_age_days")
+    if not isinstance(age, int) or isinstance(age, bool) or not 0 <= age <= AUTO_MAX_AGE_DAYS:
+        raise ValidationError(
+            f"Die Reifezeit muss zwischen 0 und {AUTO_MAX_AGE_DAYS} Tagen liegen.",
+            field="min_age_days",
+        )
+    return AutoConfig(
+        enabled=bool(raw.get("enabled")),
+        days=tuple(sorted(set(days))),
+        time=clock,
+        scope=scope,
+        min_age_days=age,
+    )
+
+
+def auto_config(db: Session) -> AutoConfig:
+    """Gespeicherter Zeitplan; kaputte Werte fallen auf die Vorgaben zurück."""
+    raw = {
+        "enabled": settings_repo.get_scalar(db, "auto_update_enabled", False),
+        "days": settings_repo.get_scalar(db, "auto_update_days", _default("auto_update_days")),
+        "time": settings_repo.get_scalar(db, "auto_update_time", _default("auto_update_time")),
+        "scope": settings_repo.get_scalar(db, "auto_update_scope", _default("auto_update_scope")),
+        "min_age_days": settings_repo.get_scalar(
+            db, "auto_update_min_age_days", _default("auto_update_min_age_days")
+        ),
+    }
+    try:
+        return validate_auto(raw)
+    except ValidationError:
+        log.warning("Zeitplan für Updates ungültig gespeichert, Automatik gilt als aus.")
+        return validate_auto({
+            "enabled": False,
+            "days": _default("auto_update_days"),
+            "time": _default("auto_update_time"),
+            "scope": _default("auto_update_scope"),
+            "min_age_days": _default("auto_update_min_age_days"),
+        })
+
+
+def next_slot(cfg: AutoConfig, at: datetime) -> datetime | None:
+    """Nächster gewählter Wochentag zur gewählten Uhrzeit (Ortszeit), in UTC.
+
+    Mindestens ``MIN_LEAD`` nach ``at``. Zählt die Uhrzeit der Wanduhr, auch
+    über die Zeitumstellung.
+    """
+    earliest = at + MIN_LEAD
+    hour, minute = (int(x) for x in cfg.time.split(":"))
+    first = localtime.to_local(earliest).date()
+    for offset in range(8):
+        day = first + timedelta(days=offset)
+        if day.weekday() not in cfg.days:
+            continue
+        slot = datetime.combine(day, time(hour, minute), tzinfo=localtime.TZ).astimezone(timezone.utc)
+        if slot >= earliest:
+            return slot
+    return None
+
+
+def skipped_tags(db: Session) -> dict[str, dict]:
+    """Versionen, die der Zeitplan nicht noch einmal plant (Pause nach Fehlschlag)."""
+    rows = db.execute(
+        select(AppUpdate)
+        .where(AppUpdate.kind.in_(("plan", "auto")), AppUpdate.status.in_(SKIP_STATUSES))
+        .order_by(AppUpdate.requested_at)
+    ).scalars().all()
+    out: dict[str, dict] = {}
+    for row in rows:
+        if row.status == "cancelled" and row.host_message in NOT_SKIPPING:
+            continue
+        out[row.target_version] = {
+            "tag": row.target_version,
+            "status": row.status,
+            "at": row.finished_at or row.updated_at,
+        }
+    return out
+
+
+def _mature_at(item: dict, cfg: AutoConfig) -> datetime | None:
+    released = _parse_iso(item.get("date"))
+    if released is None:
+        return None
+    return released + timedelta(days=cfg.min_age_days)
+
+
+def auto_candidate(
+    db: Session, rel: Releases, cfg: AutoConfig, slot: datetime
+) -> tuple[dict | None, str, datetime | None]:
+    """Was beim Termin ``slot`` käme: ``(release, grund, reif_ab)``.
+
+    Grund: ``ok``, ``nothing`` (nichts Passendes), ``maturing`` (reift noch,
+    ``reif_ab`` sagt bis wann) oder ``current_unknown``.
+    """
+    current = parse_tag(rel.current)
+    if current is None:
+        return None, "current_unknown", None
+    # Nach einem Update kann releases.json kurz noch den alten Stand nennen:
+    # die laufende Version zählt mit, damit nichts doppelt geplant wird.
+    from ..version import APP_VERSION
+
+    m = re.match(r"^v?(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?$", APP_VERSION or "")
+    if m:
+        running = (int(m.group(1)), int(m.group(2)), int(m.group(3)),
+                   int(m.group(4)) if m.group(4) else 10**9)
+        current = max(current, running)
+    skipped = skipped_tags(db)
+    waiting: list[datetime] = []
+    for item in sorted(rel.releases, key=lambda r: parse_tag(r["tag"]) or (0,), reverse=True):
+        tag = parse_tag(item["tag"])
+        if not item["allowed"] or tag is None or tag <= current:
+            continue
+        if cfg.scope == "patch" and (item["prerelease"] or tag[:2] != current[:2]):
+            continue
+        if item["tag"] in skipped:
+            continue
+        mature = _mature_at(item, cfg)
+        if mature is None and cfg.min_age_days > 0:
+            continue  # ohne Datum keine Reifezeit: nie automatisch
+        if mature is not None and mature > slot:
+            waiting.append(mature)
+            continue
+        return item, "ok", None
+    if waiting:
+        return None, "maturing", min(waiting)
+    return None, "nothing", None
+
+
+def _open_plan_row(db: Session) -> AppUpdate | None:
+    return db.execute(
+        select(AppUpdate)
+        .where(AppUpdate.kind == "plan", AppUpdate.status == "scheduled")
+        .with_for_update()
+    ).scalar_one_or_none()
+
+
+def plan_auto(db: Session, at: datetime) -> list[Event]:
+    """Takt-Schritt: reifes Release für den nächsten Termin einplanen."""
+    cfg = auto_config(db)
+    if not cfg.enabled or active_row(db) is not None or request_pending():
+        return []
+    rel = load_releases()
+    if rel is None:
+        return []
+    slot = next_slot(cfg, at)
+    if slot is None:
+        return []
+    item, _reason, _mature = auto_candidate(db, rel, cfg, slot)
+    if item is None:
+        return []
+    row_uuid = uuid_mod.uuid4()
+    row = AppUpdate(
+        uuid=row_uuid,
+        request_id=str(row_uuid),
+        kind="plan",
+        target_version=item["tag"],
+        from_version=rel.current,
+        requested_by_user_id=None,
+        requested_at=at,
+        scheduled_for=slot,
+        status="scheduled",
+        updated_at=at,
+    )
+    db.add(row)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        return []
+    _audit(db, "update.requested", row, extra={"when": "at", "via": "zeitplan"})
+    _audit(db, "update.scheduled", row,
+           extra={"scheduled_for": slot.isoformat(), "via": "zeitplan"})
+    db.commit()
+    return [Event("scheduled", row.id)]
+
+
+def _plan_banners(db: Session, at: datetime) -> None:
+    """Banner automatisch geplanter Updates ab 24 Stunden vor dem Termin setzen."""
+    rows = db.execute(
+        select(AppUpdate)
+        .where(
+            AppUpdate.kind == "plan",
+            AppUpdate.status == "scheduled",
+            AppUpdate.banner_text.is_(None),
+            AppUpdate.scheduled_for <= at + AUTO_BANNER_LEAD,
+        )
+        .with_for_update(skip_locked=True)
+    ).scalars().all()
+    for row in rows:
+        _set_banner(db, row, None)
+        row.updated_at = at
+        db.commit()
+
+
+def _withdraw_plan(db: Session, message: str, *, actor_user_id: int | None, request=None) -> list[Event]:
+    """Offenen Zeitplan-Auftrag zurücknehmen, ohne die Version zu überspringen."""
+    row = _open_plan_row(db)
+    if row is None:
+        return []
+    row.status = "cancelled"
+    row.host_message = message
+    row.finished_at = now()
+    row.updated_at = now()
+    _clear_banner(db, row)
+    _audit(db, "update.cancelled", row, actor_user_id=actor_user_id, request=request,
+           extra={"reason": "disabled" if message == PLAN_DISABLED else "rescheduled"})
+    return [Event("result", row.id)]
+
+
+def save_auto(db: Session, cfg: AutoConfig, *, actor_user_id: int, request=None) -> list[Event]:
+    """Zeitplan speichern (ohne Commit). Ein offener Zeitplan-Auftrag wird bei
+    jeder Änderung zurückgenommen; der nächste Takt plant neu."""
+    old = auto_config(db)
+    settings_repo.set_value(db, "auto_update_enabled", cfg.enabled, actor_user_id=actor_user_id)
+    settings_repo.set_value(db, "auto_update_days", list(cfg.days), actor_user_id=actor_user_id)
+    settings_repo.set_value(db, "auto_update_time", cfg.time, actor_user_id=actor_user_id)
+    settings_repo.set_value(db, "auto_update_scope", cfg.scope, actor_user_id=actor_user_id)
+    settings_repo.set_value(
+        db, "auto_update_min_age_days", cfg.min_age_days, actor_user_id=actor_user_id
+    )
+    audit.write(
+        db,
+        action="updates.auto.updated",
+        actor_user_id=actor_user_id,
+        target_type="app_settings",
+        target_id=None,
+        payload={"old": old.as_dict(), "new": cfg.as_dict()},
+        request=request,
+    )
+    if old == cfg:
+        return []
+    message = PLAN_DISABLED if not cfg.enabled else PLAN_RESCHEDULED
+    return _withdraw_plan(db, message, actor_user_id=actor_user_id, request=request)
+
+
+def auto_overview(db: Session, rel: Releases | None, at: datetime) -> dict:
+    """Block ``auto`` für ``GET /api/v1/admin/updates``."""
+    cfg = auto_config(db)
+    out: dict[str, Any] = {
+        **cfg.as_dict(),
+        "available": rel is not None,
+        "next_slot": None,
+        "next_target": None,
+        "waiting": "disabled" if not cfg.enabled else None,
+        "mature_at": None,
+        "skipped": sorted(skipped_tags(db).values(), key=lambda x: x["at"], reverse=True)[:10],
+    }
+    if rel is None:
+        out["waiting"] = "updater_missing"
+        return out
+    slot = next_slot(cfg, at)
+    out["next_slot"] = slot
+    if not cfg.enabled or slot is None:
+        return out
+    item, reason, mature = auto_candidate(db, rel, cfg, slot)
+    out["next_target"] = item["tag"] if item else None
+    out["waiting"] = None if item else reason
+    out["mature_at"] = mature
+    return out
+
+
 # --- Tick ---------------------------------------------------------------------
 
 
@@ -563,6 +879,7 @@ def _dispatch_due(db: Session, at: datetime) -> list[Event]:
         if at - row.scheduled_for > CATCH_UP:
             row.status = "cancelled"
             row.host_message = (
+                PLAN_MISSED if row.kind == "plan" else
                 "Nicht gestartet: Der Termin lag mehr als 30 Minuten zurück "
                 "(App oder Update-Dienst war nicht erreichbar). Bitte neu planen."
             )
@@ -697,6 +1014,8 @@ def run_once(db: Session, at: datetime | None = None) -> list[Event]:
     at = at or now()
     events = sync_status(db)
     events += _expire_stale(db, at)
+    events += plan_auto(db, at)
+    _plan_banners(db, at)
     events += _dispatch_due(db, at)
     # Übersprungene Zeilen (Dienst belegt) nicht gesperrt lassen.
     db.commit()
@@ -773,7 +1092,10 @@ def render_mail(db: Session, row: AppUpdate, kind: str) -> tuple[str, str, str]:
         subject = f"{app_name}: Update auf {version} {RESULT_SUBJECTS.get(row.status, row.status)}"
     requester = _display_name(db.get(User, row.requested_by_user_id)) if row.requested_by_user_id else None
     facts: list[tuple[str, str]] = [
-        ("Ausgelöst von", requester or ("Update-Dienst (automatisch)" if row.kind == "auto" else "–")),
+        ("Ausgelöst von", requester or {
+            "auto": "Update-Dienst (automatisch)",
+            "plan": "Zeitplan (automatisch)",
+        }.get(row.kind, "–")),
         ("Ziel", row.target_version),
         ("Bisher", row.from_version or "–"),
     ]
@@ -898,6 +1220,7 @@ def overview(db: Session, user: User, *, mfa_ready: bool) -> dict:
         "mfa_ready": mfa_ready,
         "can_update": has_right and mfa_ready,
         "request_pending": request_pending(),
+        "auto": auto_overview(db, rel, now()),
     }
     if rel is not None:
         age = None
