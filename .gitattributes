@@ -1,4 +1,4 @@
-# EOL-Normalisierung — Std 9.x, Cross-Platform-Konsistenz.
+# EOL-Normalisierung, damit alle Plattformen dieselben Zeilenenden sehen.
 #
 # Problem ohne diese Datei: Auf Windows-Checkouts mit ``core.autocrlf=true``
 # werden Text-Files mit CRLF ausgecheckt. Der Linux-Container scheitert
