@@ -15,7 +15,7 @@ import os
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-DEV_VERSION = "0.40.1-dev"
+DEV_VERSION = "0.41.1-dev"
 
 
 def _app_version() -> str:
