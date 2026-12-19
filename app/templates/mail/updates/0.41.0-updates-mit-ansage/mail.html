@@ -1,0 +1,51 @@
+{#- Update-Info zu 0.41.0: automatische Updates nach Zeitplan, Hinweis vorher,
+    dazu Fix #4 (Video größer als das Original). Inhalt freigegeben am 2026-12-19.
+    Bild: nachgestellter Ausschnitt mit dem Hinweis-Banner (Beispielwerte). -#}
+{% extends "mail/updates/_rahmen.html" %}
+
+{% macro grund(icon, titel, text) -%}
+<tr><td width="56" valign="top" style="padding:8px 0;"><div style="width:44px;height:44px;line-height:44px;text-align:center;font-size:22px;background:#e7f0ff;border-radius:12px;">{{ icon }}</div></td>
+<td valign="middle" style="{{ F }}padding:8px 0;"><div style="font-weight:700;font-size:15px;color:#0b3d91;">{{ titel }}</div><div style="font-size:14px;line-height:1.45;color:#444;">{{ text }}</div></td></tr>
+{%- endmacro %}
+
+{% macro neu(icon, titel, text) -%}
+<tr><td width="36" valign="top" style="font-size:20px;padding:5px 0;">{{ icon }}</td>
+<td style="{{ F }}font-size:14px;line-height:1.45;color:#333;padding:5px 0;"><b>{{ titel }}</b> – {{ text }}</td></tr>
+{%- endmacro %}
+
+{% block titel %}Updates mit Ansage{% endblock %}
+{% block lead %}Bevor {{ app_name }} ein Update bekommt, siehst du es oben auf jeder Seite. So überrascht dich keine Pause mitten in der Stunde.{% endblock %}
+
+{% block inhalt %}
+<tr><td style="padding:22px 28px 0;"><img src="{{ bild('banner') }}" width="544" alt="Oben in {{ app_name }} steht ein gelber Wartungs-Hinweis: Update am 27.12.2026 um 16:00 Uhr, kurze Unterbrechung." style="display:block;width:100%;height:auto;border:1px solid #dde3ea;border-radius:10px;"></td></tr>
+<tr><td style="padding:6px 28px 0;{{ F }}font-size:12px;color:#888;">So sieht der Hinweis aus (Beispiel, nachgestellt)</td></tr>
+
+<tr><td style="padding:20px 28px 4px;{{ F }}font-size:18px;font-weight:700;color:#222;">Was das für dich heißt</td></tr>
+<tr><td style="padding:0 28px 4px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+{%- if on.auto_update %}
+{{ grund("🗓️", "Feste Zeiten", "Neue Versionen kommen jetzt von selbst, immer zu einer festen Zeit, die eure Schule gewählt hat.") }}
+{{ grund("📣", "Einen Tag vorher Bescheid", "Oben auf jeder Seite steht, wann das Update kommt.") }}
+{%- else %}
+{{ grund("📣", "Vorher Bescheid", "Oben auf jeder Seite steht, wann das nächste Update kommt.") }}
+{%- endif %}
+{{ grund("⏳", "Nur kurz weg", app_name ~ " ist dann ein paar Minuten nicht erreichbar. Deine Seiten und Links bleiben, wie sie sind.") }}
+{{ grund("💾", "Vorher gesichert", "Vor jedem Update wird alles gesichert.") }}
+</table></td></tr>
+
+<tr><td style="padding:18px 28px 0;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f8fd;border-radius:12px;"><tr><td style="padding:16px 18px;{{ F }}font-size:14px;line-height:1.5;color:#333;text-align:center;">
+  <b>Tipp:</b> Steht ein Update an, plane in dieser Zeit keine Aufgabe, für die deine Klasse {{ app_name }} braucht.
+</td></tr></table></td></tr>
+
+<tr><td align="center" style="padding:22px 28px 26px;">
+  <a href="{{ url('/dashboard') }}" data-hs="update-cta" style="display:inline-block;background:#0d6efd;color:#fff;text-decoration:none;{{ F }}font-size:16px;font-weight:700;padding:13px 26px;border-radius:8px;">Zu deinen Seiten →</a>
+</td></tr>
+
+<tr><td style="padding:0 28px;"><div style="border-top:1px solid #eee;"></div></td></tr>
+<tr><td style="padding:16px 28px 4px;{{ F }}font-size:15px;font-weight:700;color:#222;">Außerdem neu</td></tr>
+<tr><td style="padding:0 28px 20px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+{%- if on.video_convert %}
+{{ neu("🎬", "Ehrlicher Video-Hinweis", "Ist ein Video schon sehr klein, sagt der Dialog vorher, dass es beim Umwandeln etwas größer wird.") }}
+{%- endif %}
+{{ neu("🔧", "Kleinere Verbesserungen und Fehlerbehebungen", "im Hintergrund, damit alles rund läuft.") }}
+</table></td></tr>
+{% endblock %}

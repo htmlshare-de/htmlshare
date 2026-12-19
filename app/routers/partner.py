@@ -22,7 +22,7 @@ from ..deps import CurrentUser, require_browser_session
 from ..exceptions import AppError
 from ..models import Page, PageVersion, PartnerApp, PartnerLink, User
 from ..schemas import envelope
-from ..services import audit, group_lock, group_settings, storage
+from ..services import audit, group_lock, group_settings, storage, usage
 from ..services import pages as pages_service
 from ..services import partner_apps as svc
 from ..services import scorm as scorm_service
@@ -289,6 +289,7 @@ async def create_page(
     _write(ctx, db)
     svc.ensure_action(db, ctx, svc.ACTION_CREATE)
     content = await storage.read_upload(file, storage.upload_limit_bytes(db))
+    usage.add("bytes_in", len(content), user_id=ctx.user.id if ctx.user else None)
     filename = file.filename or "paket.zip"
     kind = pages_service.resolve_kind(
         db, requested="scorm", content=content, upload_filename=filename
@@ -356,6 +357,7 @@ async def upload_version(
     ):
         raise _not_found("Seite nicht gefunden.")
     content = await storage.read_upload(file, storage.upload_limit_bytes(db))
+    usage.add("bytes_in", len(content), user_id=ctx.user.id if ctx.user else None)
     if not content:
         raise AppError(400, "FILE_EMPTY", "Datei ist leer.", field="file")
     storage.check_quota(db, ctx.user.id, storage.effective_quota_mb(db, ctx.user), len(content))

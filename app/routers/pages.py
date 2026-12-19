@@ -8,7 +8,7 @@ Public-Stats pro Share) leben unter ``/api/v1/page-shares/{share_id}``.
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
@@ -20,7 +20,6 @@ from ..db import get_db
 from ..deps import CurrentUser, can_see_others, require_feature, require_scope
 from ..exceptions import AppError, NotFound, ValidationError
 from ..models import (
-    AccessLog,
     Folder,
     Page,
     PageShare,
@@ -44,7 +43,7 @@ from ..schemas.import_zip import RelinkRequest, RelinkResult
 from ..schemas.package import ExportRequest
 from ..schemas.page import EmbeddedVideoOut
 from ..schemas.tag import PageTagsIn, TagOut
-from ..services import audit, previews, privacy_check, relink, shares as shares_service, storage
+from ..services import audit, previews, privacy_check, relink, shares as shares_service, storage, usage
 from ..services import permissions as permissions_service
 from ..services import packages as packages_service
 from ..services import pages as pages_service
@@ -336,6 +335,7 @@ async def create_page(
     """
     video_jobs_service.refuse_direct_upload(db, user.user, file.filename)
     content = await storage.read_upload(file, storage.upload_limit_bytes(db))
+    usage.add("bytes_in", len(content), user_id=user.id)
     filename = file.filename or "upload.html"
     upload_kind = pages_service.resolve_kind(
         db, requested=kind, content=content, upload_filename=filename, user=user.user
@@ -615,6 +615,7 @@ async def upload_version(
     page = _load_page(db, user, page_id)
     video_jobs_service.refuse_direct_upload(db, user.user, file.filename)
     content = await storage.read_upload(file, storage.upload_limit_bytes(db))
+    usage.add("bytes_in", len(content), user_id=user.id)
     if not content:
         raise AppError(400, "FILE_EMPTY", "Datei ist leer.", field="file")
     storage.check_quota(db, user.id, storage.effective_quota_mb(db, user.user), len(content))
@@ -756,18 +757,10 @@ def stats(
     days: int = Query(30, ge=1, le=365),
 ):
     page = _load_page(db, user, page_id)
-    since = datetime.now(timezone.utc) - timedelta(days=days)
-    rows = db.execute(
-        select(AccessLog.accessed_at).where(
-            AccessLog.page_id == page.id, AccessLog.accessed_at >= since
-        )
-    ).scalars().all()
-    buckets: dict[str, int] = defaultdict(int)
-    for ts in rows:
-        buckets[ts.date().isoformat()] += 1
+    total, buckets = usage.page_views(db, [page.id], days)
     return envelope(
         StatsOut(
-            total=len(rows),
+            total=total,
             days=days,
             series=[StatsPoint(date=d, count=c) for d, c in sorted(buckets.items())],
         )

@@ -193,6 +193,11 @@ def run_cleanup() -> dict:
         # Audit-Log: Löschfrist (audit_retention_days, 0 = nie)
         deleted_counts.update(audit_service.cleanup(db, now))
 
+        # Statistik: Aufrufe 90 Tage, Stundenzeilen 8 Tage, Tageszeilen 400 Tage
+        from . import usage as usage_service
+
+        deleted_counts.update(usage_service.cleanup(db, now))
+
         db.commit()
         links_service.remove_files(link_uuids)
 

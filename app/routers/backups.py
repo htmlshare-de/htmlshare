@@ -34,7 +34,7 @@ from ..deps import CurrentUser, cookie_only, require_feature
 from ..exceptions import AppError
 from ..schemas import Envelope, envelope
 from ..schemas.backup import BackupApplyIn, BackupEstimateOut, BackupOut, BackupRequestIn
-from ..services import backup_import, backups
+from ..services import backup_import, backups, usage
 
 router = APIRouter(prefix="/api/v1/me/backups", tags=["backups"], dependencies=[Depends(require_feature("feature.backups"))])
 
@@ -141,6 +141,7 @@ async def upload_import(
     row = backup_import.register_upload(db, user, new_uuid, size, request=request)
     db.commit()
     db.refresh(row)
+    usage.add("bytes_in", size, user_id=user.id)
     return envelope(BackupOut.model_validate(row))
 
 

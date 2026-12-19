@@ -92,14 +92,16 @@ def _clean_tables():
             "sessions", "audit_log", "app_settings",
             "signup_codes", "signup_invites", "users", "group_denied_permissions", "groups",
             "oauth_refresh_tokens", "oauth_authorization_codes", "oauth_clients",
-            "partner_links", "partner_apps",
+            "partner_links", "partner_apps", "usage_alerts",
         ]
         conn.execute(text("TRUNCATE TABLE " + ", ".join(names) + " RESTART IDENTITY CASCADE"))
-    from app.services import group_lock, permissions, throttle
+    from app.services import group_lock, permissions, throttle, usage, usage_limits
 
     permissions.invalidate_cache()
     group_lock.invalidate()
     throttle.invalidate()
+    usage.reset()
+    usage_limits.reset()
     yield
 
 

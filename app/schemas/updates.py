@@ -50,7 +50,7 @@ class UpdateOut(BaseModel):
 
     uuid: str
     request_id: str
-    kind: Literal["manual", "auto"]
+    kind: Literal["manual", "plan", "auto"]
     target_version: str
     from_version: str | None = None
     # Name des Auslösers; ``None`` bei nächtlichen Läufen oder gelöschtem Konto.
@@ -66,6 +66,49 @@ class UpdateOut(BaseModel):
     cancellable: bool = False
     # Nur in ``GET /{uuid}``, solange ``status.json`` zu diesem Auftrag gehört.
     log_tail: str | None = None
+
+
+class AutoUpdateIn(BaseModel):
+    """``PUT /api/v1/admin/updates/auto`` — Zeitplan für automatische Updates.
+
+    ``days``: 0 = Montag … 6 = Sonntag. ``time``: Ortszeit ``HH:MM``.
+    ``scope``: ``patch`` = nur Fehlerbehebungen (gleiche erste und zweite
+    Zahl), ``all`` = alle erlaubten Versionen. Geprüft wird in
+    ``services/updates.validate_auto``, damit die Meldungen deutsch sind.
+    """
+
+    enabled: bool = False
+    days: list[int] = Field(default_factory=list, max_length=7)
+    time: str = Field(default="", max_length=5)
+    scope: str = Field(default="patch", max_length=10)
+    min_age_days: int = 2
+    code: str | None = Field(default=None, max_length=20)
+    recovery_code: str | None = Field(default=None, max_length=40)
+
+
+class AutoSkippedOut(BaseModel):
+    tag: str
+    status: str
+    at: datetime | None = None
+
+
+class AutoUpdateOut(BaseModel):
+    """Block ``auto`` in der Übersicht."""
+
+    enabled: bool = False
+    days: list[int] = []
+    time: str = "16:00"
+    scope: str = "patch"
+    min_age_days: int = 2
+    # Update-Dienst eingerichtet?
+    available: bool = False
+    next_slot: datetime | None = None
+    next_target: str | None = None
+    # Warum beim nächsten Termin nichts käme: disabled, updater_missing,
+    # nothing, maturing (dann ``mature_at``), current_unknown.
+    waiting: str | None = None
+    mature_at: datetime | None = None
+    skipped: list[AutoSkippedOut] = []
 
 
 class UpdatesOverviewOut(BaseModel):
@@ -91,3 +134,4 @@ class UpdatesOverviewOut(BaseModel):
     # Liegt schon ein Auftrag im Queue-Verzeichnis, den der Host noch nicht
     # übernommen hat?
     request_pending: bool = False
+    auto: AutoUpdateOut | None = None

@@ -82,6 +82,7 @@ ROUTES: dict[str, str] = {
     "GET /admin/einladungen/{invite_id}/druck": SCOPED,
     "GET /admin/gruppen": SCOPED,
     "GET /admin/meldungen": SCOPED,
+    "GET /admin/statistik": SCOPED,
     "GET /admin/partner": SCOPED,            # prüfen: Partner-Apps global, Verknüpfungen je Gruppe
     "GET /admin/wartung": SCOPED,            # prüfen: Banner global, Rundmail je Gruppe
     "GET /admin/settings": GLOBAL,
@@ -379,6 +380,8 @@ MODELS: dict[str, tuple[str, str | None, str | None]] = {
     "mail_usage": (GROUP, "group_id", "groups"),
     "share_reports": (GROUP, "group_id", "groups"),
     "throttle_events": (GROUP, "group_id", "groups"),
+    "usage_daily": (GROUP, "group_id", "groups"),   # Statistik, dazu user_id und page_id
+    "usage_hourly": (GROUP, "group_id", "groups"),
     # direkt am Konto
     "pages": (OWNER, "user_id", "users"),
     "folders": (OWNER, "user_id", "users"),
@@ -413,6 +416,7 @@ MODELS: dict[str, tuple[str, str | None, str | None]] = {
     "groups": (INSTANCE, None, None),
     "app_settings": (INSTANCE, None, None),
     "app_updates": (INSTANCE, None, None),
+    "usage_alerts": (INSTANCE, None, None),          # nur intern: welche Warnung schon raus ist
     "role_scopes": (INSTANCE, None, None),           # Rechte-Matrix
     "partner_apps": (INSTANCE, None, None),          # Zuordnung je Konto: partner_links
     "oauth_clients": (INSTANCE, None, None),         # prüfen: Dynamic Client Registration für alle Gruppen

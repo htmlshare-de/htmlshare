@@ -1007,6 +1007,18 @@ def admin_reports(
     )
 
 
+@router.get("/admin/statistik", response_class=HTMLResponse)
+def admin_statistics(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser, Depends(require_permission("admin.statistics"))],
+):
+    """Statistik: Last und Traffic je Instanz, Gruppe und Konto."""
+    return templates.TemplateResponse(
+        "admin/statistics.html", {**_ctx(request, db, user.user), "user": user.user}
+    )
+
+
 @router.get("/admin/audit", response_class=HTMLResponse)
 def admin_audit(
     request: Request,

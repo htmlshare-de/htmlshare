@@ -25,6 +25,7 @@ Welche Punkte du im Menü **Admin** siehst, hängt von deinen Rechten ab. Sind [
 | **Gruppen** (nur Superadmin) | Mehrere Schulen oder Kurse auf einer Instanz, Regeln je Gruppe | [Gruppen](gruppen.md) |
 | **Einladungscodes** | Codes, mit denen sich Personen selbst ein Konto anlegen | [Einladungscodes](einladungscodes.md) |
 | **Berechtigungen** | Was Admins und Lehrkräfte dürfen, Standardmodus | [Rollen und Rechte](rollen-und-rechte.md) |
+| **Statistik** | Aufrufe, Traffic, Uploads und Last je Gruppe und Konto | [Statistik](statistik.md) |
 | **Audit-Log** | Wer hat wann was getan | [Audit-Log](audit-log.md) |
 | **Einstellungen** | Name, Icon, Speicher, Fristen, Registrierung, Impressum | [Konfiguration](konfiguration.md) |
 | **System** (nur Superadmin) | Mail, Zwei-Faktor, Schalter der Funktionen, API-Tokens | [Konfiguration](konfiguration.md) |
@@ -52,6 +53,7 @@ Welche Punkte du im Menü **Admin** siehst, hängt von deinen Rechten ab. Sind [
 - [Nutzungsbedingungen](nutzungsbedingungen.md)
 - [Wartung und Banner](wartung.md)
 - [Meldungen bearbeiten](meldungen.md): gemeldete Freigaben ansehen, abweisen oder sperren
+- [Statistik](statistik.md): Last und Traffic sehen, Traffic-Grenze setzen
 - [Audit-Log](audit-log.md)
 - [Partner-Apps](partner-apps.md)
 

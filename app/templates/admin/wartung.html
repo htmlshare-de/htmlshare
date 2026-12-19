@@ -68,6 +68,7 @@
                 <span class="text-muted small" x-show="info.active.requested_by">
                   · von <span x-text="info.active.requested_by"></span>
                 </span>
+                <span class="text-muted small" x-show="info.active.kind === 'plan'">· nach Zeitplan</span>
               </p>
               <p class="small mb-1" x-show="info.active.host_step">
                 Schritt: <span x-text="info.active.host_step"></span>
@@ -151,6 +152,76 @@
               </li>
             </template>
           </ul>
+
+          <!-- Automatische Updates (Zeitplan, services/updates.plan_auto) -->
+          <template x-if="info.auto">
+            <div class="border rounded p-3 mb-3" data-hs="updates-auto">
+              <h3 class="h6 mb-2"><i class="bi bi-calendar-check"></i> Automatische Updates</h3>
+              <p class="small mb-2" data-hs="updates-auto-state" x-text="autoStateText()"></p>
+              <ul class="small text-muted mb-2" x-show="info.auto.skipped.length" data-hs="updates-auto-skipped">
+                <template x-for="sk in info.auto.skipped" :key="sk.tag">
+                  <li x-text="sk.tag + ' wird nicht automatisch eingespielt (' + statusLabel(sk.status).toLowerCase() + ' am ' + fmt(sk.at) + '). Per Knopf oben geht es weiter.'"></li>
+                </template>
+              </ul>
+              <button class="btn btn-outline-primary btn-sm" type="button" x-show="info.has_update_right && !auto"
+                      :disabled="!info.mfa_ready" @click="openAuto()">
+                <i class="bi bi-pencil"></i> Zeitplan ändern …
+              </button>
+              <template x-if="auto">
+                <div data-hs="updates-auto-form">
+                  <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="auto-on" x-model="auto.enabled">
+                    <label class="form-check-label" for="auto-on">Updates automatisch einspielen</label>
+                  </div>
+                  <div class="mb-2">
+                    <div class="small mb-1">An diesen Tagen</div>
+                    <template x-for="(name, i) in DAYS" :key="i">
+                      <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="checkbox" :id="'auto-day-' + i" :value="i"
+                               :checked="auto.days.includes(i)" @change="toggleDay(i)">
+                        <label class="form-check-label small" :for="'auto-day-' + i" x-text="name"></label>
+                      </div>
+                    </template>
+                  </div>
+                  <div class="row g-2 mb-2" style="max-width: 560px;">
+                    <div class="col-sm-4">
+                      <label class="form-label small mb-0" for="auto-time">Uhrzeit (Ortszeit)</label>
+                      <input type="time" class="form-control form-control-sm" id="auto-time" x-model="auto.time">
+                    </div>
+                    <div class="col-sm-8">
+                      <label class="form-label small mb-0" for="auto-scope">Was</label>
+                      <select class="form-select form-select-sm" id="auto-scope" x-model="auto.scope">
+                        <option value="patch">Nur Fehlerbehebungen (z. B. 0.40.0 → 0.40.1)</option>
+                        <option value="all">Alle neuen Versionen</option>
+                      </select>
+                    </div>
+                    <div class="col-sm-4">
+                      <label class="form-label small mb-0" for="auto-age">Reifezeit (Tage)</label>
+                      <input type="number" class="form-control form-control-sm" id="auto-age" min="0" max="30"
+                             x-model.number="auto.min_age_days">
+                    </div>
+                    <div class="col-sm-8 small text-muted align-self-end">
+                      So lange nach dem Erscheinen wartet das Update mindestens. In der Zeit läuft es schon anderswo.
+                    </div>
+                  </div>
+                  <p class="small text-muted mb-2">
+                    Vor jedem Update gibt es eine Mail an alle Superadmins, ab 24 Stunden vorher ein Banner.
+                    Die App ist beim Update ein paar Minuten nicht erreichbar.
+                  </p>
+                  <div class="mb-2" style="max-width: 280px;">
+                    <label class="form-label small mb-0" for="auto-code">Code aus der Authenticator-App</label>
+                    <input type="text" class="form-control form-control-sm" id="auto-code" x-model="auto.code"
+                           inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456">
+                  </div>
+                  <div class="alert alert-danger py-2 small" x-show="autoError" x-text="autoError"></div>
+                  <div class="d-flex gap-2">
+                    <button class="btn btn-primary btn-sm" type="button" :disabled="busy" @click="saveAuto()">Speichern</button>
+                    <button class="btn btn-outline-secondary btn-sm" type="button" @click="auto = null">Abbrechen</button>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </template>
         </div>
       </template>
 
@@ -169,7 +240,7 @@
                     <td x-text="fmt(h.requested_at)"></td>
                     <td x-text="h.target_version"></td>
                     <td x-text="h.from_version || '–'"></td>
-                    <td x-text="h.requested_by || (h.kind === 'auto' ? 'automatisch' : '–')"></td>
+                    <td x-text="h.requested_by || (h.kind === 'auto' ? 'automatisch' : (h.kind === 'plan' ? 'Zeitplan' : '–'))"></td>
                     <td><span class="badge" :class="badgeClass(h.status)" x-text="statusLabel(h.status)"></span></td>
                     <td x-text="h.host_message || ''"></td>
                   </tr>
@@ -486,6 +557,8 @@ function updatesCard() {
   return {
     info: null, error: '', busy: false, openNotes: null,
     dialog: null, dialogError: '',
+    auto: null, autoError: '',
+    DAYS: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
     timer: null, restarting: false, logTail: '',
 
     plain(tag) { return tag ? String(tag).replace(/^v/, '') : ''; },
@@ -561,9 +634,63 @@ function updatesCard() {
       }
     },
 
+    // Zeile zum Zeitplan unter „Automatische Updates“.
+    autoStateText() {
+      const au = this.info && this.info.auto;
+      if (!au) return '';
+      if (au.waiting === 'updater_missing') return 'Geht erst mit eingerichtetem Update-Dienst.';
+      if (!au.enabled) return 'Aus. Updates kommen nur per Knopf.';
+      const days = au.days.length === 7 ? 'täglich' : au.days.map(i => this.DAYS[i]).join(', ');
+      const what = au.scope === 'patch' ? 'nur Fehlerbehebungen' : 'alle neuen Versionen';
+      let line = 'An: ' + days + ' um ' + au.time + ' Uhr, ' + what + ', Reifezeit ' + au.min_age_days
+        + (au.min_age_days === 1 ? ' Tag. ' : ' Tage. ');
+      if (au.next_target) line += 'Nächstes Update: ' + au.next_target + ' am ' + this.fmt(au.next_slot) + '.';
+      else if (au.waiting === 'maturing') line += 'Ein neues Release reift bis ' + this.fmt(au.mature_at) + '.';
+      else if (au.waiting === 'current_unknown') line += 'Laufende Version unbekannt, deshalb nichts geplant.';
+      else line += 'Zurzeit nichts Neues.';
+      return line;
+    },
+
+    openAuto() {
+      const au = this.info.auto;
+      this.autoError = '';
+      this.auto = {
+        enabled: !!au.enabled, days: [...au.days], time: au.time, scope: au.scope,
+        min_age_days: au.min_age_days, code: '',
+      };
+    },
+
+    toggleDay(i) {
+      const d = this.auto.days;
+      this.auto.days = d.includes(i) ? d.filter(x => x !== i) : [...d, i].sort();
+    },
+
+    async saveAuto() {
+      if (!this.auto) return;
+      this.busy = true; this.autoError = '';
+      const body = { ...this.auto, code: (this.auto.code || '').replace(/\s/g, '') };
+      try {
+        const r = await HS.fetch('/api/v1/admin/updates/auto', { method: 'PUT', json: body });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          this.autoError = (j.error && j.error.message) || 'Der Zeitplan konnte nicht gespeichert werden.';
+          return;
+        }
+        this.auto = null;
+        await this.load();
+      } catch (e) {
+        this.autoError = 'Der Zeitplan konnte nicht gespeichert werden.';
+      } finally {
+        this.busy = false;
+      }
+    },
+
     async cancelActive() {
       const a = this.info && this.info.active;
-      if (!a || !confirm('Geplantes Update auf ' + a.target_version + ' abbrechen?')) return;
+      const question = a && a.kind === 'plan'
+        ? 'Automatisch geplantes Update auf ' + a.target_version + ' abbrechen? Diese Version wird dann nicht mehr automatisch eingespielt; per Knopf geht sie weiter.'
+        : 'Geplantes Update auf ' + (a && a.target_version) + ' abbrechen?';
+      if (!a || !confirm(question)) return;
       this.busy = true; this.error = '';
       try {
         const r = await HS.fetch('/api/v1/admin/updates/' + a.uuid, { method: 'DELETE' });

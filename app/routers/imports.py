@@ -24,7 +24,7 @@ from ..deps import CurrentUser, require_feature, require_scope
 from ..exceptions import AppError
 from ..schemas import Envelope, envelope
 from ..schemas.import_zip import ImportSummary
-from ..services import import_zip as import_service, packages
+from ..services import import_zip as import_service, packages, usage
 
 router = APIRouter(prefix="/api/v1/imports", tags=["imports"], dependencies=[Depends(require_feature("feature.export_import"))])
 
@@ -43,6 +43,7 @@ async def import_zip(
         raise AppError(415, "FILE_TYPE_NOT_ALLOWED", "Es wird eine ZIP-Datei erwartet.", field="file")
 
     content = await file.read()
+    usage.add("bytes_in", len(content), user_id=user.id)
     if not content:
         raise AppError(400, "FILE_EMPTY", "Datei ist leer.", field="file")
 

@@ -951,6 +951,10 @@ SCOPED = {
     # Gruppe ohne Adressen (test_throttle_log.py).
     "/api/v1/admin/throttle/events",
     "/api/v1/admin/throttle/reset",
+    # Statistik: Admin die eigene Gruppe, Superadmin Instanz oder eine Gruppe
+    # (test_usage_report.py, isolation/test_isolation_matrix.py).
+    "/api/v1/admin/statistics",
+    "/api/v1/admin/statistics/users/{uid}",
 }
 
 # Bewusst instanzweit (ADR 0010 Punkt 2): Einstellungen, Nutzungsbedingungen,

@@ -97,8 +97,11 @@ prüft regelmäßig auf neue Versionen und ruft dasselbe `scripts/deploy.sh` auf
 sudo sh deploy/updater/install.sh htmlshare /opt/htmlshare --channel stable
 ```
 
-Mit `--auto` spielt er neue Versionen selbst ein, mit `--admin-mail` meldet er
-das Ergebnis per Mail. Alle Schalter und die Schritte danach beschreibt die
+Wann neue Versionen von selbst kommen, stellt ein Superadmin im Admin-Bereich
+ein (Admin → Wartung, „Automatische Updates“: Wochentage, Uhrzeit, nur
+Fehlerbehebungen oder alle, Reifezeit). Der ältere Schalter `--auto` holt
+dagegen jede Nacht um 03:00 die neueste erlaubte Version; beides zusammen
+nicht einschalten. Mit `--admin-mail` meldet der Dienst das Ergebnis per Mail. Alle Schalter und die Schritte danach beschreibt die
 Hilfe [`../hilfe/admin/backup-und-update.md`](../hilfe/admin/backup-und-update.md),
 Abschnitte „Update-Dienst einrichten“ und „Updates aus dem Admin-Bereich“.
 

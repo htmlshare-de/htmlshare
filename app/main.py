@@ -49,6 +49,7 @@ mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("font/woff2", ".woff2")
 
 from .config import get_settings
+from .services.usage import UsageMiddleware
 from .middleware import (
     CSRF_EXEMPT_PATTERNS,
     DoubleSubmitCSRFMiddleware,
@@ -62,6 +63,7 @@ from .version import APP_VERSION
 from .routers import (
     admin as admin_router,
     admin_groups as admin_groups_router,
+    admin_statistics as admin_statistics_router,
     admin_reports as admin_reports_router,
     admin_throttle as admin_throttle_router,
     admin_partner as admin_partner_router,
@@ -235,6 +237,26 @@ async def lifespan(_app: FastAPI):
             coalesce=True,
             next_run_time=_dt.now(_LOCAL_TZ),
         )
+        # Statistik: Zähler jede Minute schreiben (services/usage.py),
+        # Speicherstand je Konto täglich um 03:30.
+        from .services import usage as usage_service
+
+        scheduler.add_job(
+            usage_service.tick,
+            trigger=IntervalTrigger(minutes=1),
+            id="usage_tick",
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+        )
+        scheduler.add_job(
+            usage_service.storage_tick,
+            trigger=CronTrigger(hour=3, minute=30),
+            id="usage_storage",
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+        )
         # Zugriffsgrenzen: vorgemerkte Treffer alle 30
         # Sekunden ins Protokoll schreiben; täglich 07:05 die Mail an die
         # Superadmins, wenn es Treffer gab und der Schalter an ist.
@@ -281,6 +303,10 @@ async def lifespan(_app: FastAPI):
     finally:
         if _scheduler_enabled() and scheduler.running:
             scheduler.shutdown(wait=False)
+        if _scheduler_enabled():
+            from .services import usage as usage_service
+
+            usage_service.shutdown()
 
 
 app = FastAPI(
@@ -378,6 +404,8 @@ app.add_middleware(DoubleSubmitCSRFMiddleware, exempt_patterns=CSRF_EXEMPT_PATTE
 app.add_middleware(McpAliasMiddleware)
 app.add_middleware(HostDispatchMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
+# Ganz außen: zählt die gesendeten Bytes markierter Antworten (services/usage.py).
+app.add_middleware(UsageMiddleware)
 
 
 # --- Router --------------------------------------------------------------
@@ -421,6 +449,7 @@ app.include_router(github_router.webhook_router)
 app.include_router(admin_router.router)
 app.include_router(admin_partner_router.router)
 app.include_router(admin_groups_router.router)
+app.include_router(admin_statistics_router.router)
 app.include_router(admin_throttle_router.router)
 app.include_router(admin_reports_router.router)
 app.include_router(reports_public_router.router)

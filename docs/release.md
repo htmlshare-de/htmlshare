@@ -179,7 +179,8 @@ Units (Vorlagen mit dem Instanznamen): `htmlshare-updater@<i>.path` startet
 `htmlshare-updater@<i>.service`, sobald ein Auftrag liegt;
 `htmlshare-updater-refresh@<i>.timer` aktualisiert stündlich die Liste;
 `htmlshare-updater-auto@<i>.timer` holt um 03:00 (Europe/Berlin) die neueste
-erlaubte Version, nur wenn `AUTO_UPDATE=1` (gedacht für eine Test-Instanz).
+erlaubte Version, nur wenn `AUTO_UPDATE=1`. Ersetzt durch den Zeitplan im
+Admin-Bereich (siehe unten); beides zusammen nicht einschalten.
 Scheitert ein Update, schickt der Host selbst eine Mail (`ADMIN_MAIL`,
 `MAIL_FROM`, `SMTP_URL` in der Konfiguration), weil die App dann vielleicht
 nicht läuft.
@@ -220,6 +221,14 @@ sich bis zum Start abbrechen. Während des Updates ist die App kurz weg; die
 Karte wartet und lädt neu, sobald die neue Version antwortet. Scheitert das
 Update, steht in der Karte, ob automatisch zurückgerollt wurde oder ob die
 Sicherung nötig ist (Pfad dort und in der Mail des Hosts).
+
+Zeitplan („Automatische Updates“ in derselben Karte, `PUT
+/api/v1/admin/updates/auto`, frischer TOTP-Code): Wochentage, Uhrzeit
+(Ortszeit, Vorgabe 16:00), Umfang `patch` (gleiche erste und zweite Zahl, keine
+Vorabversion) oder `all`, Reifezeit in Tagen (Vorgabe 2, gemessen am Datum des
+Tags). Der Takt der App legt für den nächsten Termin einen geplanten Auftrag
+(`kind=plan`) an; Banner erst 24 Stunden vorher. Gescheiterte oder von Hand
+abgebrochene Versionen plant er nicht noch einmal. Der Host bleibt unverändert.
 
 ## Test-Instanz
 

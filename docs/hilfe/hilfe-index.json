@@ -20,6 +20,7 @@
     "/admin/partner": "partner-apps",
     "/admin/permissions": "rollen-und-rechte",
     "/admin/settings": "konfiguration",
+    "/admin/statistik": "statistik",
     "/admin/system": "konfiguration",
     "/admin/users": "benutzer",
     "/admin/wartung": "wartung",
