@@ -135,7 +135,7 @@ Dabei gilt:
 
 In der Liste der Gruppen zeigt die Spalte **Regeln**, wie viele eigene Einstellungen eine Gruppe hat. Jede Änderung steht im [Audit-Log](audit-log.md) unter `group.settings_updated`.
 
-Im Abschnitt „Zugriffsgrenzen“ der Einstellungen stehen neben dem Schulnetz die drei Budgets je Konto (Änderungen, Uploads, Sendungen) und die Tagesgrenze für Mails der Gruppe. Die Liste der Gruppen zeigt in der Spalte **Regeln**, wie viele Mails heute an die Konten der Gruppe gingen. Mit einem eigenen Wert bekommt eine Gruppe mehr oder weniger Spielraum als die Instanz. Was die Budgets zählen, steht unter [Konfiguration](konfiguration.md).
+Im Abschnitt „Zugriffsgrenzen“ der Einstellungen stehen neben dem Schulnetz die drei Budgets je Konto (Änderungen, Uploads, Sendungen), die Tagesgrenze für Mails der Gruppe und die Traffic-Grenze je Monat (siehe [Statistik](statistik.md)). Die Liste der Gruppen zeigt in der Spalte **Regeln**, wie viele Mails heute an die Konten der Gruppe gingen. Mit einem eigenen Wert bekommt eine Gruppe mehr oder weniger Spielraum als die Instanz. Was die Budgets zählen, steht unter [Konfiguration](konfiguration.md).
 
 ## Anmeldung über IServ je Gruppe
 
