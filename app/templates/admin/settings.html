@@ -1388,6 +1388,33 @@
         Zugriffsgrenzen). Superadmins sind von der Grenze je Gruppe ausgenommen, nicht von der
         der Instanz.
       </div>
+      <h3 class="h6 mt-4">Traffic je Monat</h3>
+      <p class="small text-muted">
+        Gezählt werden die Bytes, die Seiten auf der Seiten-Adresse ausliefern, je Kalendermonat.
+        Bei 80 % und bei 100 % geht einmal im Monat eine Mail an die Admins der Gruppe und an die
+        Superadmins. Die Zahlen stehen unter Statistik.
+      </p>
+      <div class="row g-2">
+        <template x-for="l in trafficFields" :key="l.key">
+          <div class="col-md-6">
+            <label class="form-label small" :for="'lim-' + l.key">
+              <span x-text="l.label"></span> <span class="text-muted" x-text="'(' + l.low + '–' + l.high + ', 0 = keine Grenze)'"></span>
+            </label>
+            <input type="number" class="form-control" :id="'lim-' + l.key" :min="l.low" :max="l.high"
+                   x-model.number="form[l.key]" :disabled="!canEdit(l.key)" :data-hs="'limit-' + l.key">
+          </div>
+        </template>
+      </div>
+      <div class="form-check form-switch mt-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="trafficBlock"
+               data-hs="limit-traffic_block_enabled" x-model="form.traffic_block_enabled"
+               :disabled="!canEdit('traffic_block_enabled')">
+        <label class="form-check-label" for="trafficBlock">An der Grenze bremsen: Seiten zeigen bis Monatsende einen Hinweis</label>
+      </div>
+      <div class="form-text">
+        Aus heißt nur warnen. Beide Zahlen und der Schalter lassen sich je Gruppe überschreiben
+        (Gruppen → Einstellungen → Zugriffsgrenzen).
+      </div>
       <h3 class="h6 mt-4">Beobachten und Benachrichtigen</h3>
       <div class="form-check form-switch">
         <input class="form-check-input" type="checkbox" role="switch" id="limitsObserve"
@@ -1559,6 +1586,7 @@ function adminSettings() {
       budget_writes: 1500, budget_uploads: 300, budget_transfers: 30, budget_links: 60, budget_group_factor: 20,
       budgets_observe_only: true,
       mail_max_per_day: 5000, mail_max_per_day_group: 1000, mails_today: 0,
+      traffic_month_mb_user: 0, traffic_month_mb_group: 0, traffic_block_enabled: false,
       editable: [], features: {},
     },
     // Wie ``LIMITS`` in services/throttle.py; ein Test hält beide gleich.
@@ -1607,6 +1635,11 @@ function adminSettings() {
       { key: 'mail_max_per_day', label: 'Mails je Tag, ganze Instanz', low: 0, high: 100000 },
       { key: 'mail_max_per_day_group', label: 'Mails je Tag, je Gruppe', low: 0, high: 100000 },
     ],
+    // Wie ``LIMITS`` in services/usage_limits.py; ein Test hält beide gleich.
+    trafficFields: [
+      { key: 'traffic_month_mb_user', label: 'Traffic je Konto und Monat (MB)', low: 0, high: 10000000 },
+      { key: 'traffic_month_mb_group', label: 'Traffic je Gruppe und Monat (MB)', low: 0, high: 100000000 },
+    ],
     // Der Verlauf hat eine Adresse als Schulnetz eingetragen: nur dieses Feld
     // nachladen, damit ungespeicherte Eingaben in der Maske bleiben.
     async reloadNetworks() {
@@ -1623,7 +1656,9 @@ function adminSettings() {
       for (const l of this.limitFields) payload[l.key] = this.form[l.key];
       for (const l of this.budgetFields) payload[l.key] = this.form[l.key];
       for (const l of this.mailFields) payload[l.key] = this.form[l.key];
+      for (const l of this.trafficFields) payload[l.key] = this.form[l.key];
       payload.budgets_observe_only = !!this.form.budgets_observe_only;
+      payload.traffic_block_enabled = !!this.form.traffic_block_enabled;
       return this.save(payload);
     },
     isSuperadmin: {{ 'true' if user.role == 'superadmin' else 'false' }},

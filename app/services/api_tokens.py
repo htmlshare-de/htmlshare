@@ -119,6 +119,9 @@ def increment_use(db: Session, token: ApiToken) -> None:
         .values(use_count=ApiToken.use_count + 1, last_used_at=now)
     )
     db.refresh(token)
+    from . import usage  # spät: usage importiert Modelle
+
+    usage.add("api_requests", 1, user_id=token.user_id)
 
 
 def lookup_active(db: Session, plaintext: str) -> ApiToken | None:

@@ -257,6 +257,14 @@ DEFAULTS: dict[str, Any] = {
     # Kalendertag, 0 = keine Grenze.
     "mail_max_per_day": 5000,
     "mail_max_per_day_group": 1000,
+    # Traffic-Grenze (services/usage_limits.py): MB je Kalendermonat,
+    # 0 = keine Grenze; Bremse nur mit dem Schalter.
+    "traffic_month_mb_user": 0,
+    "traffic_month_mb_group": 0,
+    "traffic_block_enabled": False,
+    # Statistik (services/usage.py): erster Tag, ab dem access_log vollständig
+    # ist. Setzt nur das Aufräumen; nicht in der Maske.
+    "access_log_complete_from": "",
 }
 
 

@@ -994,6 +994,10 @@ SETTING_OWNER: dict[str, str] = {
     # Tagesgrenze für Mails (services/mail_limits.py)
     "mail_max_per_day": _SYSTEM,
     "mail_max_per_day_group": _SYSTEM,
+    # Traffic-Grenze (services/usage_limits.py)
+    "traffic_month_mb_user": _SYSTEM,
+    "traffic_month_mb_group": _SYSTEM,
+    "traffic_block_enabled": _SYSTEM,
 }
 
 # Nur-Lese-Felder aus ``AppSettingsOut``, die kein Update-Feld sind.

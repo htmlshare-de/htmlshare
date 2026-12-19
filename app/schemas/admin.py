@@ -219,6 +219,10 @@ class AppSettingsOut(BaseModel):
     # --- Tagesgrenze für Mails (services/mail_limits.py), 0 = keine ---
     mail_max_per_day: int = 5000
     mail_max_per_day_group: int = 1000
+    # --- Traffic-Grenze (services/usage_limits.py), 0 = keine ---
+    traffic_month_mb_user: int = 0
+    traffic_month_mb_group: int = 0
+    traffic_block_enabled: bool = False
     # Nur lesend: Instanz-Schalter (für Admins, die sie nicht ändern dürfen)
     # und die Felder, die das aufrufende Konto ändern darf.
     features: dict[str, bool] = {}
@@ -350,6 +354,9 @@ class AppSettingsUpdate(BaseModel):
     budgets_observe_only: bool | None = None
     mail_max_per_day: int | None = None
     mail_max_per_day_group: int | None = None
+    traffic_month_mb_user: int | None = None
+    traffic_month_mb_group: int | None = None
+    traffic_block_enabled: bool | None = None
     # Kein Setting: bestätigt eine neue App-Subdomain, die nicht der Host
     # ist, unter dem das Admin-UI gerade aufgerufen wird.
     confirm_host_mismatch: bool | None = None

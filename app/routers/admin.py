@@ -81,6 +81,7 @@ from ..schemas.setup import MailTestResult
 from ..services import (
     account_expiry,
     throttle,
+    usage_limits,
     api_tokens as api_tokens_service,
     audit,
     backups as backups_service,
@@ -1525,6 +1526,7 @@ def get_settings_view(
             admin_api_enabled=bool(settings_repo.get_scalar(db, "admin_api_enabled")),
             admin_token_max_days=permissions_service.admin_token_max_days(db),
             **throttle.values(db),
+            **usage_limits.values(db),
         )
     ).model_dump()
     # Nur Felder, die das Konto ändern darf; Instanz-Schalter
@@ -1851,6 +1853,8 @@ def update_settings(
                 )
         if field in throttle.SETTING_KEYS:
             value = throttle.check_setting(field, value)
+        if field in usage_limits.SETTING_KEYS:
+            value = usage_limits.check_setting(field, value)
         if field in TRANSFER_LIMITS:
             low, high, label = TRANSFER_LIMITS[field]
             if not (low <= int(value) <= high):

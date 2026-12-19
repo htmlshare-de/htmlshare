@@ -564,6 +564,9 @@ async def receive_upload(
         raise
 
     job.original_bytes = size
+    from . import usage
+
+    usage.add("bytes_in", size, user_id=user.id)
     audit.write(
         db, action="video_job.created", actor_user_id=user.id, target_type="video_job",
         target_id=job.id, request=request, group_id=user.group_id,
@@ -897,6 +900,11 @@ def _finish(db: Session, job: VideoJob, size: int | None) -> None:
     job.progress = 100
     job.eta_s = None
     job.finished_at = _now()
+    if job.started_at is not None:
+        from . import usage
+
+        usage.add("video_seconds", int((job.finished_at - job.started_at).total_seconds()),
+                  user_id=job.user_id)
     job.result_page_id = page.id
     job.result_bytes = page.storage_bytes
     _remove_original(job)
