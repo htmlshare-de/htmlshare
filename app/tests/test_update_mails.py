@@ -128,7 +128,9 @@ def test_templates_endpoint(admin, db):
     r = admin.get(f"{API}/templates")
     assert r.status_code == 200, r.text
     ids = [t["id"] for t in r.json()["data"]]
-    assert ids[0] == KI
+    assert KI in ids
+    # Neueste Vorlage zuerst; welche das ist, hängt von der laufenden Version ab.
+    assert ids == sorted(ids, key=lambda i: tuple(int(x) for x in i.split("-")[0].split(".")), reverse=True)
     _set(db, "mcp_enabled", False)
     assert KI not in [t["id"] for t in admin.get(f"{API}/templates").json()["data"]]
 
