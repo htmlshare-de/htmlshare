@@ -16,8 +16,10 @@ from app.models import AuditLog
 from app.services import mail
 from app.services import settings as settings_repo
 from app.services import update_mails
+from app.services import video_jobs
 
 KI = "0.36.0-ki-assistent"
+VIDEO = "0.40.0-videos-umwandeln"
 API = "/api/v1/admin/maintenance/changelog"
 
 
@@ -188,6 +190,84 @@ def test_blocks_use_values_of_the_group(db, completed_setup):
     db.commit()
     assert "Linksammlung" not in update_mails.render(db, KI, "x", None, preview=True).html
     assert "Linksammlung" in update_mails.render(db, KI, "x", g.id, preview=True).html
+
+
+# --- Vorlage 0.40.0: Videos umwandeln ------------------------------------------------
+
+
+def _convert_on(db, monkeypatch):
+    _set(db, "video_enabled", True)
+    _set(db, "video_convert_enabled", True)
+    monkeypatch.setattr(video_jobs, "configured", lambda: True)
+
+
+def _ids(db, group=None):
+    return [t["id"] for t in update_mails.available(db, group)]
+
+
+def test_video_template_only_where_conversion_runs(db, completed_setup, monkeypatch):
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.40.0")
+    assert VIDEO not in _ids(db)
+    _set(db, "video_enabled", True)
+    _set(db, "video_convert_enabled", True)
+    # Schalter an, aber kein Umwandlungsdienst eingerichtet: nicht anbieten.
+    monkeypatch.setattr(video_jobs, "configured", lambda: False)
+    assert VIDEO not in _ids(db)
+    monkeypatch.setattr(video_jobs, "configured", lambda: True)
+    assert VIDEO in _ids(db)
+    # Umwandlung hängt an Videos.
+    _set(db, "video_enabled", False)
+    assert VIDEO not in _ids(db)
+    _set(db, "video_enabled", True)
+    _set(db, "video_convert_enabled", False)
+    assert VIDEO not in _ids(db)
+    _set(db, "video_convert_enabled", True)
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.39.9")
+    assert VIDEO not in _ids(db)
+
+
+def test_video_template_follows_group_switch(db, completed_setup, monkeypatch):
+    from app.models import Group, GroupSetting
+
+    monkeypatch.setattr(video_jobs, "configured", lambda: True)
+    _set(db, "groups_enabled", True)
+    _set(db, "video_enabled", True)
+    _set(db, "video_convert_enabled", False)
+    g = Group(name="Schule B", slug="schule-b")
+    db.add(g)
+    db.commit()
+    db.add(GroupSetting(group_id=g.id, key="video_convert_enabled", value={"v": True}))
+    db.commit()
+    assert VIDEO not in _ids(db)
+    assert VIDEO in _ids(db, g.id)
+
+
+def test_video_template_content(db, completed_setup, monkeypatch):
+    _convert_on(db, monkeypatch)
+    _set(db, "share_host", "share.schule.example")
+    _set(db, "app_name", "Schul-Share")
+    item = next(t for t in update_mails.available(db, None) if t["id"] == VIDEO)
+    assert item["betreff"] == "Neu in Schul-Share: Videos direkt vom iPad hochladen"
+    html = update_mails.render(db, VIDEO, "x", None, preview=True).html
+    assert 'src="data:image/jpeg;base64,' in html
+    assert 'href="https://share.schule.example/dashboard"' in html
+    assert "Warum sich das lohnt" in html and "In drei Schritten zum Video" in html
+    assert "Ort und Gerät bleiben privat" in html
+    assert "Schul-Share ist jetzt quelloffen" in html
+    # Die KI-Zeile nur mit KI-Zugang.
+    assert "Mit dem KI-Assistenten" not in html
+    _mcp_on(db)
+    assert "Mit dem KI-Assistenten" in update_mails.render(db, VIDEO, "x", None, preview=True).html
+
+
+def test_video_template_embeds_image_as_cid(db, completed_setup, monkeypatch):
+    _convert_on(db, monkeypatch)
+    _set(db, "share_host", "share.schule.example")
+    rendered = update_mails.render(db, VIDEO, "x", None, preview=False)
+    assert [a.cid for a in rendered.inline] == [f"dialog.{VIDEO}@share.schule.example"]
+    assert rendered.inline[0].content_type == "image/jpeg"
+    assert f'src="cid:dialog.{VIDEO}@share.schule.example"' in rendered.html
+    assert "data:image" not in rendered.html
 
 
 # --- MIME ----------------------------------------------------------------------

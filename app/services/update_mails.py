@@ -29,13 +29,14 @@ from . import scorm as scorm_service
 from . import settings as settings_repo
 from . import transfers as transfers_service
 from . import video as video_service
+from . import video_jobs as video_jobs_service
 from .mail import Attachment, _mail_templates
 
 ROOT = Path(__file__).resolve().parent.parent / "templates" / "mail" / "updates"
 ID_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+-[a-z0-9-]{1,40}$")
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg"}
 MAX_IMAGE_BYTES = 300 * 1024
-SWITCHES = ("mcp", "video", "links", "feedback", "scorm", "transfers")
+SWITCHES = ("mcp", "video", "video_convert", "links", "feedback", "scorm", "transfers")
 # Schriftangabe für Inline-Styles der Vorlagen (Mailprogramme lesen kein <style>).
 FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
 
@@ -92,6 +93,10 @@ def switches(db: Session, group: int | None) -> dict[str, bool]:
         return {
             "mcp": bool(mcp_service.is_enabled(db) and api_tokens_service.is_enabled(db)),
             "video": bool(video_service.is_enabled(db)),
+            # Umwandlung an und der Dienst eingerichtet (ADR 0013).
+            "video_convert": bool(
+                video_jobs_service.is_enabled(db) and video_jobs_service.configured()
+            ),
             "links": bool(links_service.is_enabled(db)),
             "feedback": bool(
                 settings_repo.get_scalar(db, "feedback_enabled", False)

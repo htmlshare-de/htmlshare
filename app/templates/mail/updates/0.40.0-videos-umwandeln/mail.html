@@ -1,0 +1,62 @@
+{#- Update-Info zu 0.40.0: Videos umwandeln (ADR 0013). Entwurf freigegeben am 2026-12-19.
+    Bild: nachgestellter Dialog „Video umwandeln“ (Beispielwerte, kein echtes Konto). -#}
+{% extends "mail/updates/_rahmen.html" %}
+
+{% macro grund(icon, titel, text) -%}
+<tr><td width="56" valign="top" style="padding:8px 0;"><div style="width:44px;height:44px;line-height:44px;text-align:center;font-size:22px;background:#e7f0ff;border-radius:12px;">{{ icon }}</div></td>
+<td valign="middle" style="{{ F }}padding:8px 0;"><div style="font-weight:700;font-size:15px;color:#0b3d91;">{{ titel }}</div><div style="font-size:14px;line-height:1.45;color:#444;">{{ text }}</div></td></tr>
+{%- endmacro %}
+
+{% macro schritt(n, titel, text) -%}
+<td width="33%" valign="top" align="center" style="padding:4px 6px;{{ F }}">
+<div style="width:40px;height:40px;line-height:40px;border-radius:20px;background:#0d6efd;color:#fff;font-weight:700;font-size:18px;margin:0 auto;">{{ n }}</div>
+<div style="font-weight:700;font-size:14px;color:#222;margin-top:8px;">{{ titel }}</div>
+<div style="font-size:12.5px;line-height:1.4;color:#666;margin-top:2px;">{{ text }}</div></td>
+{%- endmacro %}
+
+{% macro pfeil() -%}
+<td width="1" valign="top" style="padding-top:12px;color:#b6c6e3;font-size:18px;{{ F }}">›</td>
+{%- endmacro %}
+
+{% macro neu(icon, titel, text) -%}
+<tr><td width="36" valign="top" style="font-size:20px;padding:5px 0;">{{ icon }}</td>
+<td style="{{ F }}font-size:14px;line-height:1.45;color:#333;padding:5px 0;"><b>{{ titel }}</b> – {{ text }}</td></tr>
+{%- endmacro %}
+
+{% block titel %}Videos direkt vom iPad hochladen{% endblock %}
+{% block lead %}Video aus der Kamera-App wählen, fertig. {{ app_name }} macht es im Hintergrund fit für deine Seiten.{% endblock %}
+
+{% block inhalt %}
+<tr><td style="padding:22px 28px 0;"><img src="{{ bild('dialog') }}" width="544" alt="Der Dialog „Video umwandeln“: drei Größen zur Wahl, ein Regler für die Zielgröße und ein Haken für die Mail, wenn das Video fertig ist." style="display:block;width:100%;height:auto;border:1px solid #dde3ea;border-radius:10px;"></td></tr>
+<tr><td style="padding:6px 28px 0;{{ F }}font-size:12px;color:#888;">So sieht das aus (Beispiel, nachgestellt)</td></tr>
+
+<tr><td style="padding:20px 28px 4px;{{ F }}font-size:18px;font-weight:700;color:#222;">Warum sich das lohnt</td></tr>
+<tr><td style="padding:0 28px 4px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+{{ grund("📱", "Direkt vom iPhone oder iPad", "Auch .mov-Videos gehen jetzt. Kein Umwandeln am Rechner mehr.") }}
+{{ grund("⏱️", "Weiterarbeiten statt warten", "Die Umwandlung läuft im Hintergrund. Auf Wunsch kommt eine Mail, wenn sie fertig ist.") }}
+{{ grund("🔒", "Ort und Gerät bleiben privat", "Standort und Gerätedaten werden entfernt, das Original danach gelöscht.") }}
+</table></td></tr>
+
+<tr><td style="padding:18px 28px 0;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f8fd;border-radius:12px;"><tr><td style="padding:18px 12px 16px;">
+  <div style="{{ F }}font-size:16px;font-weight:700;color:#222;text-align:center;margin-bottom:12px;">In drei Schritten zum Video</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+  {{ schritt(1, "Hochladen", "Video ins Dashboard ziehen oder antippen") }}{{ pfeil() }}
+  {{ schritt(2, "Größe wählen", "Klein, Mittel oder Groß") }}{{ pfeil() }}
+  {{ schritt(3, "Teilen", "als Seite mit festem Link oder in eine Seite eingebaut") }}
+  </tr></table>
+  <div style="{{ F }}font-size:12.5px;color:#666;text-align:center;margin-top:12px;">Tipp: „Klein“ reicht für die meisten Erklärvideos und lädt auch im Schul-WLAN schnell.</div>
+</td></tr></table></td></tr>
+
+<tr><td align="center" style="padding:22px 28px 26px;">
+  <a href="{{ url('/dashboard') }}" data-hs="update-cta" style="display:inline-block;background:#0d6efd;color:#fff;text-decoration:none;{{ F }}font-size:16px;font-weight:700;padding:13px 26px;border-radius:8px;">Video hochladen →</a>
+</td></tr>
+
+<tr><td style="padding:0 28px;"><div style="border-top:1px solid #eee;"></div></td></tr>
+<tr><td style="padding:16px 28px 4px;{{ F }}font-size:15px;font-weight:700;color:#222;">Außerdem neu</td></tr>
+<tr><td style="padding:0 28px 20px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+{%- if on.mcp %}
+{{ neu("🤖", "Mit dem KI-Assistenten", "Claude legt auf Zuruf auch iPhone-Videos ab und sagt dir, wann sie fertig sind.") }}
+{%- endif %}
+{{ neu("🌍", "Open Source", app_name ~ " ist jetzt quelloffen. Andere Schulen können es selbst betreiben.") }}
+</table></td></tr>
+{% endblock %}
