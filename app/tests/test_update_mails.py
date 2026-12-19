@@ -395,3 +395,36 @@ def test_session_is_left_clean(db: Session, completed_setup):
     _mcp_on(db)
     update_mails.render(db, KI, "x", None, preview=True)
     assert group_settings.INFO_KEY not in db.info
+
+
+# --- Pflicht: jede Version bekommt eine Update-Info ---------------------------------
+
+
+def _changelog_versions() -> list[tuple[int, int, int]]:
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "CHANGELOG.md"
+    if not path.is_file():
+        pytest.skip("CHANGELOG.md liegt nicht im Image; der Test läuft im Repo (CI).")
+    found = re.findall(r"^## \[(\d+)\.(\d+)\.(\d+)\]", path.read_text(encoding="utf-8"), re.M)
+    return [tuple(int(x) for x in v) for v in found]
+
+
+def test_newest_release_has_update_mail():
+    """Jede Version bekommt eine gestaltete Update-Info, auch reine Fehlerbehebungen.
+
+    Der Release-PR benennt ``## [Unreleased]`` in ``## [X.Y.Z]`` um; ab dann
+    muss es eine Vorlage ``app/templates/mail/updates/X.Y.Z-<name>/`` mit
+    ``"ab_version": "X.Y.Z"`` geben, sonst ist der PR rot.
+    """
+    versions = _changelog_versions()
+    assert versions, "CHANGELOG.md nennt keine Version"
+    newest = max(versions)
+    ids = [t.id for t in update_mails.all_templates() if t.since == newest]
+    label = ".".join(map(str, newest))
+    assert ids, (
+        f"Für {label} fehlt die Update-Info. Lege app/templates/mail/updates/"
+        f"{label}-<name>/ mit vorlage.json (ab_version {label}) und mail.html an "
+        "(siehe docs/release.md, „Update-Info“)."
+    )
+    assert all(i.startswith(label + "-") for i in ids)

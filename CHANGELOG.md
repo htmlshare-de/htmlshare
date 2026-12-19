@@ -10,6 +10,10 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 - **Update-Info „Videos direkt vom iPad hochladen“** (Vorlage `0.40.0-videos-umwandeln`): gestaltete Mail zur Video-Umwandlung mit Bild des Dialogs, drei Gründen und drei Schritten. Der Admin-Bereich bietet sie nur an, wo die Umwandlung an und der Umwandlungsdienst eingerichtet ist; dafür kennt `braucht` den neuen Schalter `video_convert`.
 
+### Changed
+
+- Jede Version bekommt eine gestaltete Update-Info, auch eine reine Fehlerbehebung. Ein Test macht den Release-PR rot, wenn die Vorlage zur neuesten Version im CHANGELOG fehlt; die Regeln für Vorlagen stehen in `docs/release.md`.
+
 ## [0.40.0] — 2026-12-19
 
 ### Added
