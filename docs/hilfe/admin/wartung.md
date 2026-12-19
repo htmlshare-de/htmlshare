@@ -104,9 +104,11 @@ Alle aktiven Admins bekommen eine Mail. Vor dem Update sichert der Server die Da
 
 Ein geplantes Update brichst du bis zum Start mit **Geplantes Update abbrechen** ab.
 
+Darunter legst du im Bereich **Automatische Updates** fest, ob und wann neue Versionen von selbst kommen. Wie das geht, steht unter [Backup und Update](backup-und-update.md#automatische-updates).
+
 ### Verlauf
 
-Die Tabelle **Verlauf** zeigt die letzten Aufträge mit **Angefordert**, **Ziel**, **Von**, **Ausgelöst von**, **Status** und **Meldung**.
+Die Tabelle **Verlauf** zeigt die letzten Aufträge mit **Angefordert**, **Ziel**, **Von**, **Ausgelöst von**, **Status** und **Meldung**. Bei Updates nach Zeitplan steht unter **Ausgelöst von** „Zeitplan“.
 
 | Status | Bedeutung |
 |---|---|
