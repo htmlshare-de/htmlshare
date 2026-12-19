@@ -93,9 +93,11 @@ class AppUpdate(Base):
     daraus macht, kommt über ``status.json`` zurück (``services/updates.py``).
     ``request_id`` ist die Kennung im Protokoll: bei Aufträgen aus der App
     ``str(uuid)``, bei nächtlichen Läufen des Host-Dienstes ``auto-…``
-    (``kind='auto'``, ohne Auslöser). Höchstens ein offener Auftrag aus der
-    App, erzwungen durch ``uq_app_updates_one_active`` (nur in der Migration,
-    der Index hat einen konstanten Ausdruck).
+    (``kind='auto'``, ohne Auslöser). ``kind='plan'`` legt der Zeitplan der
+    App an (Migration 0055), ebenfalls ohne Auslöser. Höchstens ein offener
+    Auftrag aus der App (``manual`` und ``plan`` zusammen), erzwungen durch
+    ``uq_app_updates_one_active`` (nur in der Migration, der Index hat einen
+    konstanten Ausdruck).
     """
 
     __tablename__ = "app_updates"
@@ -105,7 +107,7 @@ class AppUpdate(Base):
             "'rolled_back','rejected','cancelled')",
             name="status",
         ),
-        CheckConstraint("kind IN ('manual','auto')", name="kind"),
+        CheckConstraint("kind IN ('manual','plan','auto')", name="kind"),
         Index("ix_app_updates_requested_at", "requested_at"),
     )
 

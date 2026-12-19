@@ -226,6 +226,8 @@ INSTANCE_ONLY = frozenset(
         "audit_retention_days", "cleanup_soft_delete_days",
         # Betrieb und Superadmins
         "updates_ui_enabled", "superadmin_2fa_policy",
+        "auto_update_enabled", "auto_update_days", "auto_update_time",
+        "auto_update_scope", "auto_update_min_age_days",
         "admin_api_enabled", "admin_token_max_days",
         # Rechte-Matrix und Standardmodus
         "permissions_known_keys", "permissions_new_keys", "ui_standard_items",
