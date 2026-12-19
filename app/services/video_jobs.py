@@ -358,13 +358,25 @@ def original_mb(job: VideoJob) -> int | None:
     return max(1, int(job.original_bytes) // (1024 * 1024))
 
 
+def above_original(job: VideoJob, mb: int | None) -> bool:
+    """Wird ein Ziel von ``mb`` MB größer als das Original?
+
+    Kommt vor, wenn das Original unter 1 MB liegt oder unter der Untergrenze
+    für seine Länge (``min_mb``), etwa ein kurzer HEVC-Schnipsel vom iPhone:
+    H.264 braucht für ein gleich gutes Bild mehr Daten als HEVC.
+    """
+    return bool(job.original_bytes and mb and mb * _MB > int(job.original_bytes))
+
+
 def top_mb(db: Session, user: User, job: VideoJob) -> int:
     """Obergrenze für Stufen und Regler.
 
-    Höchstens die Video-Grenze bzw. der freie Platz (``cap_mb``) und nie
-    mehr als das Original: Ist es schon klein, würde eine Umwandlung mit
+    Höchstens die Video-Grenze bzw. der freie Platz (``cap_mb``) und
+    höchstens das Original: Ist es schon klein, würde eine Umwandlung mit
     höherer Rate die Datei nur aufblähen, ohne das Bild zu verbessern. Ein
-    Original unter der Untergrenze der Länge hebt die Grenze auf diese an.
+    Original unter der Untergrenze der Länge (oder unter 1 MB) hebt die
+    Grenze auf diese an; dann wird das Ergebnis größer als das Original
+    (``above_original``), und Dialog und KI-Assistent sagen das.
     """
     cap = cap_mb(db, user)
     orig = original_mb(job)
@@ -379,6 +391,8 @@ def suggestions(db: Session, user: User, job: VideoJob) -> dict:
     Stufen, die an der Obergrenze zusammenfallen, erscheinen nur einmal.
     ``sharper`` heißt: gleiche Auflösung wie die Stufe davor, aber mehr
     Datenrate. ``at_original``: so groß wie das Original, mehr geht nicht.
+    ``above_original``: diese Stufe wird größer als das Original (siehe
+    ``above_original()``); auf oberster Ebene: schon die kleinste Wahl.
     """
     probe = job.probe or {}
     cap = cap_mb(db, user)
@@ -400,11 +414,16 @@ def suggestions(db: Session, user: User, job: VideoJob) -> dict:
         items.append({"preset": name, "label": PRESET_LABELS[name], "mb": mb,
                       "height": params["height"],
                       "sharper": bool(items) and items[-1]["height"] == params["height"],
-                      "at_original": orig is not None and mb >= orig})
+                      "at_original": (orig is not None and mb >= orig
+                                      and not above_original(job, mb)),
+                      "above_original": above_original(job, mb)})
     default = next((i["preset"] for i in items if i["preset"] == "mittel"),
                    items[-1]["preset"] if items else None)
     return {"items": items, "default": default, "min_mb": low, "max_mb": top,
-            "fits": cap >= low, "capped_by_original": top < cap}
+            "fits": cap >= low,
+            # Nur wenn das Original die Grenze setzt und sie nicht überschreitet.
+            "capped_by_original": top < cap and not above_original(job, top),
+            "above_original": above_original(job, low)}
 
 
 def resolve_target(db: Session, user: User, job: VideoJob, *, preset: str | None,
@@ -431,8 +450,9 @@ def resolve_target(db: Session, user: User, job: VideoJob, *, preset: str | None
         raise AppError(413 if target_mb > cap else 422, "VIDEO_TARGET_INVALID",
                        f"Die Größe muss zwischen {min_mb(job.probe or {})} und {cap} MB liegen.",
                        field="target_mb")
-    # Größer als das Original wird es nie (siehe ``top_mb``); kein Fehler,
-    # die Absicht „so gut wie möglich“ bleibt erfüllt.
+    # Über dem Original wird gekappt (siehe ``top_mb``); kein Fehler, die
+    # Absicht „so gut wie möglich“ bleibt erfüllt. Größer als das Original
+    # wird es nur bei sehr kleinen Originalen (``above_original``).
     return "eigen", min(target_mb, top_mb(db, user, job))
 
 
@@ -820,6 +840,9 @@ def view(db: Session, job: VideoJob, *, with_suggestions: bool = False) -> dict:
         "disturbed": disturbed(job),
         "preset": job.preset,
         "target_mb": job.target_mb,
+        # Größer als das Original: das fertige Video, sonst das gewählte Ziel.
+        "above_original": (bool(job.original_bytes and job.result_bytes > job.original_bytes)
+                           if job.result_bytes else above_original(job, job.target_mb)),
         "notify_mail": job.notify_mail,
         "is_public": job.is_public,
         "target_folder_id": job.target_folder_id,

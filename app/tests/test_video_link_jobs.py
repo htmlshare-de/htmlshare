@@ -214,6 +214,7 @@ def test_job_status_tool(mcp_on, enabled, svc, anon, db):
     _finish(db, svc)
     one = _ok(_call(client, token, "video_job_status", job=job_id))["jobs"][0]
     assert one["status"] == "done" and one["page_id"] and one["embed_state"] == "private"
+    assert {"above_original", "original_bytes", "target_mb", "result_bytes"} <= set(one)
     assert _err(_call(client, token, "video_job_status", job="kein-auftrag")) == "NOT_FOUND"
 
 

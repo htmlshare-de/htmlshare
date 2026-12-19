@@ -212,6 +212,72 @@ def test_own_size_is_capped_at_original(db, enabled, svc, monkeypatch):
         video_jobs.resolve_target(db, _admin(db), job, preset=None, target_mb=25)  # über 20 MB
 
 
+def _small_original(db, monkeypatch, *, size: int, duration_s: float, max_mb: int = 20) -> VideoJob:
+    from app.services import settings as settings_repo
+
+    settings_repo.set_value(db, "video_max_upload_mb", max_mb)
+    job = _job(db, _upload(db))
+    job.original_bytes = size
+    job.probe = {**job.probe, "duration_s": duration_s}
+    db.commit()
+    monkeypatch.setattr(video_jobs, "original_mb", REAL_ORIGINAL_MB)
+    return job
+
+
+def test_original_under_one_mb_is_marked_above_original(db, enabled, svc, monkeypatch):
+    """Issue #4: 8 s, 165 KB (HEVC vom iPhone) → Ziel 1 MB, also größer."""
+    job = _small_original(db, monkeypatch, size=165 * 1024, duration_s=8.0)
+    s = video_jobs.suggestions(db, _admin(db), job)
+    assert [i["mb"] for i in s["items"]] == [1]
+    item = s["items"][0]
+    assert item["above_original"] is True and item["at_original"] is False
+    assert s["above_original"] is True and s["capped_by_original"] is False
+    assert video_jobs.resolve_target(db, _admin(db), job, preset="mittel", target_mb=None)[1] == 1
+
+
+def test_original_below_floor_for_its_length_is_marked(db, enabled, svc, monkeypatch):
+    """Issue #4: 20 min mit 20 MB liegt unter der Untergrenze (33 MB)."""
+    job = _small_original(db, monkeypatch, size=20 * 1024 * 1024, duration_s=1200.0, max_mb=100)
+    s = video_jobs.suggestions(db, _admin(db), job)
+    assert s["min_mb"] == 33 and s["max_mb"] == 33
+    assert [i["mb"] for i in s["items"]] == [33]
+    assert s["items"][0]["above_original"] is True and s["items"][0]["at_original"] is False
+    assert s["above_original"] is True and s["capped_by_original"] is False
+
+
+def test_normal_original_is_not_marked(db, enabled, svc, monkeypatch):
+    s = _suggest_for(db, monkeypatch, 8)
+    assert s["above_original"] is False
+    assert not any(i["above_original"] for i in s["items"])
+    s = _suggest_for(db, monkeypatch, 400)
+    assert s["above_original"] is False
+
+
+def test_view_reports_above_original(db, enabled, svc, monkeypatch):
+    job = _small_original(db, monkeypatch, size=165 * 1024, duration_s=8.0)
+    assert video_jobs.view(db, job)["above_original"] is False  # noch kein Ziel
+    job.target_mb = 1
+    db.commit()
+    assert video_jobs.view(db, job)["above_original"] is True
+    # Fertig: zählt die echte Größe des Ergebnisses.
+    job.result_bytes = 902 * 1024
+    db.commit()
+    assert video_jobs.view(db, job)["above_original"] is True
+    job.result_bytes = 150 * 1024
+    db.commit()
+    assert video_jobs.view(db, job)["above_original"] is False
+
+
+def test_dialog_has_note_for_small_originals(client, completed_setup):
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    html = (root / "templates" / "dashboard.html").read_text(encoding="utf-8")
+    js = (root / "static" / "js" / "video_jobs.js").read_text(encoding="utf-8")
+    assert 'data-hs="video-above-original"' in html and "item.above_original" in html
+    assert "vjAboveOriginal()" in js and "schon sehr klein" in js
+
+
 # --- Annehmen -------------------------------------------------------------------------
 
 def test_tick_leaves_upload_in_progress_alone(db, enabled, svc):

@@ -89,6 +89,9 @@ APScheduler (alle 5 s, eine Advisory-Sperre), wie bei den Sicherungen.
 - Die App nimmt das Original an (`PUT /api/v1/video-jobs/upload`), legt es
   in `video-in` ab und lässt es prüfen. Dann schlägt sie drei Größen vor
   (klein, mittel, groß) und bietet einen Regler; die Person wählt.
+  Über dem Original liegt die Wahl höchstens, wenn das Original kleiner
+  als 1 MB ist oder unter der Untergrenze für seine Länge liegt (HEVC
+  braucht weniger Daten als H.264); dann sagt der Dialog das vorher.
 - Je Konto ist höchstens ein Auftrag offen, die Zahl gleichzeitiger
   Umwandlungen der Instanz ist einstellbar (Vorgabe 1).
 - Ist das Ergebnis fertig, legt die App eine Videoseite an oder eine neue
