@@ -10,6 +10,7 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 - **Update-Info „Videos direkt vom iPad hochladen“** (Vorlage `0.40.0-videos-umwandeln`): gestaltete Mail zur Video-Umwandlung mit Bild des Dialogs, drei Gründen und drei Schritten. Der Admin-Bereich bietet sie nur an, wo die Umwandlung an und der Umwandlungsdienst eingerichtet ist; dafür kennt `braucht` den neuen Schalter `video_convert`.
 
+- **Update-Info „Updates mit Ansage“** (Vorlage `0.41.0-updates-mit-ansage`): erklärt Lehrkräften den Hinweis vor einem Update, mit Bild des Banners. Die Sätze zu festen Zeiten stehen nur drin, wo der Zeitplan an ist (neuer Schalter `auto_update` für `braucht` und Blöcke), der Video-Hinweis nur mit Umwandlung.
 - **Automatische Updates nach Zeitplan**: Superadmins stellen unter Admin → Wartung ein, ob und wann neue Versionen von selbst kommen: Wochentage, Uhrzeit, nur Fehlerbehebungen oder alle Versionen und eine Reifezeit in Tagen (Vorgabe aus; an: täglich 16:00 Uhr, nur Fehlerbehebungen, 2 Tage). Die App plant das Update dann selbst ein, schickt die Mail und setzt ab 24 Stunden vorher den Banner. Scheitert ein automatisches Update, wird diese Version nicht noch einmal versucht. Neue Auftragsart `plan` (Migration 0055), neue Adresse `PUT /api/v1/admin/updates/auto`.
 
 ## [0.40.0] — 2026-12-19

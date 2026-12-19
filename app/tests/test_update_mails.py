@@ -20,6 +20,7 @@ from app.services import video_jobs
 
 KI = "0.36.0-ki-assistent"
 VIDEO = "0.40.0-videos-umwandeln"
+ANSAGE = "0.41.0-updates-mit-ansage"
 API = "/api/v1/admin/maintenance/changelog"
 
 
@@ -267,6 +268,59 @@ def test_video_template_embeds_image_as_cid(db, completed_setup, monkeypatch):
     assert [a.cid for a in rendered.inline] == [f"dialog.{VIDEO}@share.schule.example"]
     assert rendered.inline[0].content_type == "image/jpeg"
     assert f'src="cid:dialog.{VIDEO}@share.schule.example"' in rendered.html
+    assert "data:image" not in rendered.html
+
+
+# --- Vorlage 0.41.0: Updates mit Ansage ---------------------------------------------
+
+
+def _auto_on(db):
+    _set(db, "updates_ui_enabled", True)
+    _set(db, "auto_update_enabled", True)
+
+
+def test_ansage_template_offered_everywhere_from_0_41(db, completed_setup, monkeypatch):
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.40.9")
+    assert ANSAGE not in _ids(db)
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.41.0")
+    ids = _ids(db)
+    assert ids[0] == ANSAGE  # neueste zuerst, also vorausgewählt
+
+
+def test_ansage_switch_needs_updates_and_schedule(db, completed_setup):
+    assert update_mails.switches(db, None)["auto_update"] is False
+    _set(db, "auto_update_enabled", True)
+    assert update_mails.switches(db, None)["auto_update"] is False  # Updates-Karte aus
+    _set(db, "updates_ui_enabled", True)
+    assert update_mails.switches(db, None)["auto_update"] is True
+
+
+def test_ansage_template_content(db, completed_setup, monkeypatch):
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.41.0")
+    _set(db, "share_host", "share.schule.example")
+    _set(db, "app_name", "Schul-Share")
+    item = next(t for t in update_mails.available(db, None) if t["id"] == ANSAGE)
+    assert item["betreff"] == "Neu in Schul-Share: Updates mit Ansage"
+    html = update_mails.render(db, ANSAGE, "x", None, preview=True).html
+    assert 'src="data:image/jpeg;base64,' in html
+    assert 'href="https://share.schule.example/dashboard"' in html
+    assert "Vorher Bescheid" in html and "Nur kurz weg" in html and "Vorher gesichert" in html
+    assert "Schul-Share ist dann ein paar Minuten nicht erreichbar" in html
+    assert "Kleinere Verbesserungen und Fehlerbehebungen" in html
+    # Ohne Zeitplan und ohne Umwandlung fehlen die Blöcke dazu.
+    assert "Feste Zeiten" not in html and "Ehrlicher Video-Hinweis" not in html
+    _auto_on(db)
+    _convert_on(db, monkeypatch)
+    html = update_mails.render(db, ANSAGE, "x", None, preview=True).html
+    assert "Feste Zeiten" in html and "Einen Tag vorher Bescheid" in html
+    assert "Ehrlicher Video-Hinweis" in html
+
+
+def test_ansage_template_embeds_image_as_cid(db, completed_setup, monkeypatch):
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.41.0")
+    _set(db, "share_host", "share.schule.example")
+    rendered = update_mails.render(db, ANSAGE, "x", None, preview=False)
+    assert [a.cid for a in rendered.inline] == [f"banner.{ANSAGE}@share.schule.example"]
     assert "data:image" not in rendered.html
 
 
