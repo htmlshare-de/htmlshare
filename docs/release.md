@@ -39,6 +39,26 @@ Update-Dienst Code ausrollen lassen.** Deshalb gehört eine Regel dazu:
 Zugangstokens mit Schreibrecht auf das Repo sparsam vergeben; mit der Regel
 oben können sie keine Versions-Tags anlegen.
 
+## Schutz für `main`
+
+Getaggt wird immer ein Commit auf `main`. Damit dort nur geprüfter Code landet,
+gilt eine zweite Regel:
+
+1. GitHub → Repository → Settings → Rules → Rulesets → **New branch ruleset**.
+2. Name `main nur per PR mit grüner CI`, Enforcement **Active**.
+3. Target branches: **Default branch**.
+4. Regeln: **Restrict deletions**, **Block force pushes**, **Require a pull
+   request before merging** (0 Freigaben, damit ein einzelner Maintainer
+   weiterkommt) und **Require status checks to pass** mit den vier Jobs aus
+   `ci.yml`: „DCO (Signed-off-by in jedem Commit)“, „App (pytest, Postgres 16)“,
+   „Deploy-Skripte (sh, git, ssh-keygen)“ und „Renderer (pytest, Chromium)“.
+5. Bypass list: Repository admin, nur **For pull requests**. Im Notfall lässt
+   sich so ein Pull Request trotz roter Prüfung mergen; direkt auf `main`
+   pushen kann niemand.
+
+Heißt ein Job in `ci.yml` anders, muss die Liste der Pflichtprüfungen mit.
+Sonst wartet jeder Pull Request auf eine Prüfung, die nie kommt.
+
 ## Eine Version herausgeben
 
 1. **Release-PR** `chore(release): X.Y.Z`:
