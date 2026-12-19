@@ -10,6 +10,10 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 - **Update-Info „Videos direkt vom iPad hochladen“** (Vorlage `0.40.0-videos-umwandeln`): gestaltete Mail zur Video-Umwandlung mit Bild des Dialogs, drei Gründen und drei Schritten. Der Admin-Bereich bietet sie nur an, wo die Umwandlung an und der Umwandlungsdienst eingerichtet ist; dafür kennt `braucht` den neuen Schalter `video_convert`.
 
+### Fixed
+
+- Video-Umwandlung: Die Aussage zu 0.40.0 „größer als das Original wird das Ergebnis nie“ stimmte nicht immer. Ist das Original kleiner als 1 MB oder unter der Untergrenze für seine Länge (etwa ein kurzer HEVC-Schnipsel vom iPhone), wird das H.264-Video größer. Der Dialog sagt das jetzt mit einem Hinweis und schreibt „so groß wie das Original“ nur noch, wenn es stimmt; `video_job_status` liefert dafür `above_original` mit `original_bytes`, `target_mb` und `result_bytes` (#4).
+
 ## [0.40.0] — 2026-12-19
 
 ### Added

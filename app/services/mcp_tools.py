@@ -491,6 +491,11 @@ def _job_status(db: Session, job) -> dict:
         "eta_s": data["eta_s"],
         "position": data["position"],
         "disturbed": data["disturbed"],
+        "original_bytes": data["original_bytes"],
+        "target_mb": data["target_mb"],
+        "result_bytes": data["result_bytes"],
+        # Sehr kleines Original: das Ergebnis wird größer (ADR 0013, Issue #4).
+        "above_original": data["above_original"],
         "error": data["error"],
         "created_at": data["created_at"],
         "finished_at": data["finished_at"],
@@ -1267,8 +1272,10 @@ TOOLS.append(
             "und die der letzten 7 Tage, mit job (Nummer aus der Antwort der "
             "Hochlade-Adresse) genau einen. Liefert status (uploaded, probed, "
             "queued, running, done, failed, cancelled), Fortschritt in Prozent, "
-            "Restzeit in Sekunden und bei done page_id und embed_url. Abbrechen "
-            "geht nur im Dashboard."
+            "Restzeit in Sekunden und bei done page_id und embed_url. "
+            "above_original=true heißt: Das Video wird größer als das Original, "
+            "weil das Original schon sehr klein ist; dafür läuft es in jedem "
+            "Browser. Sag das der Lehrkraft. Abbrechen geht nur im Dashboard."
         ),
         input_schema=_schema(
             {"job": {"type": "string", "maxLength": 40,

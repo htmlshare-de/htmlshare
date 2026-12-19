@@ -1247,7 +1247,8 @@
                     <strong x-text="item.label"></strong>, etwa <span x-text="item.mb"></span>&nbsp;MB,
                     <span x-text="item.height + 'p' + (item.sharper ? ', schärfer' : '')"></span>
                     <span class="text-muted small" x-show="item.at_original">— so groß wie das Original</span>
-                    <span class="text-muted small" x-show="item.preset === 'klein' && !item.at_original">— für lange Videos und schwaches WLAN</span>
+                    <span class="text-muted small" x-show="item.above_original">— größer als das Original</span>
+                    <span class="text-muted small" x-show="item.preset === 'klein' && !item.at_original && !item.above_original">— für lange Videos und schwaches WLAN</span>
                   </label>
                 </div>
               </template>
@@ -1264,6 +1265,8 @@
               <div class="small text-muted" x-show="vjDialog.s.capped_by_original">
                 Größer als das Original wird das Video nicht; mehr MB machen das Bild nicht besser.
               </div>
+              <div class="alert alert-secondary py-2 small mt-2 mb-0" data-hs="video-above-original"
+                   x-show="vjAboveOriginal()" x-text="vjAboveOriginal()"></div>
               <div class="alert alert-warning py-2 small mt-2 mb-0" x-show="vjWarning()" x-text="vjWarning()"></div>
             </div>
           </template>
