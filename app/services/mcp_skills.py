@@ -33,6 +33,7 @@ from . import ki_prompt
 from . import responses as responses_svc
 from . import settings as settings_repo
 from . import video as video_service
+from . import video_jobs
 
 EXTENSION_ID = "io.modelcontextprotocol/skills"
 URI_PREFIX = "skill://"
@@ -148,6 +149,10 @@ def _context(db: Session) -> dict:
     ctx = ki_prompt.context(db)
     ctx["trash_days"] = int(settings_repo.get_scalar(db, "cleanup_soft_delete_days", 30) or 30)
     ctx["video_max_mb"] = video_service.max_upload_bytes(db) // (1024 * 1024)
+    # Umwandlung (ADR 0013): instanzweit; ob das Konto sie darf, sagt das
+    # Ergebnis von ``video_upload_link`` (``converts``).
+    ctx["video_convert"] = video_jobs.configured() and video_jobs.is_enabled(db)
+    ctx["video_input_mb"] = video_jobs.max_input_bytes(db) // (1024 * 1024)
     return ctx
 
 

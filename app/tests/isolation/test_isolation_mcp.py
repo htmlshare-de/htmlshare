@@ -79,6 +79,9 @@ def test_every_tool_is_covered():
     without_ids = sorted(t.name for t in mcp_tools.TOOLS if not _takes_ids(t))
     assert without_ids == sorted([
         "get_regeln", "list_folders", "purge_old_versions", "versions_overview",
+        # Nimmt eine Auftragsnummer (UUID), keine Seiten-ID; fremde Aufträge
+        # prüft test_video_link_jobs.py.
+        "video_job_status",
     ]), without_ids
 
 

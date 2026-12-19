@@ -354,6 +354,8 @@ ROUTES: dict[str, str] = {
     "POST /melden": PUBLIC,
     "GET /vu/{token}": PUBLIC,               # Video-Upload-Link
     "POST /vu/{token}": PUBLIC,
+    "PUT /vu/{token}": PUBLIC,               # dasselbe als Datenstrom
+    "GET /vu/{token}/status": PUBLIC,        # Stand des eigenen Auftrags, Token = Nachweis
     "POST /webhooks/github": PUBLIC,         # signiert (HMAC)
 }
 

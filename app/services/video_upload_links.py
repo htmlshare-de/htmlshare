@@ -2,8 +2,13 @@
 
 Ein Video ist eine Binärdatei; über ein MCP-Werkzeug kann ein Modell es
 nicht übergeben. Das Werkzeug ``video_upload_link`` liefert deshalb eine
-kurzlebige Adresse ``/vu/<token>``. Wer sie hat, kann genau eine ``.mp4``
-ins Konto legen — sonst nichts lesen oder ändern.
+kurzlebige Adresse ``/vu/<token>``. Wer sie hat, kann genau ein Video ins
+Konto legen — sonst nichts lesen oder ändern.
+
+Ist für das Konto die Video-Umwandlung an (ADR 0013), nimmt die Adresse auch
+``.mov`` und ``.m4v`` an und legt statt der Seite einen Auftrag an, der sich
+gleich einreiht (Größe aus der Adresse, sonst „Mittel“). Danach zeigt
+``/vu/<token>/status`` bis zu einem Tag lang den Stand dieses einen Auftrags.
 
 - Token: 32 zufällige Bytes; gespeichert wird nur der SHA-256.
 - 15 Minuten gültig, nach einem erfolgreichen Upload verbraucht. Ein
@@ -76,9 +81,16 @@ def create(
     folder_id: int | None,
     is_public: bool,
     api_token_id: int | None = None,
+    preset: str | None = None,
+    target_mb: int | None = None,
+    notify_mail: bool = False,
     now: datetime | None = None,
 ) -> tuple[VideoUploadLink, str]:
-    """Neue Einmal-Adresse. Liefert Zeile und Token (nur hier im Klartext)."""
+    """Neue Einmal-Adresse. Liefert Zeile und Token (nur hier im Klartext).
+
+    ``preset``/``target_mb``/``notify_mail`` gelten nur, wenn das Video
+    umgewandelt wird.
+    """
     now = now or _now()
     pages_service.verify_folder(db, folder_id, user.id)
     if open_count(db, user.id, now) >= MAX_OPEN:
@@ -97,6 +109,9 @@ def create(
         is_public=bool(is_public),
         expires_at=now + TTL,
         api_token_id=api_token_id,
+        preset=preset,
+        target_mb=target_mb,
+        notify_mail=bool(notify_mail),
     )
     db.add(row)
     db.flush()
@@ -132,6 +147,87 @@ def find(
     return row, user
 
 
+def converts(db: Session, user: User) -> bool:
+    """Wandelt diese Adresse um? Gleiche Regel wie im Dashboard."""
+    from . import video_jobs
+
+    return video_jobs.allowed(db, user)
+
+
+def find_status(
+    db: Session, token: str, now: datetime | None = None
+) -> tuple[VideoUploadLink, "VideoJob"] | None:
+    """Benutzte Adresse samt ihrem Auftrag (höchstens ``KEEP`` nach dem Upload)."""
+    from ..models import VideoJob
+
+    now = now or _now()
+    if not isinstance(token, str) or not _TOKEN_RE.match(token):
+        return None
+    digest = _hash(token)
+    row = db.execute(
+        select(VideoUploadLink).where(VideoUploadLink.token_hash == digest)
+    ).scalar_one_or_none()
+    if row is None or not hmac.compare_digest(row.token_hash, digest):
+        return None
+    if row.job_id is None or row.used_at is None or row.used_at <= now - KEEP:
+        return None
+    job = db.get(VideoJob, row.job_id)
+    if job is None or job.user_id != row.user_id:
+        return None
+    return row, job
+
+
+def alive_folder(db: Session, row: VideoUploadLink, user: User) -> int | None:
+    """Ordner der Adresse, oder ``None``, wenn er inzwischen gelöscht ist."""
+    if row.folder_id is None:
+        return None
+    alive = db.execute(
+        select(Folder.id).where(
+            Folder.id == row.folder_id,
+            Folder.user_id == user.id,
+            Folder.deleted_at.is_(None),
+        )
+    ).first()
+    return row.folder_id if alive else None
+
+
+async def consume_as_job(
+    db: Session,
+    row: VideoUploadLink,
+    user: User,
+    chunks,
+    *,
+    filename: str,
+    content_length: int | None,
+    request: Request | None = None,
+    now: datetime | None = None,
+):
+    """Original annehmen, Auftrag einreihen, Adresse verbrauchen.
+
+    Scheitert das Annehmen (zu groß, kein Video, schon ein Auftrag offen),
+    bleibt die Adresse gültig. Committet selbst, wie ``receive_upload``.
+    """
+    from . import video_jobs
+
+    with group_settings.scope_user(db, user):
+        group_lock.ensure_writable(db, user)
+        preset = row.preset if row.preset in video_jobs.PRESETS else None
+        if preset is None and row.target_mb is None:
+            preset = "mittel"
+        job = await video_jobs.receive_upload(
+            db, user, chunks, filename=filename, content_length=content_length,
+            source="mcp", title=row.title, folder_id=alive_folder(db, row, user),
+            is_public=row.is_public, notify_mail=row.notify_mail,
+            preset=preset, target_mb=row.target_mb if preset is None else None,
+            api_token_id=row.api_token_id, request=request,
+        )
+    fresh = db.get(VideoUploadLink, row.id)
+    fresh.used_at = now or _now()
+    fresh.job_id = job.id
+    db.commit()
+    return job
+
+
 @dataclass
 class Uploaded:
     page: Page
@@ -159,17 +255,7 @@ def consume(
     with group_settings.scope_user(db, user):
         group_lock.ensure_writable(db, user)
         throttle.hit_budget(db, "budget_writes", user)
-        folder_id = row.folder_id
-        if folder_id is not None:
-            alive = db.execute(
-                select(Folder.id).where(
-                    Folder.id == folder_id,
-                    Folder.user_id == user.id,
-                    Folder.deleted_at.is_(None),
-                )
-            ).first()
-            if not alive:
-                folder_id = None  # Ordner inzwischen gelöscht → oberste Ebene
+        folder_id = alive_folder(db, row, user)  # gelöscht → oberste Ebene
         name = filename if video.is_video_name(filename) else ""
         if not name:
             raise video.invalid("Bitte eine .mp4-Datei hochladen.")

@@ -9,11 +9,14 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 ### Added
 
 - **Videos umwandeln** (ADR 0013): Lehrkräfte laden `.mov`, `.mp4` oder `.m4v` direkt hoch, etwa vom iPhone oder iPad. Der neue Dienst `transcoder` wandelt sie im Hintergrund in eine H.264-MP4 um. Vorher schlägt ein Dialog drei Größen vor und bietet einen Regler. Ein Streifen im Dashboard zeigt den Fortschritt; die Umwandlung läuft auch nach dem Abmelden weiter, auf Wunsch kommt eine Mail. Das Original wird danach gelöscht. Aus, bis ein Superadmin sie unter Einstellungen → Videos einschaltet; dazu braucht die `.env` ein `TRANSCODER_TOKEN`. Je Gruppe abschaltbar, Grenzen für Größe, Länge und Arbeitsplatz einstellbar. Adressen unter `/api/v1/video-jobs`.
+- KI-Assistenten (MCP) legen mit Umwandlung auch `.mov` und `.m4v` ab: `video_upload_link` nimmt Größe und Mail an, die Einmal-Adresse zeigt einen Balken und danach den Stand, das neue Werkzeug `video_job_status` fragt ihn ab. Die Einmal-Adresse nimmt jetzt auch `PUT` (`curl -T`).
 
 ### Changed
 
 - Videos als Seiten dürfen jetzt bis 100 MB groß sein (vorher 50 MB).
 - `scripts/deploy.sh` und `release.yml` kennen das dritte Image `…-transcoder`.
+- `POST /api/v1/pages` antwortet bei eingeschalteter Umwandlung auf `.mov` und `.m4v` mit 422 `VIDEO_USE_JOBS` und nennt die Upload-Adresse für Aufträge; ohne Umwandlung bleibt es bei 415.
+- Der Proxy braucht die größere Upload-Grenze auch für `/vu/…` (siehe `docs/selfhosting/beispiele`).
 
 ## [0.39.0] — 2026-12-18
 

@@ -291,6 +291,10 @@ class VideoUploadLink(Base):
     notify_mail: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # Der Auftrag, den die Adresse angelegt hat (für ``GET /vu/<token>/status``).
+    job_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("video_jobs.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class VideoJob(Base):

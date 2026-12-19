@@ -34,11 +34,12 @@ proxy_send_timeout 300s;
 ```
 
 Schaltet ihr die Video-Umwandlung ein (Admin → System → Videos), braucht die
-Upload-Adresse für Originale eine größere Grenze (Vorgabe 500 MB). Ergänze dafür
-im selben Feld:
+Upload-Adressen für Originale eine größere Grenze (Vorgabe 500 MB): die im
+Dashboard und die Einmal-Adresse `/vu/…` für KI-Assistenten. Ergänze dafür im
+selben Feld:
 
 ```nginx
-location = /api/v1/video-jobs/upload {
+location ~ ^/(api/v1/video-jobs/upload|vu/[^/]+)$ {
     client_max_body_size 510m;
     proxy_pass $forward_scheme://$server:$port;
     proxy_set_header Host $host;

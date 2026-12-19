@@ -395,7 +395,7 @@ CSRF_EXEMPT_PATTERNS = [
     r"^/api/v1/mcp$",
     # Einmal-Adresse fürs Ablegen eines Videos (routers/video_upload.py):
     # Der Nachweis ist der Token in der Adresse, keine Sitzung. Ein fremder
-    # Aufruf ohne Token legt nichts an.
+    # Aufruf ohne Token legt nichts an. ``/status`` liest nur (GET).
     r"^/vu/[^/]+$",
     # OAuth-Maschinen-Endpunkte (routers/oauth.py, ADR 0007 Phase 2): Aufrufer
     # sind Server von claude.ai/ChatGPT ohne Cookie; sie authentisieren sich

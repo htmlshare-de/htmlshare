@@ -339,6 +339,10 @@ Fehlversuche, Sperre und Zurücksetzen — nie Codes oder das Secret.
   läuft durch das Gespräch mit dem Assistenten; wer sie hat, kann genau ein
   Video ins Konto legen, aber nichts lesen oder ändern. Gespeichert wird nur
   ein Prüfwert des Tokens, das Audit-Log vermerkt Ausstellen und Einlösen.
+  Ist die Video-Umwandlung an, legt die Adresse statt der Seite einen Auftrag
+  an (5.7). Dann zeigt `/vu/<token>/status` einen Tag lang Stand, Titel und
+  Fehlertext dieses einen Auftrags, und das Werkzeug `video_job_status` gibt
+  dem Assistenten Stand und Titel der eigenen Aufträge, keine Inhalte.
   Mit dem zweiten Schalter „Skills und Aufräum-Werkzeuge“ (Standard aus,
   ADR 0011) sieht der Assistent zusätzlich Namen und Aufbau der eigenen
   Ordner und darf im Konto der Lehrkraft Ordner anlegen, Seiten verschieben,

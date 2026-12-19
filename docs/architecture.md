@@ -426,9 +426,12 @@ bleiben unverändert.
 | | | | |
 |---|---|---|---|
 | POST | `/api/v1/pages/embedded-videos` | `{page_ids}` | eigene Videos, die die Auswahl einbettet („Mitsenden?“ in Postkorb und Export) |
-| GET/POST | `/vu/{token}` | Datei | Einmal-Adresse zum Ablegen eines Videos (15 Minuten, einmal gültig; Tabelle `video_upload_links`, Migration 0048) |
+| GET/POST/PUT | `/vu/{token}` | Datei | Einmal-Adresse zum Ablegen eines Videos (15 Minuten, einmal gültig; Tabelle `video_upload_links`, Migration 0048). Mit Umwandlung auch `.mov`/`.m4v` als Auftrag (Migration 0054) |
+| GET | `/vu/{token}/status` | – | Stand des Auftrags, den die Adresse angelegt hat (ein Tag) |
+| PUT/GET/POST | `/api/v1/video-jobs…` | Datenstrom, JSON | Aufträge der Video-Umwandlung, siehe `docs/api-scopes.md` und ADR 0013 |
 
-MCP: Werkzeug `video_upload_link` (Scope `pages:write`), `list_pages` mit
+MCP: Werkzeuge `video_upload_link` (Scope `pages:write`) und, mit Umwandlung,
+`video_job_status` (Scope `pages:read`), `list_pages` mit
 `kind`, `embed_url`, `embed_state`; Skill `video-einbetten`. Beim Annehmen
 und Importieren biegt `services/relink.py` die Einbettung auf die Kopie um.
 

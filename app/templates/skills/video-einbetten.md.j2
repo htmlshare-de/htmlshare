@@ -1,7 +1,9 @@
 # Video ablegen und in eine Seite einbetten
 
 Auf dieser Instanz kann die Lehrkraft kurze Videos als `.mp4` (höchstens
-{{ video_max_mb }} MB) ablegen. Ein Video ist eine eigene Seite der Art
+{{ video_max_mb }} MB) ablegen.{% if video_convert %} Der Server kann Videos auch
+umwandeln: Dann gehen `.mov` (iPad, iPhone), `.m4v` und größere `.mp4` bis
+{{ video_input_mb }} MB.{% endif %} Ein Video ist eine eigene Seite der Art
 `video`. Eine Lernseite zeigt es mit einer Zeile HTML. Das Video liegt auf
 HTMLShare, nicht bei einem Videodienst.
 
@@ -29,22 +31,43 @@ Ein Video lässt sich nicht als Text übergeben. Es geht an dir vorbei zum
 Server:
 1. `video_upload_link` mit `title`. Setze `is_public: true` nur, wenn die
    Lehrkraft das ausdrücklich will. Ohne öffentliche Freigabe lässt sich das
-   Video nicht einbetten; sag ihr das vorher.
+   Video nicht einbetten; sag ihr das vorher.{% if video_convert %}
+   Frag vorher, wie groß das Video werden soll: `preset` `klein` (480p, für
+   kurze Erklärungen), `mittel` (720p, Vorgabe) oder `gross` (1080p). Will sie
+   eine Mail, wenn es fertig ist, setze `notify_mail: true`.{% endif %}
 2. Das Ergebnis nennt `upload_url`. Die Adresse gilt 15 Minuten und für genau
    eine Datei.
    - Hast du eine Kommandozeile und die Datei: schick sie mit dem `curl` aus
-     dem Ergebnis dorthin. Die Antwort nennt `page_id`, `embed_url` und
-     `embed_state`.
+     dem Ergebnis dorthin. Ohne Umwandlung nennt die Antwort `page_id`,
+     `embed_url` und `embed_state`.
    - Sonst: Gib der Lehrkraft die Adresse. Sie öffnet sie im Browser und
      wählt die Datei. Warte, bis sie sagt, dass es geklappt hat.
-3. Prüfe mit `list_pages` und `kind: "video"`, ob das Video da ist, und mach
+{% if video_convert %}3. Steht im Ergebnis `converts: true`, wandelt der Server das Video erst um.
+   Die Antwort des Uploads nennt `job`. Das dauert etwa so lange wie das
+   Video selbst, bei vielen Aufträgen länger. Sag der Lehrkraft das; sie kann
+   in der Zeit alles schließen. Frag den Stand mit `video_job_status` ab,
+   höchstens alle paar Minuten, nicht in einer Schleife. Bei `status: "done"`
+   nennt das Ergebnis `page_id` und `embed_url`. Das Original wird danach
+   gelöscht.
+4. Prüfe mit `list_pages` und `kind: "video"`, ob das Video da ist, und mach
    mit dem Einbetten weiter.
+{% else %}3. Prüfe mit `list_pages` und `kind: "video"`, ob das Video da ist, und mach
+   mit dem Einbetten weiter.
+{%- endif %}
 
 ## Fehler
 - `VIDEO_TOO_LARGE`: Das Video ist größer als {{ video_max_mb }} MB. Die
   Lehrkraft muss es kürzen oder kleiner speichern (720p, stärker komprimiert).
-- `VIDEO_INVALID`: keine `.mp4`. iPad-Aufnahmen sind `.mov` und müssen erst
+{% if video_convert %}- `VIDEO_INVALID` oder `VIDEO_TYPE`: kein Video, das der Server lesen kann.
+- `VIDEO_JOB_OPEN`: Es läuft schon eine Umwandlung. Erst abwarten
+  (`video_job_status`).
+- `VIDEO_INPUT_TOO_LARGE`, `VIDEO_TOO_LONG`: Das Original ist zu groß oder zu
+  lang für die Umwandlung. Die Lehrkraft muss es kürzen.
+- `status: "failed"` in `video_job_status`: `error.message` sagt, warum. Einen
+  neuen Versuch mit anderer Größe startet die Lehrkraft im Dashboard.
+{% else %}- `VIDEO_INVALID`: keine `.mp4`. iPad-Aufnahmen sind `.mov` und müssen erst
   als MP4 exportiert werden (H.264 und AAC laufen überall).
+{%- endif %}
 - `QUOTA_EXCEEDED`: Der Speicherplatz des Kontos reicht nicht.
 - `UPLOAD_LINK_GONE`: Die Adresse ist abgelaufen oder benutzt. Neue holen.
 

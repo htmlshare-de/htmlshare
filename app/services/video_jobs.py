@@ -167,6 +167,28 @@ def require_allowed(db: Session, user: User) -> None:
         raise AppError(403, "VIDEO_CONVERT_DISABLED", "Videos umwandeln ist für dein Konto nicht freigegeben.")
 
 
+# Endungen, die nur über einen Auftrag gehen; ``.mp4`` geht weiter direkt.
+CONVERT_ONLY = (".mov", ".m4v")
+
+
+def refuse_direct_upload(db: Session, user: User, filename: str | None) -> None:
+    """``/api/v1/pages``: ``.mov``/``.m4v`` mit Umwandlung → 422 mit Verweis.
+
+    Ohne Umwandlung bleibt es beim bisherigen Fehler (Dateityp nicht erlaubt),
+    damit bestehende Skripte dieselbe Antwort sehen wie vorher.
+    """
+    if Path(filename or "").suffix.lower() not in CONVERT_ONLY:
+        return
+    if allowed(db, user):
+        raise AppError(
+            422, "VIDEO_USE_JOBS",
+            "Videos im Format .mov und .m4v wandelt der Server erst um. Lade sie über "
+            "PUT /api/v1/video-jobs/upload hoch (z. B. curl -T video.mov "
+            "\"…/api/v1/video-jobs/upload?name=video.mov&start=1\").",
+            field="file",
+        )
+
+
 def max_input_bytes(db: Session) -> int:
     return _setting_int(db, "video_convert_max_input_mb") * _MB
 

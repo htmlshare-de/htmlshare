@@ -50,6 +50,7 @@ from ..services import packages as packages_service
 from ..services import pages as pages_service
 from ..services import scorm as scorm_service
 from ..services import video as video_service
+from ..services import video_jobs as video_jobs_service
 
 router = APIRouter(prefix="/api/v1/pages", tags=["pages"])
 
@@ -329,7 +330,11 @@ async def create_page(
     trotz ``is_public=true`` privat angelegt, sofern kein Passwort gesetzt
     ist (``public_share_count`` ist dann 0, ``privacy_signals`` enthält
     ``teacher``).
+
+    ``.mov`` und ``.m4v`` gehen nur über ``/api/v1/video-jobs`` (422
+    ``VIDEO_USE_JOBS``, wenn die Umwandlung für das Konto an ist).
     """
+    video_jobs_service.refuse_direct_upload(db, user.user, file.filename)
     content = await storage.read_upload(file, storage.upload_limit_bytes(db))
     filename = file.filename or "upload.html"
     upload_kind = pages_service.resolve_kind(
@@ -608,6 +613,7 @@ async def upload_version(
     note: Optional[str] = Form(None, max_length=200),
 ):
     page = _load_page(db, user, page_id)
+    video_jobs_service.refuse_direct_upload(db, user.user, file.filename)
     content = await storage.read_upload(file, storage.upload_limit_bytes(db))
     if not content:
         raise AppError(400, "FILE_EMPTY", "Datei ist leer.", field="file")

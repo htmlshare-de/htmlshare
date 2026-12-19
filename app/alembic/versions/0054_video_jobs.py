@@ -1,6 +1,6 @@
 """Aufträge der Video-Umwandlung (ADR 0013).
 
-Rein additiv: Tabelle ``video_jobs`` und drei Spalten an
+Rein additiv: Tabelle ``video_jobs`` und vier Spalten an
 ``video_upload_links``. Bestehende Tabellen und damit alle
 Freigabe-Adressen bleiben unberührt.
 
@@ -120,9 +120,18 @@ def upgrade() -> None:
         "video_upload_links",
         sa.Column("notify_mail", sa.Boolean(), nullable=False, server_default=sa.false()),
     )
+    # Auftrag, den die Einmal-Adresse angelegt hat (Statusanzeige nach dem Upload).
+    op.add_column(
+        "video_upload_links",
+        sa.Column(
+            "job_id", sa.BigInteger(),
+            sa.ForeignKey("video_jobs.id", ondelete="SET NULL"), nullable=True,
+        ),
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("video_upload_links", "job_id")
     op.drop_column("video_upload_links", "notify_mail")
     op.drop_column("video_upload_links", "preset")
     op.drop_column("video_upload_links", "target_mb")

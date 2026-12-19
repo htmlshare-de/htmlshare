@@ -84,7 +84,8 @@ Jeder Proxy muss:
    200 MB groß sein, SCORM-Pakete, Videos und Sicherungen der Konten haben
    eigene Grenzen im Admin-Bereich. Mit eingeschalteter Video-Umwandlung
    kommen Originale bis zu ihrer eigenen Grenze (Vorgabe 500 MB) über
-   `/api/v1/video-jobs/upload`. Erlaube die größere Grenze nur dort, mit
+   `/api/v1/video-jobs/upload` und über die Einmal-Adressen `/vu/…` für
+   KI-Assistenten. Erlaube die größere Grenze nur dort, mit
    `proxy_read_timeout` von 600 s; die Beispiele unten zeigen das. Caddy hat
    keine eigene Grenze für Uploads.
 

@@ -78,6 +78,7 @@ Ja, wenn eure Administration [Videos](videos.md) eingeschaltet hat.
 
 - **Vorhandenes Video einbauen:** „Bau mein Video ‚Bruchrechnen‘ oben in die Seite ‚Arbeitsblatt Brüche‘ ein.“ Der Assistent findet das Video und setzt die Einbett-Zeile in die Seite. Das geht nur, wenn die Freigabe des Videos öffentlich ist und kein Passwort hat. Sonst sagt er dir das, und du stellst die Freigabe im Dashboard um.
 - **Neues Video ablegen:** Ein Video kann der Assistent nicht selbst durchreichen. Er gibt dir stattdessen eine **Hochlade-Adresse**. Du öffnest sie im Browser, wählst die `.mp4` und klickst auf **Hochladen**. Danach sagst du dem Assistenten Bescheid, und er macht weiter. Arbeitet der Assistent auf deinem Computer (zum Beispiel Claude Code), schickt er die Datei selbst dorthin.
+- **Video vom iPad oder iPhone:** Wandelt euer Server Videos um (siehe [Videos](videos.md)), nimmt die Hochlade-Adresse auch `.mov` und `.m4v` an. Der Assistent fragt dich vorher, wie groß das Video werden soll, und auf Wunsch kommt eine Mail, wenn es fertig ist. Nach dem Hochladen zeigt die Seite einen Balken und dann den Stand der Umwandlung. Du kannst sie schließen; die Umwandlung läuft weiter. Der Assistent fragt den Stand später selbst ab und baut das Video ein, wenn es fertig ist. Das Original wird danach gelöscht.
 
 Die Hochlade-Adresse gilt 15 Minuten und für genau ein Video. Wer sie hat, kann ein Video in dein Konto legen, aber nichts lesen oder ändern. Gib sie trotzdem nicht weiter.
 
