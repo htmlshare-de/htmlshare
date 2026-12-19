@@ -1,0 +1,7 @@
+{
+  "titel": "0.40.0 – Videos vom iPad",
+  "betreff": "Neu in {app_name}: Videos direkt vom iPad hochladen",
+  "ab_version": "0.40.0",
+  "braucht": ["video_convert"],
+  "bilder": {"dialog": "dialog.jpg"}
+}
