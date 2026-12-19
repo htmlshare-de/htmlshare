@@ -10,8 +10,8 @@
   function statusText(d) {
     if (d.status === 'done') {
       return d.embed_state === 'ok'
-        ? 'Fertig. Das Video liegt in deinem Konto und lässt sich einbetten. Du kannst zu deinem KI-Assistenten zurückgehen.'
-        : 'Fertig. Das Video liegt in deinem Konto. Zum Einbetten muss seine Freigabe im Dashboard öffentlich sein.';
+        ? 'Das Video liegt in deinem Konto und lässt sich einbetten. Du kannst zu deinem KI-Assistenten zurückgehen.'
+        : 'Das Video liegt in deinem Konto. Zum Einbetten muss seine Freigabe im Dashboard öffentlich sein.';
     }
     if (d.status === 'failed') return 'Gescheitert: ' + ((d.error && d.error.message) || 'unbekannter Fehler');
     if (d.status === 'cancelled') return 'Abgebrochen.';
@@ -22,6 +22,18 @@
       return `Wird umgewandelt, ${d.progress || 0} %${eta}.`;
     }
     return 'Wird geprüft …';
+  }
+
+  const DONE_HEAD = { done: 'Video fertig', failed: 'Umwandlung gescheitert', cancelled: 'Umwandlung abgebrochen' };
+
+  // Am Ende passen Überschrift und Hinweise „läuft weiter“ nicht mehr.
+  function finish(box, status) {
+    const head = box.querySelector('[data-hs="vu-status-head"]');
+    if (head && DONE_HEAD[status]) head.textContent = DONE_HEAD[status];
+    box.querySelectorAll('[data-hs="vu-status-lead"], [data-hs="vu-status-hint"]')
+      .forEach((el) => el.classList.add('d-none'));
+    const bar = box.querySelector('[data-hs="vu-status-bar"]');
+    if (bar && status !== 'done') bar.parentElement.classList.add('d-none');
   }
 
   function poll(box) {
@@ -37,7 +49,8 @@
           const d = body.data;
           text.textContent = statusText(d);
           if (bar) bar.style.width = `${d.status === 'done' ? 100 : d.progress || 0}%`;
-          if (!['done', 'failed', 'cancelled'].includes(d.status)) setTimeout(tick, POLL_MS);
+          if (['done', 'failed', 'cancelled'].includes(d.status)) finish(box, d.status);
+          else setTimeout(tick, POLL_MS);
         })
         .catch(() => setTimeout(tick, POLL_MS * 3));
     };
@@ -51,9 +64,11 @@
     box.dataset.statusUrl = statusUrl;
     const h = document.createElement('h1');
     h.className = 'h4 mb-2';
+    h.dataset.hs = 'vu-status-head';
     h.textContent = 'Video hochgeladen';
     const p = document.createElement('p');
     p.className = 'mb-2';
+    p.dataset.hs = 'vu-status-lead';
     p.textContent = `„${data.title}“ wird jetzt umgewandelt und erscheint danach in deinem Konto.`;
     const text = document.createElement('p');
     text.className = 'mb-2';
@@ -69,6 +84,7 @@
     progress.appendChild(bar);
     const hint = document.createElement('p');
     hint.className = 'text-muted small mb-0';
+    hint.dataset.hs = 'vu-status-hint';
     hint.textContent = 'Du kannst diese Seite schließen; die Umwandlung läuft weiter. Das Original wird danach gelöscht.';
     box.append(h, p, text, progress, hint);
     card.replaceChildren(box);

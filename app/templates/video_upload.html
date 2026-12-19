@@ -22,8 +22,8 @@
     {% elif state == "converting" %}
       <div class="text-center" data-hs="vu-status" data-status-url="{{ status_url }}">
         <i class="bi bi-arrow-repeat text-primary" style="font-size: 2.5rem;"></i>
-        <h1 class="h4 mt-3 mb-2">Video hochgeladen</h1>
-        <p class="mb-2">„{{ title }}“ wird jetzt umgewandelt und erscheint danach in deinem Konto.</p>
+        <h1 class="h4 mt-3 mb-2" data-hs="vu-status-head">Video hochgeladen</h1>
+        <p class="mb-2" data-hs="vu-status-lead">„{{ title }}“ wird jetzt umgewandelt und erscheint danach in deinem Konto.</p>
         <p class="mb-2" data-hs="vu-status-text">
           {% if status == "queued" %}In der Warteschlange{% if position %} (Platz {{ position }}){% endif %}.
           {% elif status == "running" %}Wird umgewandelt, {{ progress or 0 }}&nbsp;%.
@@ -32,7 +32,7 @@
         <div class="progress mb-3" style="height: .6rem;" role="progressbar" aria-label="Fortschritt der Umwandlung">
           <div class="progress-bar" data-hs="vu-status-bar" style="width: {{ progress or 0 }}%"></div>
         </div>
-        <p class="text-muted small mb-0">
+        <p class="text-muted small mb-0" data-hs="vu-status-hint">
           Du kannst diese Seite schließen; die Umwandlung läuft weiter. Das Original wird danach gelöscht.
         </p>
       </div>
@@ -55,11 +55,12 @@
       <p class="text-muted small mb-3">
         {% if convert %}
         Eine <code>.mov</code>-, <code>.mp4</code>- oder <code>.m4v</code>-Datei, höchstens {{ max_mb }}&nbsp;MB.
-        Der Server wandelt das Video um und legt es danach in deinem Konto ab
+        Der Server wandelt das Video um und legt es danach in deinem Konto ab.
+        {% if is_public %}Es wird <strong>öffentlich</strong> freigegeben{% else %}Es bleibt zunächst privat{% endif %}.
         {% else %}
         Eine <code>.mp4</code>-Datei, höchstens {{ max_mb }}&nbsp;MB. Das Video wird in deinem Konto abgelegt
-        {% endif %}
         {% if is_public %}und <strong>öffentlich</strong> freigegeben{% else %}und bleibt zunächst privat{% endif %}.
+        {% endif %}
         Die Adresse gilt 15&nbsp;Minuten und für ein Video.
         {% if convert %}Das Original wird nach der Umwandlung gelöscht.{% if notify_mail %} Wenn es fertig ist, bekommst du eine Mail.{% endif %}{% endif %}
       </p>
