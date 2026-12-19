@@ -63,6 +63,7 @@ from .version import APP_VERSION
 from .routers import (
     admin as admin_router,
     admin_groups as admin_groups_router,
+    admin_statistics as admin_statistics_router,
     admin_reports as admin_reports_router,
     admin_throttle as admin_throttle_router,
     admin_partner as admin_partner_router,
@@ -448,6 +449,7 @@ app.include_router(github_router.webhook_router)
 app.include_router(admin_router.router)
 app.include_router(admin_partner_router.router)
 app.include_router(admin_groups_router.router)
+app.include_router(admin_statistics_router.router)
 app.include_router(admin_throttle_router.router)
 app.include_router(admin_reports_router.router)
 app.include_router(reports_public_router.router)

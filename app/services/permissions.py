@@ -190,6 +190,8 @@ _ENTRIES: list[Permission] = [
     # eigenen Gruppe bearbeiten und einzelne Freigaben sperren.
     Permission("admin.reports", "admin",
                "Meldungen bearbeiten und Freigaben sperren", min_role=A, defaults=_A),
+    Permission("admin.statistics", "admin",
+               "Statistik: Last und Traffic der Gruppe ansehen", min_role=A, defaults=_A),
     Permission("admin.content_others", "admin",
                "Inhalte anderer Konten einsehen und bearbeiten (nie per Token)", min_role=A),
     # --- System (nur Superadmin) --------------------------------------------

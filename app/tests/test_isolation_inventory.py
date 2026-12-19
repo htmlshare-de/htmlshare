@@ -82,6 +82,7 @@ ROUTES: dict[str, str] = {
     "GET /admin/einladungen/{invite_id}/druck": SCOPED,
     "GET /admin/gruppen": SCOPED,
     "GET /admin/meldungen": SCOPED,
+    "GET /admin/statistik": SCOPED,
     "GET /admin/partner": SCOPED,            # prüfen: Partner-Apps global, Verknüpfungen je Gruppe
     "GET /admin/wartung": SCOPED,            # prüfen: Banner global, Rundmail je Gruppe
     "GET /admin/settings": GLOBAL,

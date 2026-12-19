@@ -51,6 +51,7 @@
             {% if can("admin.signup_codes") %}<li><a class="dropdown-item" href="/admin/einladungen"><i class="bi bi-qr-code"></i> Einladungscodes</a></li>{% endif %}
             {% if can("admin.permissions") or can("system.permissions") %}<li><a class="dropdown-item" href="/admin/permissions"><i class="bi bi-shield-check"></i> Berechtigungen</a></li>{% endif %}
             {% if can("admin.reports") %}<li><a class="dropdown-item" href="/admin/meldungen"><i class="bi bi-flag"></i> Meldungen{% if reports_open %} <span class="badge rounded-pill text-bg-danger ms-1" data-hs="nav-reports-badge">{{ reports_open }}</span>{% endif %}</a></li>{% endif %}
+            {% if can("admin.statistics") %}<li><a class="dropdown-item" href="/admin/statistik" data-hs="nav-statistics"><i class="bi bi-bar-chart-line"></i> Statistik</a></li>{% endif %}
             {% if can("admin.audit") %}<li><a class="dropdown-item" href="/admin/audit"><i class="bi bi-list-check"></i> Audit-Log</a></li>{% endif %}
             {% if can("admin.settings") %}<li><a class="dropdown-item" href="/admin/settings"><i class="bi bi-sliders"></i> Einstellungen</a></li>{% endif %}
             {% if can("system.settings") %}<li><a class="dropdown-item" href="/admin/system"><i class="bi bi-hdd-network"></i> System <span class="badge rounded-pill text-bg-warning ms-1 d-none" id="hs-limits-badge" data-hs="nav-limits-badge"></span></a></li>{% endif %}
