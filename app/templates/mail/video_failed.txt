@@ -1,0 +1,17 @@
+{% autoescape false %}{{ subject }}
+
+Hallo {{ first_name or "zusammen" }},
+
+dein Video „{{ title }}“ konnte in {{ app_name }} nicht umgewandelt werden.
+{% if error %}
+{{ error }}
+{% endif %}
+{% if can_retry %}Das Original liegt noch {{ keep_hours }} Stunden auf dem Server. In der Ablage
+kannst du es mit einer anderen Größe noch einmal versuchen.{% else %}Bitte lade das Video in der Ablage noch einmal hoch.{% endif %}
+
+Zur Ablage (nach der Anmeldung):
+{{ dashboard_url }}
+
+---
+Diese Mail kam, weil du beim Hochladen „Per Mail Bescheid geben“ angekreuzt hast.
+{% endautoescape %}

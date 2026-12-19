@@ -45,5 +45,6 @@ from .system import (  # noqa: F401
     MailUsage,
     ShareReport,
     ThrottleEvent,
+    VideoJob,
     VideoUploadLink,
 )

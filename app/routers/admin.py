@@ -105,6 +105,7 @@ from ..services import (
     previews,
     scorm as scorm_service,
     video as video_service,
+    video_jobs as video_jobs_service,
     shares as shares_service,
     permissions as permissions_service,
     settings as settings_repo,
@@ -1336,6 +1337,16 @@ BACKUP_LIMITS = {
     ),
 }
 
+# Video-Umwandlung (services/video_jobs.py, ADR 0013)
+_VJ = video_jobs_service.LIMITS
+VIDEO_CONVERT_LIMITS = {
+    "video_convert_max_input_mb": (*_VJ["video_convert_max_input_mb"], "Die Größe eines Originals (MB)"),
+    "video_convert_max_minutes": (*_VJ["video_convert_max_minutes"], "Die Länge eines Videos (Minuten)"),
+    "video_convert_parallel": (*_VJ["video_convert_parallel"], "Die Zahl gleichzeitiger Umwandlungen"),
+    "video_convert_threads": (*_VJ["video_convert_threads"], "Die Zahl der Threads je Umwandlung"),
+    "video_convert_work_max_mb": (*_VJ["video_convert_work_max_mb"], "Der Platz für Originale (MB)"),
+}
+
 def _allowed_setting_owners(db: Session, user: CurrentUser) -> set[str]:
     """Welche Eigentümer-Rechte das Konto für Einstellungen hat.
 
@@ -1471,6 +1482,12 @@ def get_settings_view(
             scorm_max_upload_mb=scorm_service.max_upload_bytes(db) // (1024 * 1024),
             video_enabled=video_service.is_enabled(db),
             video_max_upload_mb=video_service.max_upload_bytes(db) // (1024 * 1024),
+            video_convert_enabled=bool(settings_repo.get_scalar(db, "video_convert_enabled", False)),
+            video_convert_max_input_mb=video_jobs_service.max_input_bytes(db) // (1024 * 1024),
+            video_convert_max_minutes=video_jobs_service.max_seconds(db) // 60,
+            video_convert_parallel=video_jobs_service.parallel(db),
+            video_convert_threads=video_jobs_service.threads(db),
+            video_convert_work_max_mb=video_jobs_service.work_max_bytes(db) // (1024 * 1024),
             links_enabled=links_service.is_enabled(db),
             links_max_per_account=links_service.max_per_account(db),
             privacy_check_enabled=privacy_check.is_enabled(db),
@@ -1860,6 +1877,10 @@ def update_settings(
                 )
         if field in BACKUP_LIMITS:
             low, high, label = BACKUP_LIMITS[field]
+            if not (low <= int(value) <= high):
+                raise ValidationError(f"{label} muss zwischen {low} und {high} liegen.", field=field)
+        if field in VIDEO_CONVERT_LIMITS:
+            low, high, label = VIDEO_CONVERT_LIMITS[field]
             if not (low <= int(value) <= high):
                 raise ValidationError(f"{label} muss zwischen {low} und {high} liegen.", field=field)
         if field in RESPONSES_LIMITS:
@@ -2769,6 +2790,28 @@ def previews_status(
             renderer_ok=previews.renderer_ok(),
             **previews.counts(db),
         )
+    )
+
+
+@router.get("/video-jobs/status", response_model=Envelope[dict])
+def video_jobs_status(
+    _admin: Annotated[CurrentUser, Depends(SYSTEM_SETTINGS)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """Zustand der Video-Umwandlung für die Karte „Videos“ (ADR 0013).
+
+    Nur Zahlen, keine Titel oder Namen: Superadmins sehen, ob der Dienst
+    antwortet und wie voll die Schlange ist.
+    """
+    health = video_jobs_service.service_status() if video_jobs_service.configured() else None
+    return envelope(
+        {
+            "configured": video_jobs_service.configured(),
+            "service_ok": health is not None and health.get("status") == "ok",
+            "service_max_parallel": (health or {}).get("max_parallel"),
+            **video_jobs_service.stats(db),
+            "work_max_mb": video_jobs_service.work_max_bytes(db) // (1024 * 1024),
+        }
     )
 
 

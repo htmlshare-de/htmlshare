@@ -13,9 +13,11 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    SmallInteger,
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -282,3 +284,109 @@ class VideoUploadLink(Base):
         BigInteger, ForeignKey("pages.id", ondelete="SET NULL"), nullable=True
     )
     api_token_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Video-Umwandlung (Migration 0054): Größe und Mail für den Auftrag, den
+    # ``POST /vu/<token>`` anlegt, wenn die Umwandlung an ist.
+    target_mb: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    preset: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    notify_mail: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    # Der Auftrag, den die Adresse angelegt hat (für ``GET /vu/<token>/status``).
+    job_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("video_jobs.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class VideoJob(Base):
+    """Auftrag der Video-Umwandlung (Migration 0054, ADR 0013).
+
+    Siehe ADR 0013. Das Original
+    liegt als ``<uuid>.orig`` im Arbeits-Volume ``video-in``, das Ergebnis
+    kommt als ``<uuid>.mp4`` aus ``video-out``; ``services.video_jobs``
+    legt daraus die Video-Seite an. Je Person ist höchstens ein Auftrag
+    offen (``uq_video_jobs_one_open``).
+    """
+
+    __tablename__ = "video_jobs"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('uploaded','probed','queued','running','done','failed','cancelled')",
+            name="status",
+        ),
+        CheckConstraint("source IN ('web','api','mcp')", name="source"),
+        CheckConstraint(
+            "preset IS NULL OR preset IN ('klein','mittel','gross','eigen')", name="preset"
+        ),
+        CheckConstraint("progress BETWEEN 0 AND 100", name="progress"),
+        UniqueConstraint("uuid"),
+        Index(
+            "uq_video_jobs_one_open",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status IN ('uploaded','probed','queued','running')"),
+        ),
+        Index("ix_video_jobs_status_queued", "status", "queued_at"),
+        Index("ix_video_jobs_user_created", "user_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    uuid: Mapped[uuid_mod.UUID] = mapped_column(
+        UUID(as_uuid=True), nullable=False, default=uuid_mod.uuid4
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    group_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    source: Mapped[str] = mapped_column(String(8), nullable=False, default="web", server_default="web")
+    status: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="uploaded", server_default="uploaded"
+    )
+    target_folder_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("folders.id", ondelete="SET NULL"), nullable=True
+    )
+    target_page_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("pages.id", ondelete="SET NULL"), nullable=True
+    )
+    wants_version: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    is_public: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
+    original_name: Mapped[str] = mapped_column(
+        String(255), nullable=False, default="", server_default=""
+    )
+    original_bytes: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+    probe: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    target_mb: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    preset: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    params: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    notify_mail: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    progress: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default="0")
+    eta_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    attempts: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default="0")
+    error_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    result_page_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("pages.id", ondelete="SET NULL"), nullable=True
+    )
+    result_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    api_token_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    probed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    progress_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    original_deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    mail_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

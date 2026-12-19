@@ -972,6 +972,7 @@ GLOBAL = {
     "/api/v1/admin/maintenance/changelog/status",
     "/api/v1/admin/maintenance/previews",
     "/api/v1/admin/maintenance/previews/rebuild",
+    "/api/v1/admin/video-jobs/status",             # nur Superadmin, nur Zahlen
     "/api/v1/admin/partner-apps",
     "/api/v1/admin/partner-apps/{app_id}",
     "/api/v1/admin/partner-apps/{app_id}/rotate",

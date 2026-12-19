@@ -52,6 +52,7 @@ from ..services import reports as reports_svc
 from ..services import responses as responses_svc
 from ..services import scorm as scorm_svc
 from ..services import video as video_svc
+from ..services import video_jobs as video_jobs_svc
 from ..services import sessions as session_svc
 from ..services import storage as storage_svc
 from ..services import settings as settings_repo
@@ -221,6 +222,12 @@ def _ui_flags(db: Session, user: User, ctx: dict, visible: set[str]) -> dict:
         "nav_api_tokens": bool(ctx["api_tokens_enabled"]),
         "scorm_upload": "ui.scorm_upload" in visible,
         "video_upload": "ui.video_upload" in visible,
+        # Video-Umwandlung (ADR 0013): .mov/.m4v/.mp4
+        # gehen dann über /api/v1/video-jobs mit Dialog und Streifen.
+        "video_convert": (
+            "ui.video_upload" in visible and "ui.video_convert" in visible
+            and video_jobs_svc.allowed(db, user)
+        ),
     }
     if ctx["transfers_enabled"] and not flags["transfers_send"]:
         flags["nav_postkorb"] = transfers_svc.pending_count(db, user.id) > 0
@@ -515,6 +522,17 @@ def dashboard(
             },
             # Hinweis im Standardmodus: was der Expertenmodus zusätzlich zeigt.
             "ui_hidden_hint": _ui_hidden_hint(db, user.user, ctx),
+            # Video-Umwandlung → window.VIDEO_CONVERT und window.VIDEO_JOBS
+            # (Streifen „Videos in Arbeit“ steht nach dem Anmelden sofort).
+            "video_convert_config": {
+                "enabled": bool(ctx.get("video_convert")),
+                "max_input_mb": video_jobs_svc.max_input_bytes(db) // (1024 * 1024),
+                "max_minutes": video_jobs_svc.max_seconds(db) // 60,
+                "max_mb": ctx["video_max_mb"],
+            },
+            "video_jobs_initial": [
+                video_jobs_svc.view(db, j) for j in video_jobs_svc.list_own(db, user.user)
+            ],
             # Geführter Rundgang (services/tour.py) → window.TOUR
             "tour_config": tour_svc.client_config(
                 user.user.tour_seen_version,
@@ -522,7 +540,7 @@ def dashboard(
                 previews_enabled=previews_svc.enabled(),
                 terms_pending=bool(ctx.get("terms_modal_required")),
                 ui_visible=ctx["ui_visible"],
-                **tour_svc.features_from_db(db),
+                **tour_svc.features_from_db(db, user.user),
             ),
         },
     )
@@ -557,7 +575,7 @@ def hilfe(
             transfers_enabled=ctx["transfers_enabled"],
             previews_enabled=previews_enabled,
             ui_visible=expert_visible,
-            **tour_svc.features_from_db(db),
+            **tour_svc.features_from_db(db, user.user),
         )
         if not s.frame
     ]

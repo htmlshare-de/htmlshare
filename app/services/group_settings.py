@@ -60,6 +60,7 @@ SECTIONS: tuple[tuple[str, str], ...] = (
     ("signup", "Einladungscodes"),
     ("api", "API-Tokens, KI-Assistent, Partner-Apps"),
     ("scorm", "SCORM-Pakete"),
+    ("video", "Videos"),
     ("links", "Linksammlung"),
     ("privacy", "Datenschutz-Prüfung"),
     ("reminders", "Erinnerung vor Ablauf"),
@@ -114,6 +115,11 @@ SPECS: dict[str, Spec] = {
     "scorm_enabled": Spec("scorm", "SCORM-Pakete erlauben", BOOL),
     "scorm_max_upload_mb": Spec("scorm", "Größe eines Pakets (MB)", INT, 1, 500),
     "scorm_max_scos": Spec("scorm", "Lerneinheiten je Paket", INT, 1, 1000),
+    # --- Videos (ADR 0013): Umwandlung je Gruppe abschaltbar ---------------
+    "video_convert_enabled": Spec(
+        "video", "Videos umwandeln lassen", BOOL,
+        hint="Wirkt nur, wenn Videos auf der Instanz erlaubt sind. Belegt Rechenzeit des Servers.",
+    ),
     # --- Linksammlung -----------------------------------------------------
     "links_enabled": Spec("links", "Linksammlung erlauben", BOOL),
     "links_max_per_account": Spec("links", "Links je Konto", INT, 10, 5000),
@@ -202,6 +208,10 @@ INSTANCE_ONLY = frozenset(
         # Videos als eigene Seiten: vorerst
         # ein Schalter für die Instanz; je Konto regelt es das Recht feature.video.
         "video_enabled", "video_max_upload_mb",
+        # Video-Umwandlung: Rechenzeit und Platte gehören der Instanz; je
+        # Gruppe gibt es nur den Schalter video_convert_enabled (SPECS).
+        "video_convert_max_input_mb", "video_convert_max_minutes", "video_convert_parallel",
+        "video_convert_threads", "video_convert_work_max_mb",
         # Ausnahmeliste interner IServer (services/safe_fetch.py)
         "iserv_internal_hosts",
         # Fristen der Einladungs- und Rücksetz-Links

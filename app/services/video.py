@@ -6,7 +6,7 @@ andere Datei ausgeliefert (``FileResponse``, Teilabrufe inklusive). In eine
 HTML-Seite kommt es über ``<video src="https://<pages_host>/p/<slug>">``.
 
 Regeln:
-- nur ``.mp4``, eigene Größengrenze ``video_max_upload_mb``;
+- nur ``.mp4``, eigene Größengrenze ``video_max_upload_mb`` (1–100 MB);
 - der Dateikopf muss ein MP4 sein — was im Video steckt, wird nicht geprüft;
 - von einem Video bleibt nur die aktuelle Version liegen (``storage``);
 - kein Datenschutz-Check, kein Vorschaubild.
@@ -30,7 +30,9 @@ KIND = "video"
 VIDEO_EXT = {".mp4"}
 # So heißt die Datei im Versionsordner — unabhängig vom Namen beim Upload.
 ENTRY_NAME = "video.mp4"
-MAX_UPLOAD_MB_LIMIT = 50
+# Obergrenze der Einstellung ``video_max_upload_mb`` (bis v0.39: 50;
+# seit der Video-Umwandlung, ADR 0013).
+MAX_UPLOAD_MB_LIMIT = 100
 
 
 def is_enabled(db: Session) -> bool:

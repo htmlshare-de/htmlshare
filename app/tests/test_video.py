@@ -109,12 +109,13 @@ def test_limit_above_normal_limit(client, completed_setup, monkeypatch):
 
 
 def test_setting_bounds(client, completed_setup):
-    for value in (0, 51):
+    # Obergrenze 100 MB seit der Video-Umwandlung (ADR 0013)
+    for value in (0, 101):
         r = client.put("/api/v1/admin/settings", json={"video_max_upload_mb": value})
         assert r.status_code == 422, value
-    assert client.put("/api/v1/admin/settings", json={"video_max_upload_mb": 50}).status_code == 204
+    assert client.put("/api/v1/admin/settings", json={"video_max_upload_mb": 100}).status_code == 204
     data = client.get("/api/v1/admin/settings").json()["data"]
-    assert data["video_max_upload_mb"] == 50 and data["video_enabled"] is False
+    assert data["video_max_upload_mb"] == 100 and data["video_enabled"] is False
 
 
 def test_permission_can_be_withdrawn(client, make_teacher, completed_setup):

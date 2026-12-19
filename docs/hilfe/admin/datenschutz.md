@@ -3,7 +3,7 @@ titel: Datenschutz
 rolle: admin
 routen: []
 nur_superadmin: false
-stand: 2026-12-18
+stand: 2026-12-19
 ---
 
 Diese Seite gibt dir einen Überblick, welche personenbezogenen Daten HTMLShare speichert, wo sie liegen und wann sie gelöscht werden. Sie hilft dir beim Ausfüllen des Verarbeitungsverzeichnisses und beim Beantworten von Auskunfts- und Löschanfragen. Sie ersetzt nicht die Prüfung durch die Datenschutzbeauftragte bzw. den Datenschutzbeauftragten deiner Schule.
@@ -16,6 +16,7 @@ Alle Daten liegen auf deinem Server, an drei Stellen:
 |---|---|
 | Datenbank | Konten, Verzeichnis der Seiten und Ordner, Freigaben, Einstellungen, Protokolle, gespeicherte Eingaben |
 | Dateiablage (`uploads`) | hochgeladene Dateien der Seiten, Vorschaubilder, Sicherungen der Konten |
+| Arbeitsplatz der Video-Umwandlung (`video-in`, `video-out`) | Originale und halbfertige Videos, nur solange eine Umwandlung läuft oder auf eine Entscheidung wartet |
 | Sicherungen der Datenbank | tägliche Kopien der Datenbank und Kopien vor jedem Update |
 
 An Dritte gibt HTMLShare von sich aus nichts weiter. Ausnahmen entstehen nur durch das, was du einschaltest oder was Lehrkräfte selbst verbinden; sie stehen im Abschnitt „Wer Daten von außen erhält“.
@@ -51,6 +52,8 @@ An Dritte gibt HTMLShare von sich aus nichts weiter. Ausnahmen entstehen nur dur
 Titel, Ordner, Tags, hochgeladene Dateien mit ihren Versionen, Freigaben mit Passwort-Prüfwert und Ablaufdatum, der Bericht des Datenschutz-Checks je Version, Vorschaubilder, Zugangsdaten einer GitHub-Anbindung (verschlüsselt), Sendungen im Postkorb.
 
 Ob in den hochgeladenen Seiten selbst personenbezogene Daten stehen, liegt in der Verantwortung der Lehrkraft.
+
+Ist die Video-Umwandlung an, kommt je Auftrag eine Zeile mit Dateiname und Größe des Originals, Titel, Ziel-Ordner, technischen Angaben (Länge, Auflösung, Format), Fortschritt und Fehlertext dazu. Die Umwandlung geschieht auf eurem Server und entfernt eingebettete Angaben wie Aufnahmeort und Gerät. Das Original wird danach gelöscht.
 
 ### Aufrufe freigegebener Seiten
 
@@ -126,6 +129,8 @@ Am Stand werden keine IP-Adressen, Namen oder Gerätekennungen gespeichert. Der 
 | Zähler der verschickten Mails (je Tag, Gruppe und Art; ohne Adressen und Betreffs) | nach 90 Tagen | – |
 | Meldungen zu Freigaben | 90 Tage nach der Erledigung; offene bleiben bis zur Bearbeitung | – |
 | Offene Sendungen im Postkorb | nach der Abholfrist (Vorgabe 30 Tage) | Einstellungen → „Versand an Kolleg:innen (Postkorb)“ |
+| Originale der Video-Umwandlung | sofort nach der Umwandlung oder dem Abbrechen; nach einem Fehler oder ohne gewählte Größe nach 24 Stunden | – |
+| Aufträge der Video-Umwandlung (ohne das Video) | 30 Tage nach dem Ende | – |
 | Einladungs- und Reset-Links | mit Einlösung oder Ablauf ungültig | Einstellungen → „Token-Gültigkeitsdauer“ |
 | Verbundene Apps | sofort unwirksam durch „Trennen“; beendete Verbindungen werden 30 Tage später gelöscht | – |
 | Statistik der Aufrufe | bleibt erhalten, solange die Seite besteht | – |

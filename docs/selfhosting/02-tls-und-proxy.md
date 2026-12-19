@@ -82,7 +82,12 @@ Jeder Proxy muss:
 4. Uploads bis **256 MB** durchlassen (`client_max_body_size` bei Nginx).
    `MAX_UPLOAD_MB` gilt für einzelne Dateien; ein Paket (ZIP-Import) darf bis
    200 MB groß sein, SCORM-Pakete, Videos und Sicherungen der Konten haben
-   eigene Grenzen im Admin-Bereich.
+   eigene Grenzen im Admin-Bereich. Mit eingeschalteter Video-Umwandlung
+   kommen Originale bis zu ihrer eigenen Grenze (Vorgabe 500 MB) über
+   `/api/v1/video-jobs/upload` und über die Einmal-Adressen `/vu/…` für
+   KI-Assistenten. Erlaube die größere Grenze nur dort, mit
+   `proxy_read_timeout` von 600 s; die Beispiele unten zeigen das. Caddy hat
+   keine eigene Grenze für Uploads.
 
 Den HSTS-Header setzt die App selbst; setze ihn im Proxy nicht zusätzlich.
 Websockets braucht HTMLShare nicht. Gepuffert werden darf: Es gibt keine

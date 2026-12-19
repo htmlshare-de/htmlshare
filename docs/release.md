@@ -16,8 +16,9 @@ Betreiber einer eigenen Instanz steht der kurze Weg in
 ## Tests
 
 - Jeder Pull Request und jeder Push auf `main` lässt `.github/workflows/ci.yml`
-  laufen: die App-Tests mit Postgres 16, die Tests der Deploy-Skripte und die
-  Renderer-Tests mit Chromium.
+  laufen: die App-Tests mit Postgres 16, die Tests der Deploy-Skripte, die
+  Renderer-Tests mit Chromium und die Tests des Umwandlungsdienstes mit dem
+  selbst gebauten ffmpeg (keine Pflichtprüfung).
 - Vor einem Release läuft die ganze Suite auf genau dem Stand, der getaggt wird.
   `release.yml` lässt sie vor dem Bauen der Images noch einmal laufen.
 - Lokal: siehe [`CONTRIBUTING.md`](../CONTRIBUTING.md). Tests teilen sich eine
@@ -79,8 +80,9 @@ Sonst wartet jeder Pull Request auf eine Prüfung, die nie kommt.
 
 3. Den Rest erledigt `.github/workflows/release.yml`: Es prüft Tag und
    CHANGELOG-Abschnitt (`sh scripts/changelog-section.sh X.Y.Z`), lässt die
-   Tests laufen, baut `ghcr.io/htmlshare-de/htmlshare:vX.Y.Z` und
-   `ghcr.io/htmlshare-de/htmlshare-renderer:vX.Y.Z` und legt das GitHub-Release
+   Tests laufen, baut `ghcr.io/htmlshare-de/htmlshare:vX.Y.Z`,
+   `ghcr.io/htmlshare-de/htmlshare-renderer:vX.Y.Z` und
+   `ghcr.io/htmlshare-de/htmlshare-transcoder:vX.Y.Z` und legt das GitHub-Release
    mit dem CHANGELOG-Abschnitt als Text an. Scheitert ein Schritt, gibt es kein
    Release; der Tag bleibt trotzdem stehen.
 

@@ -107,6 +107,10 @@ _ENTRIES: list[Permission] = [
     # Videos als eigene Seiten.
     Permission("feature.video", "feature", "Videos hochladen", defaults=_TA,
                setting="video_enabled"),
+    # Video-Umwandlung (ADR 0013). Wirkt nur zusammen
+    # mit feature.video (services/video_jobs.allowed).
+    Permission("feature.video_convert", "feature", "Videos umwandeln lassen", defaults=_TA,
+               setting="video_convert_enabled"),
     Permission("feature.backups", "feature", "Sicherung des eigenen Kontos",
                defaults=_TA, setting="backups_enabled"),
     Permission("feature.autobackup", "feature", "Automatische Sicherung",
@@ -458,6 +462,8 @@ UI_ITEMS: tuple[UiItem, ...] = (
            "Knopf „SCORM-Paket“, SCORM-Hinweis in der Ablage"),
     UiItem("ui.video_upload", "Videos hochladen", "feature.video", True,
            "Videos (.mp4) in der Ablage, „Einbettcode kopieren“"),
+    UiItem("ui.video_convert", "Videos umwandeln", "feature.video_convert", True,
+           "Videos als .mov/.m4v/.mp4 mit Größenwahl, Streifen „Videos in Arbeit“"),
     UiItem("ui.backups", "Sicherung", "feature.backups", True, "Karte „Sicherung“ im Profil"),
     UiItem("ui.ki_prompt", "KI-Prompt", "feature.ki_prompt", True,
            "KI-Prompt im Hilfe-Menü und in der Ablage"),
@@ -928,6 +934,12 @@ SETTING_OWNER: dict[str, str] = {
     # Videos
     "video_enabled": _SYSTEM,
     "video_max_upload_mb": _SYSTEM,
+    "video_convert_enabled": _SYSTEM,
+    "video_convert_max_input_mb": _SYSTEM,
+    "video_convert_max_minutes": _SYSTEM,
+    "video_convert_parallel": _SYSTEM,
+    "video_convert_threads": _SYSTEM,
+    "video_convert_work_max_mb": _SYSTEM,
     # Datenschutz-Check, Erinnerungen
     "privacy_check_enabled": _INSTANCE,
     "help_video_public": _INSTANCE,
@@ -1006,6 +1018,7 @@ FEATURE_SWITCHES = (
     "responses_enabled",
     "scorm_enabled",
     "video_enabled",
+    "video_convert_enabled",
     "backups_enabled",
     "autobackup_enabled",
     "signup_codes_enabled",

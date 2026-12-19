@@ -83,8 +83,9 @@ PULL_IMAGES=0             # 1: fertige Images aus der Registry statt selbst baue
 IMAGE_BASE=ghcr.io/htmlshare-de/htmlshare
 ```
 
-Mit `PULL_IMAGES=1` holt das Skript `IMAGE_BASE:<tag>` und
-`IMAGE_BASE-renderer:<tag>`. Sind sie nicht erreichbar, baut es selbst.
+Mit `PULL_IMAGES=1` holt das Skript `IMAGE_BASE:<tag>`,
+`IMAGE_BASE-renderer:<tag>` und `IMAGE_BASE-transcoder:<tag>`. Sind sie nicht
+erreichbar, baut es selbst.
 
 ## Update-Dienst und Updates aus dem Admin-Bereich
 

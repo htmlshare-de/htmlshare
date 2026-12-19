@@ -132,6 +132,13 @@ class AppSettingsOut(BaseModel):
     # --- Videos als eigene Seiten (services/video.py) ---
     video_enabled: bool = False
     video_max_upload_mb: int = 20
+    # --- Video-Umwandlung (services/video_jobs.py, ADR 0013) ---
+    video_convert_enabled: bool = False
+    video_convert_max_input_mb: int = 500
+    video_convert_max_minutes: int = 20
+    video_convert_parallel: int = 1
+    video_convert_threads: int = 1
+    video_convert_work_max_mb: int = 2000
     # --- Linksammlung (services/links.py) ---
     links_enabled: bool = False
     links_max_per_account: int = 500
@@ -275,6 +282,12 @@ class AppSettingsUpdate(BaseModel):
     scorm_max_upload_mb: int | None = None
     video_enabled: bool | None = None
     video_max_upload_mb: int | None = None
+    video_convert_enabled: bool | None = None
+    video_convert_max_input_mb: int | None = None
+    video_convert_max_minutes: int | None = None
+    video_convert_parallel: int | None = None
+    video_convert_threads: int | None = None
+    video_convert_work_max_mb: int | None = None
     links_enabled: bool | None = None
     links_max_per_account: int | None = None
     privacy_check_enabled: bool | None = None

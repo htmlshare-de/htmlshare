@@ -2,7 +2,7 @@
 titel: Häufige Fragen
 rolle: lehrkraefte
 routen: []
-stand: 2026-12-04
+stand: 2026-12-19
 oeffentlich: true
 ---
 
@@ -58,7 +58,7 @@ Noch nicht. Sie liegt im **Papierkorb** in der linken Leiste und lässt sich dor
 
 ### Kann ich ein Video in meine Seite einbauen?
 
-Ja, wenn eure Administration Videos eingeschaltet hat. Lade das Video als `.mp4` hoch, gib es öffentlich frei und kopier an der Kachel mit ⋮ → **Einbettcode kopieren** die Zeile für deine Seite. Das Video liegt dann auf eurem Server und nicht bei YouTube. Siehe [Videos](videos.md).
+Ja, wenn eure Administration Videos eingeschaltet hat. Lade das Video als `.mp4` hoch (ist bei euch die Umwandlung an, auch als `.mov` vom iPad), gib es öffentlich frei und kopier an der Kachel mit ⋮ → **Einbettcode kopieren** die Zeile für deine Seite. Das Video liegt dann auf eurem Server und nicht bei YouTube. Siehe [Videos](videos.md).
 
 ### Das Video in meiner Seite spielt nicht ab.
 

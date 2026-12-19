@@ -10,15 +10,17 @@ die Gründe für wichtige Entscheidungen in den ADRs unter [`adr/`](adr/).
 Browser ──https──▶ Reverse Proxy ──http──▶ app ──▶ db (PostgreSQL 16)
                    (caddy oder eigener)     │        ▲
                                             │        └── db-backup (pg_dump täglich)
-                                            └──▶ renderer (Chromium, Vorschaubilder)
+                                            ├──▶ renderer (Chromium, Vorschaubilder)
+                                            └──▶ transcoder (ffmpeg, Videos in H.264)
 ```
 
 | Dienst | Aufgabe | Netz |
 |---|---|---|
-| `app` | FastAPI: Oberfläche (Jinja2, Bootstrap, htmx, Alpine.js), REST-API unter `/api/v1`, Auslieferung der Seiten, MCP-Endpunkt; spielt beim Start die Migrationen ein (Alembic) | `internal`, `render`, bei A/C `edge` |
+| `app` | FastAPI: Oberfläche (Jinja2, Bootstrap, htmx, Alpine.js), REST-API unter `/api/v1`, Auslieferung der Seiten, MCP-Endpunkt; spielt beim Start die Migrationen ein (Alembic) | `internal`, `render`, `transcode`, bei A/C `edge` |
 | `db` | PostgreSQL 16 | `internal` |
 | `db-backup` | tägliches `pg_dump` ins Volume `db-backups` | `internal` |
 | `renderer` | rendert Seiten zu Vorschaubildern; ohne Datenbank, ohne App-Geheimnisse, Uploads nur lesend, eigenes Seccomp-Profil ([ADR 0004](adr/0004-vorschau-renderer.md)) | `render` |
+| `transcoder` | wandelt hochgeladene Videos (`.mov`, `.mp4`, `.m4v`) in H.264-MP4 um, nur wenn eingeschaltet; ohne Datenbank, ohne App-Geheimnisse, ohne Weg nach außen, sieht nur die Volumes `video-in` (lesend) und `video-out` ([ADR 0013](adr/0013-video-umwandlung.md)) | `transcode` |
 | `caddy` | nur Variante A/C: HTTPS, Zertifikate | `edge` |
 
 Dateien liegen im Volume `uploads`, Verzeichnisse je Seite mit ihren Versionen.
@@ -69,6 +71,7 @@ keine Version und keine Migration.
 | `app/templates/`, `app/static/` | Oberfläche; Bibliotheken holt `scripts/fetch-vendor.sh` |
 | `app/tests/` | pytest gegen echtes PostgreSQL |
 | `renderer/` | eigener Dienst mit eigenen Tests |
+| `transcoder/` | Umwandlungsdienst mit selbst gebautem ffmpeg und eigenen Tests |
 | `scripts/deploy.sh`, `deploy/` | Updates, Update-Dienst, Compose-Varianten |
 | `docs/hilfe/` | Hilfe, die die App selbst anzeigt |
 
@@ -88,3 +91,4 @@ keine Version und keine Migration.
 | [0010](adr/0010-gruppen.md) | Gruppen |
 | [0011](adr/0011-mcp-skills.md) | Skills über MCP |
 | [0012](adr/0012-mcp-ersatzadressen.md) | Ersatzadressen für MCP |
+| [0013](adr/0013-video-umwandlung.md) | Videos in H.264 umwandeln |

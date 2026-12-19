@@ -8,6 +8,7 @@ Caller, weil sich die Audit-Payload unterscheidet.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -121,6 +122,8 @@ def create_page(
     source: str = "upload",
     note: str | None = "initial",
     kind: str = "html",
+    source_path: Path | None = None,
+    limit_bytes: int | None = None,
 ) -> CreatedPage:
     """Neue Page mit erster Version und Default-``Standard``-Share.
 
@@ -134,9 +137,17 @@ def create_page(
     (``held_private``). Die Lehrkraft kann sie danach selbst öffentlich
     stellen — es ist ein anderer Ausgangszustand, keine Sperre.
     """
-    if not content:
-        raise AppError(400, "FILE_EMPTY", "Datei ist leer.", field="file")
-    storage.check_quota(db, user_id, quota_mb, len(content))
+    if source_path is not None:
+        # Ergebnis einer Video-Umwandlung (ADR 0013): Das Budget „Uploads je
+        # Konto“ hat schon das Original gezählt.
+        incoming = source_path.stat().st_size
+        if not incoming:
+            raise AppError(400, "FILE_EMPTY", "Datei ist leer.", field="file")
+        storage.check_quota(db, user_id, quota_mb, incoming, budget=False)
+    else:
+        if not content:
+            raise AppError(400, "FILE_EMPTY", "Datei ist leer.", field="file")
+        storage.check_quota(db, user_id, quota_mb, len(content))
     verify_folder(db, folder_id, user_id)
 
     page = Page(user_id=user_id, folder_id=folder_id, title=title.strip())
@@ -151,6 +162,8 @@ def create_page(
         source=source,
         note=note,
         kind=kind,
+        source_path=source_path,
+        limit_bytes=limit_bytes,
     )
     if storage.is_image(upload_filename):
         page.cover_filename = f"{written.relative_dir}/{written.entry_file}"

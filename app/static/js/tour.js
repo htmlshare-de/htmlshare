@@ -242,7 +242,26 @@
       history.replaceState(null, '', location.pathname + (qs ? `?${qs}` : '') + location.hash);
     }
     const mode = asked === 'full' || asked === 'new' ? asked : CFG.autostart;
-    if (mode) start(mode);
+    if (mode) startWhenFree(mode);
+  }
+
+  // Ein offener Dialog (z. B. „Video umwandeln“ direkt nach dem Ablegen
+  // einer Datei) geht vor: Der Rundgang wartet, bis er zu ist.
+  function dialogOpen() {
+    return [...document.querySelectorAll('.modal, .modal-backdrop')].some(
+      (el) => el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none');
+  }
+
+  function startWhenFree(mode) {
+    if (!dialogOpen()) {
+      start(mode);
+      return;
+    }
+    const iv = setInterval(() => {
+      if (dialogOpen()) return;
+      clearInterval(iv);
+      start(mode);
+    }, 1000);
   }
 
   window.HSTour = { boot, start };

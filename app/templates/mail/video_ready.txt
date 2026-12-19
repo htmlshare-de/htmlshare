@@ -1,0 +1,14 @@
+{% autoescape false %}{{ subject }}
+
+Hallo {{ first_name or "zusammen" }},
+
+dein Video „{{ title }}“ ist in {{ app_name }} fertig umgewandelt ({{ size }}).
+Es liegt jetzt in deiner Ablage; den Einbettcode findest du dort am Video.
+
+Zur Ablage (nach der Anmeldung):
+{{ dashboard_url }}
+
+---
+Diese Mail kam, weil du beim Hochladen „Per Mail Bescheid geben“ angekreuzt hast.
+Die Originaldatei wurde nach der Umwandlung gelöscht.
+{% endautoescape %}

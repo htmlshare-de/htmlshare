@@ -41,7 +41,7 @@ log = logging.getLogger(__name__)
 
 KINDS = (
     "invite", "reset", "transfer", "reminder", "backup", "broadcast", "account", "system",
-    "feedback",
+    "feedback", "video",
 )
 # Gehen immer raus: kündigen eine Löschung an bzw. gehen an Superadmins.
 ALWAYS = frozenset({"account", "system"})

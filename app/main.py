@@ -71,6 +71,7 @@ from .routers import (
     account_expired as account_expired_router,
     backup_links as backup_links_router,
     video_upload as video_upload_router,
+    video_jobs as video_jobs_router,
     backups as backups_router,
     exports as exports_router,
     feedback as feedback_router,
@@ -187,6 +188,19 @@ async def lifespan(_app: FastAPI):
             backups_service.tick,
             trigger=IntervalTrigger(seconds=15),
             id="backups_tick",
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+        )
+        # Video-Umwandlung (ADR 0013): Fortschritt abholen, fertige Videos
+        # als Seite anlegen, neue Aufträge starten. Ohne TRANSCODER_TOKEN und
+        # ohne Schalter kehrt er sofort zurück.
+        from .services import video_jobs as video_jobs_service
+
+        scheduler.add_job(
+            video_jobs_service.tick,
+            trigger=IntervalTrigger(seconds=5),
+            id="video_jobs_tick",
             replace_existing=True,
             max_instances=1,
             coalesce=True,
@@ -380,6 +394,7 @@ app.include_router(mfa_router.router)
 app.include_router(backups_router.router)
 app.include_router(backup_links_router.router)
 app.include_router(video_upload_router.router)
+app.include_router(video_jobs_router.router)
 app.include_router(account_expired_router.router)
 app.include_router(pages_router.router)
 app.include_router(folders_router.router)

@@ -125,3 +125,19 @@ jobs:
       - name: pytest
         working-directory: renderer
         run: python -m pytest -q -p no:cacheprovider tests
+
+  transcoder:
+    name: Umwandlungsdienst (pytest, ffmpeg)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Baut das Dienst-Image mit dem selbst gebauten ffmpeg (prüft dabei die
+      # SHA-256 der Quelle) und darauf das Test-Image, wie in ADR 0013.
+      - name: Dienst-Image
+        run: docker build -t htmlshare-transcoder:dev transcoder
+      - name: Test-Image
+        run: docker build -t htmlshare-transcoder-test:dev -f transcoder/tests/Dockerfile transcoder
+      # Wie im Betrieb: Dateisystem nur lesend, ohne Capabilities.
+      - name: pytest
+        run: docker run --rm --read-only --tmpfs /tmp:size=512m --cap-drop ALL htmlshare-transcoder-test:dev

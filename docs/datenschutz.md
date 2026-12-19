@@ -228,12 +228,29 @@ Begründung der Entwurfsentscheidungen: `docs/adr/0005-ergebnisse-speichern.md`.
 (standardmäßig aus) laden Lehrkräfte kurze Videos als `.mp4` hoch und binden
 sie in ihre Seiten ein. Das Video liegt auf dieser Instanz und wird von ihr
 ausgeliefert; beim Abspielen entsteht keine Verbindung zu Dritten. Der Server
-wertet das Video nicht aus und wandelt es nicht um. Abrufe eines Videos
+wertet den Inhalt des Videos nicht aus. Abrufe eines Videos
 werden nicht gezählt und stehen nicht im Zugriffsprotokoll. Eingebettet
 werden kann nur ein Video mit öffentlicher Freigabe ohne Passwort: Wer die
 Adresse kennt, kann es abrufen. Sind Personen zu sehen oder zu hören, ist
 die Lehrkraft für die Einwilligung verantwortlich; die Hilfe weist darauf
 hin. Von einem Video bleibt nur die aktuelle Version gespeichert.
+
+**Video-Umwandlung (Tabelle `video_jobs`, Volumes `video-in` und `video-out`).**
+Mit dem zweiten Schalter `video_convert_enabled` (standardmäßig aus, auch je
+Gruppe abschaltbar) laden Lehrkräfte auch `.mov` und `.m4v` hoch. Wird ein
+Video umgewandelt, geschieht das auf diesem Server, im Container `transcoder`
+ohne Netzzugang nach außen (ADR 0013). Dabei werden eingebettete Angaben wie
+Aufnahmeort, Gerät und Aufnahmezeit entfernt. Das Original wird danach
+gelöscht: sofort nach der Umwandlung oder dem Abbrechen, nach einem Fehler
+spätestens nach 24 Stunden, ohne gewählte Größe ebenfalls nach 24 Stunden.
+Je Auftrag speichert `video_jobs` Konto, Gruppe, Dateiname und Größe des
+Originals, Titel, Ziel-Ordner, die technischen Angaben der Prüfung (Länge,
+Auflösung, Codecs, Bildrate, Drehung, HDR), gewählte Größe, Fortschritt,
+Fehlertext, ob eine Mail gewünscht war und gesendet wurde, und Zeitpunkte.
+Die Zeile wird 30 Tage nach dem Ende gelöscht, spätestens mit dem Konto. Auf
+Wunsch geht eine Mail an die Lehrkraft selbst; sie zählt zu den
+Mail-Grenzen. Das Audit-Log vermerkt Anlegen, Start, Ende, Fehler, Abbruch
+und Mail (`video_job.*`) ohne Dateinamen.
 
 **SCORM-Pakete (Tabelle `scorm_attempts`).** Ist die Seite ein SCORM-Paket
 (Schalter `scorm_enabled`, standardmäßig aus), liegt je Code und
@@ -322,6 +339,10 @@ Fehlversuche, Sperre und Zurücksetzen — nie Codes oder das Secret.
   läuft durch das Gespräch mit dem Assistenten; wer sie hat, kann genau ein
   Video ins Konto legen, aber nichts lesen oder ändern. Gespeichert wird nur
   ein Prüfwert des Tokens, das Audit-Log vermerkt Ausstellen und Einlösen.
+  Ist die Video-Umwandlung an, legt die Adresse statt der Seite einen Auftrag
+  an (5.7). Dann zeigt `/vu/<token>/status` einen Tag lang Stand, Titel und
+  Fehlertext dieses einen Auftrags, und das Werkzeug `video_job_status` gibt
+  dem Assistenten Stand und Titel der eigenen Aufträge, keine Inhalte.
   Mit dem zweiten Schalter „Skills und Aufräum-Werkzeuge“ (Standard aus,
   ADR 0011) sieht der Assistent zusätzlich Namen und Aufbau der eigenen
   Ordner und darf im Konto der Lehrkraft Ordner anlegen, Seiten verschieben,
@@ -429,6 +450,9 @@ Fehlversuche, Sperre und Zurücksetzen — nie Codes oder das Secret.
 - **Gespeicherte Eingaben (5.7):** automatisch 90 Tage nach der letzten
   Änderung (`app_settings.responses_retention_days`), sofort beim Löschen
   der Freigabe, jederzeit durch die Lehrkraft („Alle löschen“).
+- **Video-Umwandlung (5.7):** Originale sofort nach der Umwandlung oder dem
+  Abbrechen, nach einem Fehler oder ohne gewählte Größe nach 24 Stunden;
+  Auftragszeilen 30 Tage nach dem Ende (nächtlicher Aufräumlauf).
 - **OAuth-Verbindungen (5.2a):** sofort unwirksam durch „Trennen“;
   Codes nach einem Tag, beendete Verbindungen und ungenutzte Apps nach
   30 Tagen gelöscht (nächtlicher Aufräumlauf).
@@ -523,3 +547,4 @@ entgegengenommen.
 | 2026-12-17 | Trennung der Gruppen: Isolationstest und Restrisiko Antwortzeit (9) |
 | 2026-12-17 | Gemeinsamer Browser-Speicher auch über Gruppen hinweg hingenommen (5, 9) |
 | 2026-12-17 | Cookie `csrftoken` auf `pages.X` genannt statt „keine Cookies“ (5, 9) |
+| 2026-12-19 | Video-Umwandlung auf dem Server: Aufträge, Löschung der Originale, Mail (5.7, 8) |

@@ -89,6 +89,17 @@ jobs:
             org.opencontainers.image.licenses=AGPL-3.0-or-later
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ needs.check.outputs.version }}
+      - name: Umwandlungsdienst
+        uses: docker/build-push-action@v6
+        with:
+          context: ./transcoder
+          push: true
+          tags: ghcr.io/${{ github.repository }}-transcoder:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.check.outputs.version }}
 
   release:
     name: GitHub-Release

@@ -41,6 +41,7 @@ from . import api_tokens as api_tokens_service
 from . import audit
 from . import folders as folders_service
 from . import group_lock
+from . import group_settings
 from . import pages as pages_service
 from . import relink
 from . import settings as settings_repo
@@ -48,6 +49,7 @@ from . import shares as shares_service
 from . import storage
 from . import throttle
 from . import video as video_service
+from . import video_jobs as video_jobs_service
 from . import video_upload_links
 
 DISABLED_CODE = "MCP_DISABLED"
@@ -401,19 +403,30 @@ def video_upload_link(db: Session, user: CurrentUser, args: dict, ctx: ToolConte
     """Einmal-Adresse zum Ablegen eines Videos.
 
     Ein Video ist eine Binärdatei und passt nicht durch ein Werkzeug. Die
-    Adresse nimmt genau eine ``.mp4`` an und legt sie im Konto ab.
+    Adresse nimmt genau ein Video an und legt es im Konto ab. Mit
+    Video-Umwandlung (ADR 0013) auch ``.mov``/``.m4v``; dann entsteht ein
+    Auftrag mit der Größe aus ``preset``/``target_mb`` (sonst „Mittel“).
     """
-    _check_keys(args, {"title", "folder_id", "is_public"})
+    _check_keys(args, {"title", "folder_id", "is_public", "preset", "target_mb", "notify_mail"})
     title = _str(args, "title", required=True, max_len=TITLE_MAX, allow_empty=False)
     folder_id = _int(args, "folder_id", minimum=1)
     is_public = _bool(args, "is_public", default=False)
+    preset = _str(args, "preset")
+    if preset is not None and preset not in video_jobs_service.PRESETS:
+        raise _invalid("'preset' muss klein, mittel oder gross sein.", "preset")
+    target_mb = _int(args, "target_mb", minimum=1, maximum=video_service.MAX_UPLOAD_MB_LIMIT)
+    if preset is not None and target_mb is not None:
+        raise _invalid("Entweder 'preset' oder 'target_mb', nicht beides.", "target_mb")
+    notify_mail = _bool(args, "notify_mail", default=False)
     if not video_service.is_enabled(db):
         raise ToolError(
             "VIDEO_DISABLED", "Videos sind auf dieser Instanz nicht eingeschaltet."
         )
+    converts = video_upload_links.converts(db, user.user)
     row, token = video_upload_links.create(
         db, user.user, title=title, folder_id=folder_id, is_public=is_public,
-        api_token_id=ctx.token_id,
+        api_token_id=ctx.token_id, preset=preset, target_mb=target_mb,
+        notify_mail=notify_mail,
     )
     url = video_upload_links.upload_url(db, token)
     audit.write(
@@ -424,10 +437,34 @@ def video_upload_link(db: Session, user: CurrentUser, args: dict, ctx: ToolConte
         target_id=row.id,
         # Der Token steht nie im Audit, nur die Nummer der Zeile.
         payload={"via": "mcp", "tool": "video_upload_link", "token_id": ctx.token_id,
-                 "is_public": is_public, "folder_id": folder_id},
+                 "is_public": is_public, "folder_id": folder_id, "converts": converts},
         request=ctx.request,
     )
     db.commit()
+    if converts:
+        with group_settings.scope_user(db, user.user):
+            max_in_mb = video_jobs_service.max_input_bytes(db) // (1024 * 1024)
+            max_minutes = video_jobs_service.max_seconds(db) // 60
+        return {
+            "upload_url": url,
+            "expires_at": row.expires_at.isoformat(),
+            "max_mb": max_in_mb,
+            "max_minutes": max_minutes,
+            "converts": True,
+            "size": preset or (f"{target_mb} MB" if target_mb else "mittel"),
+            "is_public": is_public,
+            "notify_mail": notify_mail,
+            "curl": f'curl -T video.mov "{url}?name=video.mov"',
+            "hinweis": (
+                "Die Adresse gilt 15 Minuten und für genau ein Video (.mov, .mp4 oder .m4v). "
+                "Der Server wandelt es um; das Original wird danach gelöscht. Mit "
+                "Kommandozeile: die Datei per curl dorthin schicken, die Antwort nennt "
+                "die Nummer des Auftrags (job). Ohne: der Lehrkraft die Adresse geben, "
+                "sie wählt die Datei im Browser. Das Video erscheint erst nach der "
+                "Umwandlung als Seite; den Stand zeigt video_job_status, danach "
+                "list_pages mit kind=video."
+            ),
+        }
     max_mb = video_service.max_upload_bytes(db) // (1024 * 1024)
     return {
         "upload_url": url,
@@ -441,6 +478,50 @@ def video_upload_link(db: Session, user: CurrentUser, args: dict, ctx: ToolConte
             "geben, sie wählt die Datei im Browser. Danach list_pages mit "
             "kind=video aufrufen; dort stehen embed_url und embed_state."
         ),
+    }
+
+
+def _job_status(db: Session, job) -> dict:
+    data = video_jobs_service.view(db, job)
+    out = {
+        "job": data["id"],
+        "title": data["title"],
+        "status": data["status"],
+        "progress": data["progress"],
+        "eta_s": data["eta_s"],
+        "position": data["position"],
+        "disturbed": data["disturbed"],
+        "error": data["error"],
+        "created_at": data["created_at"],
+        "finished_at": data["finished_at"],
+    }
+    if job.status == "done" and job.result_page_id:
+        page = db.get(Page, job.result_page_id)
+        if page is not None and page.deleted_at is None and page.user_id == job.user_id:
+            url, state = video_service.embed_info(db, [page]).get(page.id, (None, "private"))
+            out.update(page_id=page.id, embed_url=url, embed_state=state)
+    return out
+
+
+def video_job_status(db: Session, user: CurrentUser, args: dict, ctx: ToolContext) -> dict:
+    """Stand der eigenen Video-Umwandlungen (ADR 0013). Nur lesen, kein Abbrechen."""
+    _check_keys(args, {"job"})
+    job_id = _str(args, "job", max_len=40)
+    if not video_jobs_service.allowed(db, user.user):
+        raise ToolError(
+            "VIDEO_CONVERT_DISABLED", "Videos umwandeln ist für dieses Konto nicht freigegeben."
+        )
+    if job_id is not None:
+        job = video_jobs_service.get_own(db, user.user, job_id.strip())
+        return {"jobs": [_job_status(db, job)]}
+    jobs = video_jobs_service.list_own(db, user.user)
+    return {
+        "jobs": [_job_status(db, j) for j in jobs],
+        "hinweis": (
+            "Offene Aufträge und die der letzten 7 Tage, neueste zuerst. Fertige "
+            "Videos (status done) nennen page_id und embed_url. Status alle paar "
+            "Minuten abfragen, nicht öfter."
+        ) if jobs else "Keine offenen oder kürzlich beendeten Umwandlungen.",
     }
 
 
@@ -1134,13 +1215,16 @@ TOOLS.append(
         title="Adresse zum Hochladen eines Videos",
         scope="pages:write",
         description=(
-            "Liefert eine Einmal-Adresse, über die genau eine .mp4-Datei als Video "
-            "im Konto der Lehrkraft abgelegt wird (15 Minuten gültig). Ein Video "
-            "lässt sich nicht als Text übergeben; deshalb geht die Datei per curl "
-            "oder über den Browser der Lehrkraft an diese Adresse. Danach zeigt "
-            "list_pages mit kind=video die Einbett-Adresse. Ein Video lässt sich "
-            "nur einbetten, wenn es öffentlich ist; is_public nur setzen, wenn die "
-            "Lehrkraft das ausdrücklich will."
+            "Liefert eine Einmal-Adresse, über die genau ein Video im Konto der "
+            "Lehrkraft abgelegt wird (15 Minuten gültig): .mp4, und wenn die "
+            "Instanz Videos umwandelt, auch .mov und .m4v. Ein Video lässt sich "
+            "nicht als Text übergeben; deshalb geht die Datei per curl oder über "
+            "den Browser der Lehrkraft an diese Adresse. Wird umgewandelt "
+            "(converts im Ergebnis), wählt preset (klein, mittel, gross) oder "
+            "target_mb die Größe, und video_job_status zeigt den Stand. Danach "
+            "zeigt list_pages mit kind=video die Einbett-Adresse. Ein Video lässt "
+            "sich nur einbetten, wenn es öffentlich ist; is_public nur setzen, "
+            "wenn die Lehrkraft das ausdrücklich will."
         ),
         input_schema=_schema(
             {
@@ -1150,12 +1234,52 @@ TOOLS.append(
                               "description": "Optional: Ordner (aus list_folders)."},
                 "is_public": {"type": "boolean", "default": False,
                               "description": "Öffentliche Freigabe ohne Passwort anlegen."},
+                "preset": {"type": "string", "enum": list(video_jobs_service.PRESETS),
+                           "description": "Nur bei Umwandlung: Größe klein (480p), mittel "
+                                          "(720p, Vorgabe) oder gross (1080p)."},
+                "target_mb": {"type": "integer", "minimum": 1,
+                              "maximum": video_service.MAX_UPLOAD_MB_LIMIT,
+                              "description": "Nur bei Umwandlung: Zielgröße in MB statt preset."},
+                "notify_mail": {"type": "boolean", "default": False,
+                                "description": "Nur bei Umwandlung: Mail an die Lehrkraft, "
+                                               "wenn das Video fertig ist."},
             },
             ["title"],
         ),
         handler=video_upload_link,
         feature="feature.video",
         available=video_service.is_enabled,
+    )
+)
+
+
+def _convert_available(db: Session) -> bool:
+    return video_jobs_service.configured() and video_jobs_service.is_enabled(db)
+
+
+TOOLS.append(
+    ToolSpec(
+        name="video_job_status",
+        title="Stand der Video-Umwandlung",
+        scope="pages:read",
+        description=(
+            "Zeigt den Stand der eigenen Video-Umwandlungen: ohne job die offenen "
+            "und die der letzten 7 Tage, mit job (Nummer aus der Antwort der "
+            "Hochlade-Adresse) genau einen. Liefert status (uploaded, probed, "
+            "queued, running, done, failed, cancelled), Fortschritt in Prozent, "
+            "Restzeit in Sekunden und bei done page_id und embed_url. Abbrechen "
+            "geht nur im Dashboard."
+        ),
+        input_schema=_schema(
+            {"job": {"type": "string", "maxLength": 40,
+                     "description": "Optional: Nummer eines Auftrags."}},
+            [],
+        ),
+        handler=video_job_status,
+        read_only=True,
+        idempotent=True,
+        feature="feature.video_convert",
+        available=_convert_available,
     )
 )
 

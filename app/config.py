@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     renderer_url: str = "http://renderer:8000"
     renderer_token: str = ""
 
+    # Umwandlungsdienst für Videos (Container `transcoder`, ADR 0013). Ohne
+    # Token wandelt die App nicht um, auch wenn der Schalter an ist.
+    transcoder_url: str = "http://transcoder:8000"
+    transcoder_token: str = ""
+
     # Logging
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 

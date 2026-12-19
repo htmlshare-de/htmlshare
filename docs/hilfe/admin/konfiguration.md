@@ -3,7 +3,7 @@ titel: Konfiguration
 rolle: admin
 routen: ["/admin/settings", "/admin/system"]
 nur_superadmin: false
-stand: 2026-12-18
+stand: 2026-12-19
 ---
 
 Die Einstellungen einer Instanz verteilen sich auf zwei Seiten. Unter Admin → **Einstellungen** steht, was Admins für den Alltag einstellen. Unter Admin → **System** steht, was Betrieb und Sicherheit betrifft; diese Seite sehen nur Superadmins. Jede Karte hat ihren eigenen Knopf zum Speichern. Nach dem Speichern erscheint oben kurz „Gespeichert.“
@@ -248,12 +248,43 @@ Für das Vorschaubild ruft der Vorschau-Renderer jede Adresse einmal ab. Er erre
 ### Videos (Beta)
 
 - **Videos erlauben**: Lehrkräfte laden kurze Videos als `.mp4` hoch und bauen sie per Einbettcode in ihre Seiten ein (siehe [Videos](../lehrkraefte/videos.md)). Nach dem Update aus. Ausschalten verhindert neue Videos; vorhandene laufen weiter.
-- **Max. Größe eines Videos (MB)**: Vorgabe 20, höchstens 50. Der Reverse Proxy muss Uploads dieser Größe durchlassen (`client_max_body_size`).
+- **Max. Größe eines Videos (MB)**: Vorgabe 20, höchstens 100. Der Reverse Proxy muss Uploads dieser Größe durchlassen (`client_max_body_size`). Mit Umwandlung ist das die Grenze für das fertige Video.
 - Videos zählen ins Speicherkontingent des Kontos. Konten aus der Selbstregistrierung haben in der Vorgabe 25 MB; das reicht für ein Video. Heb das Kontingent an, wenn diese Konten Videos nutzen sollen.
-- Von einem Video bleibt nur die aktuelle Version auf dem Server. Der Server wandelt nichts um und prüft nicht, was im Video zu sehen ist.
+- Von einem Video bleibt nur die aktuelle Version auf dem Server. Der Server prüft nicht, was im Video zu sehen ist.
 - Ein eingebettetes Video lädt nur aus einer öffentlichen Freigabe ohne Passwort. Wer den Link kennt, kann das Video abrufen. Abrufe von Videos stehen nicht in der Statistik.
 - Das Recht **Videos hochladen** lässt sich unter Admin → **Berechtigungen** je Rolle und je Konto entziehen.
 - Spielen viele Geräte gleichzeitig ein Video ab, belastet das die Leitung eurer Instanz: 30 Geräte laden bei einem Video von 20 MB bis zu 600 MB.
+
+#### Umwandlung auf dem Server (Beta)
+
+Mit **Videos umwandeln lassen** laden Lehrkräfte auch `.mov` und `.m4v` hoch, etwa vom iPad. Der Server wandelt jedes Video in eine H.264-MP4 um. Vorher wählt die Lehrkraft die Größe, danach wird das Original gelöscht (siehe [Videos](../lehrkraefte/videos.md)). Die Umwandlung läuft im Hintergrund weiter, auch wenn sich die Lehrkraft abmeldet; auf Wunsch kommt eine Mail.
+
+Voraussetzungen:
+
+- **Videos erlauben** ist an.
+- Der Dienst `transcoder` läuft, und in der `.env` steht ein `TRANSCODER_TOKEN` (`openssl rand -hex 32`). Fehlt er, zeigt die Karte „Dienst nicht eingerichtet (TRANSCODER_TOKEN)“, und der Schalter bleibt wirkungslos.
+- Der Reverse Proxy lässt auf `/api/v1/video-jobs/upload` Originale bis zur eingestellten Größe durch, mit einer Zeitgrenze von 600 s. Für andere Adressen bleibt die bisherige Grenze. Beispiele für Nginx und Nginx Proxy Manager stehen in der Selbsthosting-Anleitung (`docs/selfhosting/02-tls-und-proxy.md`); Caddy braucht nichts.
+
+Einstellungen (nur Superadmins, gelten für die ganze Instanz):
+
+| Feld | Vorgabe | Bereich | Wofür |
+|---|---|---|---|
+| Max. Größe eines Originals (MB) | 500 | 10–2000 | größtes Video, das hochgeladen werden darf |
+| Max. Länge eines Videos (Minuten) | 20 | 1–60 | längere Videos lehnt der Server nach dem Prüfen ab |
+| Gleichzeitige Umwandlungen | 1 | 1–4 | weitere Aufträge warten in der Schlange |
+| Threads je Umwandlung | 1 | 1–8 | mehr geht schneller, belegt aber mehr Kerne |
+| Platz für Originale (MB) | 2000 | 500–20000 | ist er voll, nimmt der Server neue Originale erst wieder an, wenn Platz frei ist |
+
+Die Zeile unter den Feldern zeigt, ob der Dienst erreichbar ist, wie viele Umwandlungen laufen und warten und wie viel Platz die Originale gerade belegen.
+
+Gut zu wissen:
+
+- Eine Umwandlung belegt so viele Kerne, wie **Threads je Umwandlung** sagt, und der Dienst höchstens `TRANSCODER_CPUS` aus der `.env` (Vorgabe 1). Auf einem Server mit 2 Kernen lass beides bei 1, sonst wird die Oberfläche träge. Ein Video von 4 Minuten braucht mit einem Kern grob 4 bis 8 Minuten.
+- Je Konto ist höchstens ein Auftrag offen. Wählt eine Lehrkraft binnen 24 Stunden keine Größe, verwirft der Server das Original. Nach einem Fehler bleibt es 24 Stunden für einen neuen Versuch, sonst wird es sofort nach der Umwandlung oder dem Abbrechen gelöscht. Die Auftragszeilen löscht der nächtliche Aufräumlauf 30 Tage nach dem Ende.
+- Das Ergebnis zählt ins Speicherkontingent und darf **Max. Größe eines Videos** um bis zu 10 % überschreiten, weil sich die Größe beim Umwandeln nicht aufs Byte treffen lässt.
+- Ist der Dienst nicht erreichbar, warten die Aufträge, und die Lehrkräfte sehen „Umwandlung zurzeit gestört“. Läuft er wieder, geht es von selbst weiter. Startet der Dienst während einer Umwandlung neu, beginnt sie von vorn (höchstens dreimal).
+- Je Gruppe lässt sich die Umwandlung unter Admin → **Gruppen** → Einstellungen → **Videos** abschalten. Einzelnen Konten oder Rollen nimmst du sie unter **Berechtigungen** mit dem Recht „Videos umwandeln lassen“.
+- Die Mails „Video fertig“ und „Video gescheitert“ zählen zu den Mail-Grenzen der Instanz.
 
 ### Zwei-Faktor-Anmeldung (Admin-Bereich)
 
@@ -456,6 +487,7 @@ Eine Funktion ist für ein Konto nur nutzbar, wenn **beides** zutrifft: Der Scha
 | IServ-Anmeldung | Anmeldung über IServ einschalten | Einstellungen |
 | SCORM | SCORM-Pakete erlauben | System |
 | Videos | Videos erlauben | System |
+| Video-Umwandlung | Videos umwandeln lassen | System |
 | Sicherung des Kontos | Sicherungen erlauben | System |
 | Automatische Sicherung | Automatische Sicherung erlauben | System |
 | API-Tokens | API-Tokens erlauben | System |

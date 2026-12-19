@@ -42,6 +42,7 @@ from ..services import (
     responses as responses_service,
     settings as settings_repo,
     transfers as transfers_service,
+    video_jobs,
     video_upload_links,
     user_purge,
 )
@@ -180,6 +181,8 @@ def run_cleanup() -> dict:
 
         # Einmal-Adressen fürs Ablegen von Videos
         deleted_counts["video_upload_links"] = video_upload_links.cleanup(db, now)
+        # Aufträge der Video-Umwandlung im Endstatus nach 30 Tagen (ADR 0013)
+        deleted_counts["video_jobs"] = video_jobs.cleanup(db, now)
 
         # Gespeicherte Eingaben der Schüler:innen: Aufbewahrungsfrist
         deleted_counts.update(responses_service.cleanup(db))

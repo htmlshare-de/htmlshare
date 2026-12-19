@@ -600,8 +600,8 @@
       <h2 class="h5">Videos <span class="badge text-bg-warning align-middle">Beta</span></h2>
       <p class="small text-muted">
         Lehrkräfte können kurze Videos als <code>.mp4</code> hochladen und per Einbettcode in ihre
-        Seiten einbauen. Das Video liegt auf dieser Instanz; es wird nicht umgewandelt.
-        Von einem Video bleibt nur die aktuelle Version erhalten.
+        Seiten einbauen. Das Video liegt auf dieser Instanz. Ohne Umwandlung (unten) wird es so
+        gespeichert, wie es hochgeladen wurde. Von einem Video bleibt nur die aktuelle Version erhalten.
         Ausschalten verhindert neue Videos; vorhandene laufen weiter.
       </p>
       <div class="form-check form-switch mb-3">
@@ -611,15 +611,52 @@
       <div class="row g-2">
         <div class="col-md-4">
           <label class="form-label small" for="videoMb">Max. Größe eines Videos (MB)</label>
-          <input type="number" class="form-control" id="videoMb" min="1" max="50" x-model.number="form.video_max_upload_mb" :disabled="!canEdit('video_max_upload_mb')">
+          <input type="number" class="form-control" id="videoMb" min="1" max="100" x-model.number="form.video_max_upload_mb" :disabled="!canEdit('video_max_upload_mb')">
         </div>
       </div>
       <p class="small text-muted mt-2 mb-0">
         Der Reverse-Proxy (z.&nbsp;B. <code>client_max_body_size</code> im Nginx Proxy Manager) muss
         Uploads dieser Größe durchlassen. Videos zählen ins Speicherkontingent des Kontos.
       </p>
+
+      <!-- Video-Umwandlung (ADR 0013) -->
+      <h3 class="h6 mt-4">Umwandlung auf dem Server <span class="badge text-bg-warning align-middle">Beta</span></h3>
+      <p class="small text-muted">
+        Lehrkräfte laden dann auch <code>.mov</code> und <code>.m4v</code> hoch, etwa vom iPad, und wählen
+        vor der Umwandlung die Größe. Der Server wandelt in H.264 um; das Original wird danach gelöscht.
+        Die Umwandlung belegt Rechenzeit — mehr gleichzeitige Umwandlungen oder Threads nur auf
+        einem Server mit genug Kernen. Je Gruppe lässt sich die Umwandlung abschalten.
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="videoConvertOn" x-model="form.video_convert_enabled" :disabled="!canEdit('video_convert_enabled')">
+        <label class="form-check-label" for="videoConvertOn">Videos umwandeln lassen</label>
+      </div>
+      <div class="row g-2">
+        <template x-for="f in videoConvertFields" :key="f.key">
+          <div class="col-md-4">
+            <label class="form-label small" :for="'vc_' + f.key" x-text="f.label"></label>
+            <input type="number" class="form-control" :id="'vc_' + f.key" :min="f.low" :max="f.high"
+                   x-model.number="form[f.key]" :disabled="!canEdit(f.key)">
+          </div>
+        </template>
+      </div>
+      <p class="small mt-2 mb-0" x-show="videoJobs">
+        <span class="badge" :class="videoJobs && videoJobs.service_ok ? 'text-bg-success' : 'text-bg-warning'"
+              x-text="!videoJobs ? '' : (!videoJobs.configured ? 'Dienst nicht eingerichtet (TRANSCODER_TOKEN)' : (videoJobs.service_ok ? 'Umwandlungsdienst erreichbar' : 'Umwandlungsdienst nicht erreichbar'))"></span>
+        <template x-if="videoJobs">
+          <span class="ms-2 text-muted">
+            läuft <strong x-text="videoJobs.running"></strong> ·
+            wartet <strong x-text="videoJobs.waiting"></strong> ·
+            Originale <strong x-text="videoJobs.work_mb"></strong> von <span x-text="videoJobs.work_max_mb"></span> MB
+          </span>
+        </template>
+      </p>
+      <p class="small text-muted mt-2 mb-0">
+        Für Originale bis zur eingestellten Größe braucht der Reverse-Proxy eine eigene Regel nur für
+        den Upload-Pfad (siehe Hilfe „Konfiguration“, Abschnitt Videos).
+      </p>
       <button class="btn btn-primary mt-3"
-              @click="save({video_enabled: !!form.video_enabled, video_max_upload_mb: form.video_max_upload_mb})">
+              @click="saveVideo()">
         Speichern
       </button>
     </div>
@@ -1499,6 +1536,8 @@ function adminSettings() {
       partner_apps_enabled: false,
       scorm_enabled: false, scorm_max_upload_mb: 50,
       video_enabled: false, video_max_upload_mb: 20,
+      video_convert_enabled: false, video_convert_max_input_mb: 500, video_convert_max_minutes: 20,
+      video_convert_parallel: 1, video_convert_threads: 1, video_convert_work_max_mb: 2000,
       links_enabled: false, links_max_per_account: 500,
       privacy_check_enabled: true, privacy_check_extra_hosts: '',
       help_video_public: false,
@@ -1543,6 +1582,26 @@ function adminSettings() {
       { key: 'budget_links', label: 'Neue Links je Konto pro Stunde', low: 5, high: 5000 },
       { key: 'budget_group_factor', label: 'Faktor für alle Konten einer Gruppe zusammen', low: 2, high: 1000 },
     ],
+    // Wie ``LIMITS`` in services/video_jobs.py; ein Test hält beide gleich.
+    videoConvertFields: [
+      { key: 'video_convert_max_input_mb', label: 'Max. Größe eines Originals (MB)', low: 10, high: 2000 },
+      { key: 'video_convert_max_minutes', label: 'Max. Länge eines Videos (Minuten)', low: 1, high: 60 },
+      { key: 'video_convert_parallel', label: 'Gleichzeitige Umwandlungen', low: 1, high: 4 },
+      { key: 'video_convert_threads', label: 'Threads je Umwandlung', low: 1, high: 8 },
+      { key: 'video_convert_work_max_mb', label: 'Platz für Originale (MB)', low: 500, high: 20000 },
+    ],
+    videoJobs: null,
+    async loadVideoJobs() {
+      if (!this.isSuperadmin) return;
+      const r = await HS.fetch('/api/v1/admin/video-jobs/status').catch(() => null);
+      this.videoJobs = r && r.ok ? (await r.json()).data : null;
+    },
+    saveVideo() {
+      const payload = { video_enabled: !!this.form.video_enabled, video_max_upload_mb: this.form.video_max_upload_mb,
+                        video_convert_enabled: !!this.form.video_convert_enabled };
+      for (const f of this.videoConvertFields) payload[f.key] = this.form[f.key];
+      return this.save(payload);
+    },
     // Wie ``MAIL_LIMITS`` in services/throttle.py; ein Test hält beide gleich.
     mailFields: [
       { key: 'mail_max_per_day', label: 'Mails je Tag, ganze Instanz', low: 0, high: 100000 },
@@ -1600,6 +1659,7 @@ function adminSettings() {
       this.landingCandidates = lc.data || [];
       this.stats = st.data || this.stats;
       this.loaded = true;
+      {% if settings_page == 'system' %}this.loadVideoJobs();{% endif %}
       await this.previewStorage();
     },
 

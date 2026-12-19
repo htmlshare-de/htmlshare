@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 
-TOUR_VERSION = 7
+TOUR_VERSION = 8
 
 
 @dataclass(frozen=True)
@@ -320,6 +320,21 @@ STEPS: tuple[TourStep, ...] = (
         ui="ui.video_upload",
     ),
     TourStep(
+        id="video-convert",
+        target="dropzone",
+        title="Videos vom iPad umwandeln",
+        text=(
+            "Ein Video vom iPad oder iPhone (.mov) legst du einfach hier ab. "
+            "Danach wählst du die Größe, und der Server wandelt es um. Oben "
+            "zeigt ein Streifen den Fortschritt; du kannst in der Zeit "
+            "weiterarbeiten oder dich abmelden. Das Original wird danach "
+            "gelöscht."
+        ),
+        since=8,
+        requires="video_convert",
+        ui="ui.video_convert",
+    ),
+    TourStep(
         id="help",
         target="help",
         title="Hilfe",
@@ -343,7 +358,10 @@ STEPS: tuple[TourStep, ...] = (
 )
 
 
-FEATURES = ("transfers", "previews", "privacy_check", "reminders", "mcp", "scorm", "links", "video")
+FEATURES = (
+    "transfers", "previews", "privacy_check", "reminders", "mcp", "scorm", "links", "video",
+    "video_convert",
+)
 
 
 def steps_for(
@@ -356,6 +374,7 @@ def steps_for(
     scorm_enabled: bool = False,
     links_enabled: bool = False,
     video_enabled: bool = False,
+    video_convert_enabled: bool = False,
     ui_visible: set[str] | frozenset[str] | None = None,
 ) -> list[TourStep]:
     """Schritte, deren Feature-Schalter aktiv ist — mit passender Textfassung.
@@ -374,6 +393,7 @@ def steps_for(
         "scorm": scorm_enabled,
         "links": links_enabled,
         "video": video_enabled,
+        "video_convert": video_convert_enabled,
     }
     def on(key: str) -> bool:
         if key.startswith("ui."):
@@ -394,7 +414,7 @@ def steps_for(
     return out
 
 
-def features_from_db(db) -> dict[str, bool]:
+def features_from_db(db, user=None) -> dict[str, bool]:
     """Die Schalter der Schritte seit Version 4, so wie sie wirklich wirken.
 
     - Datenschutz-Check: ``privacy_check_enabled``
@@ -404,8 +424,16 @@ def features_from_db(db) -> dict[str, bool]:
     - SCORM: ``scorm_enabled``
     - Linksammlung: ``links_enabled``
     - Videos: ``video_enabled``
+    - Video-Umwandlung: mit ``user`` ``video_jobs.allowed`` (Dienst
+      eingerichtet, Schalter der Gruppe, Rechte des Kontos), sonst nur der
+      Schalter und der Dienst
     """
-    from . import links, mail, mcp_tools, privacy_check, reminders, scorm, video
+    from . import links, mail, mcp_tools, privacy_check, reminders, scorm, video, video_jobs
+
+    if user is not None:
+        convert = video_jobs.allowed(db, user)
+    else:
+        convert = video_jobs.configured() and video_jobs.is_enabled(db)
 
     return {
         "privacy_check_enabled": privacy_check.is_enabled(db),
@@ -415,6 +443,7 @@ def features_from_db(db) -> dict[str, bool]:
         "scorm_enabled": scorm.is_enabled(db),
         "links_enabled": links.is_enabled(db),
         "video_enabled": video.is_enabled(db),
+        "video_convert_enabled": convert,
     }
 
 
@@ -445,6 +474,7 @@ def client_config(
     scorm_enabled: bool = False,
     links_enabled: bool = False,
     video_enabled: bool = False,
+    video_convert_enabled: bool = False,
     ui_visible: set[str] | frozenset[str] | None = None,
 ) -> dict:
     """Payload für ``window.TOUR`` im Dashboard."""
@@ -457,6 +487,7 @@ def client_config(
         scorm_enabled=scorm_enabled,
         links_enabled=links_enabled,
         video_enabled=video_enabled,
+        video_convert_enabled=video_convert_enabled,
         ui_visible=ui_visible,
     )
     payload = []

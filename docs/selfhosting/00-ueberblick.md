@@ -23,12 +23,14 @@ Instanz für eine Schule oder einen Schulverbund.
 3. `db-backup`: zieht einmal am Tag eine Sicherung der Datenbank und hält 30 Tage vor.
 4. `renderer`: erzeugt Vorschaubilder mit Chromium, streng abgeschottet,
    ohne Datenbank und ohne Port nach außen. Ohne ihn läuft alles, nur ohne Bilder.
+   Ebenso abgeschottet wandelt `transcoder` Videos in H.264 um, wenn ein
+   Superadmin das einschaltet (Vorgabe aus).
 5. Ein Reverse Proxy macht HTTPS: der eingebaute `caddy` (Variante A oder C)
    oder ein eigener (Variante B), siehe [`02-tls-und-proxy.md`](02-tls-und-proxy.md).
 6. Zwei Hostnamen zeigen auf dieselbe App: `share.…` für die Oberfläche,
    `pages.…` für die freigegebenen Seiten. Die Trennung ist eine Sicherheitsfunktion.
-7. Netze: `internal` (app, db, db-backup), `render` (app, renderer), bei A und C dazu `edge` (app, caddy).
-8. Daten liegen in Docker-Volumes: `db-data`, `db-backups`, `uploads`, bei A und C `caddy-data`.
+7. Netze: `internal` (app, db, db-backup), `render` (app, renderer), `transcode` (app, transcoder), bei A und C dazu `edge` (app, caddy).
+8. Daten liegen in Docker-Volumes: `db-data`, `db-backups`, `uploads`, `video-in` und `video-out` (nur während einer Umwandlung), bei A und C `caddy-data`.
 9. Alle Einstellungen für den Start stehen in der `.env`, alles Weitere stellt
    man im Browser ein (Einrichtungsassistent, Admin-Bereich).
 10. Updates laufen über `scripts/deploy.sh` mit einer Versionsnummer, siehe [`05-updates.md`](05-updates.md).
@@ -42,9 +44,9 @@ könnten. Mehr dazu in [`../architecture.md`](../architecture.md).
 
 | | Empfehlung | Anmerkung |
 |---|---|---|
-| CPU | 2 vCPU | Vorschaubilder kosten kurz Rechenzeit |
-| RAM | 4 GB | der Renderer darf bis 1 GB nehmen |
-| Platte | 20 GB plus Uploads | die Images brauchen rund 5 GB, davon fast 4 GB für den Renderer |
+| CPU | 2 vCPU | Vorschaubilder kosten kurz Rechenzeit; eine Video-Umwandlung belegt einen Kern (`TRANSCODER_CPUS`) |
+| RAM | 4 GB | Renderer und Umwandlungsdienst dürfen je bis 1 GB nehmen |
+| Platte | 20 GB plus Uploads | die Images brauchen rund 5 GB, davon fast 4 GB für den Renderer; mit Video-Umwandlung dazu Arbeitsplatz für Originale (Vorgabe höchstens 2 GB) |
 | System | Linux mit Docker Engine und Docker Compose 2.24.4 oder neuer | geprüft mit Debian 13; Windows und macOS nicht |
 | Netz | zwei DNS-Einträge, bei Variante A die Ports 80 und 443 aus dem Internet | |
 | Optional | ein Mailkonto (SMTP) | ohne Mail gibt es Einladungslinks zum Kopieren |

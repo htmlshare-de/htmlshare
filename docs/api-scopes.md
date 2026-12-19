@@ -212,6 +212,47 @@ curl -H "Authorization: Bearer $TOKEN"   -F "file=@erklaerung.mp4" -F "title=Erk
 - Fehlercodes: `VIDEO_DISABLED`, `PERMISSION_DENIED`, `VIDEO_TOO_LARGE`,
   `VIDEO_INVALID`, `VIDEO_NO_ROLLBACK`, `KIND_MISMATCH`, `QUOTA_EXCEEDED`.
 
+## Videos umwandeln
+
+Mit „Videos umwandeln lassen“ (`video_convert_enabled`, Recht
+`feature.video_convert`, Dienst `transcoder` mit `TRANSCODER_TOKEN`, ADR 0013)
+wandelt der Server Videos in H.264-MP4 um. Das geht über Aufträge unter
+`/api/v1/video-jobs`; Scopes `pages:write` (anlegen, starten, abbrechen) und
+`pages:read` (lesen). Je Konto ist höchstens ein Auftrag offen.
+
+```bash
+# Original als Datenstrom hochladen und gleich einreihen (Größe „mittel“)
+curl -H "Authorization: Bearer $TOKEN" -T iPad-Aufnahme.mov \
+  "https://share.example.org/api/v1/video-jobs/upload?name=iPad-Aufnahme.mov&title=Experiment&is_public=true&start=1"
+# Antwort 201: data.id = "<auftrag>", data.status = "queued" (oder "uploaded",
+# solange der Dienst prüft)
+
+# Stand abfragen, bis status "done" ist; dann nennt result_page_id die Seite
+curl -H "Authorization: Bearer $TOKEN" https://share.example.org/api/v1/video-jobs/<auftrag>
+```
+
+| Methode | Pfad | Was |
+|---|---|---|
+| PUT | `/api/v1/video-jobs/upload` | Original als roher Datenstrom. Query: `name` (Pflicht, `.mov`, `.mp4` oder `.m4v`), `title`, `folder_id` oder `page_id` (neue Version eines Videos), `is_public`, `notify_mail`, `start`, `preset` (`klein`, `mittel`, `gross`) oder `target_mb`. Ohne `start` wartet der Auftrag nach dem Prüfen auf die Wahl der Größe; `suggestions` nennt die drei Stufen und die Grenzen. |
+| GET | `/api/v1/video-jobs` | eigene offene Aufträge und die der letzten 7 Tage |
+| GET | `/api/v1/video-jobs/{id}` | ein Auftrag mit `status`, `progress`, `eta_s`, `position`, `error`, `result_page_id` |
+| POST | `/api/v1/video-jobs/{id}/start` | Größe wählen und einreihen (`preset` oder `target_mb`, optional Titel, Ordner, Mail) |
+| POST | `/api/v1/video-jobs/{id}/cancel` | abbrechen; das Original wird gelöscht |
+| POST | `/api/v1/video-jobs/{id}/retry` | nach einem Fehler mit anderer Größe neu, solange das Original noch da ist (24 Stunden) |
+| POST | `/api/v1/video-jobs/{id}/seen` | Auftrag im Dashboard ausblenden |
+
+- Status: `uploaded` → `probed` (wartet auf die Größe) → `queued` → `running` →
+  `done`, `failed` oder `cancelled`.
+- Das Original wird nach der Umwandlung gelöscht. Das Ergebnis zählt ins
+  Kontingent und darf `video_max_upload_mb` um bis zu 10 % überschreiten.
+- `POST /api/v1/pages` und `/pages/{id}/upload` nehmen `.mp4` weiter direkt
+  an. Mit `.mov` oder `.m4v` antworten sie bei eingeschalteter Umwandlung 422
+  `VIDEO_USE_JOBS`, sonst wie bisher 415 `FILE_TYPE_NOT_ALLOWED`.
+- Fehlercodes: `VIDEO_CONVERT_DISABLED`, `VIDEO_CONVERT_UNAVAILABLE`,
+  `VIDEO_TYPE`, `VIDEO_NOT_MOV`, `VIDEO_JOB_OPEN`, `VIDEO_INPUT_TOO_LARGE`,
+  `VIDEO_TOO_LONG`, `VIDEO_TARGET_TOO_SMALL`, `VIDEO_WORK_FULL`,
+  `VIDEO_NO_DISK`, `VIDEO_JOB_STATE`, `QUOTA_EXCEEDED`.
+
 ## MCP (KI-Assistenten)
 
 Ist der Admin-Schalter „MCP-Endpunkt für KI-Assistenten erlauben“ an
@@ -237,7 +278,8 @@ Ist „Videos erlauben“ an (`video_enabled`), gibt es zusätzlich:
 
 | Werkzeug | Scope | Was es tut |
 |---|---|---|
-| `video_upload_link` | `pages:write` | Einmal-Adresse zum Ablegen **einer** `.mp4` (braucht das Recht „Videos“). Eingabe `title`, optional `folder_id`, `is_public` (Vorgabe `false`). Ergebnis `upload_url`, `expires_at`, `max_mb` und ein `curl`-Beispiel. |
+| `video_upload_link` | `pages:write` | Einmal-Adresse zum Ablegen **eines** Videos (braucht das Recht „Videos“). Eingabe `title`, optional `folder_id`, `is_public` (Vorgabe `false`); bei Umwandlung dazu `preset` oder `target_mb` und `notify_mail`. Ergebnis `upload_url`, `expires_at`, `max_mb`, `converts` und ein `curl`-Beispiel. |
+| `video_job_status` | `pages:read` | Nur mit Umwandlung (Recht „Videos umwandeln lassen“): Stand der eigenen Aufträge, ohne Eingabe alle offenen und die der letzten 7 Tage, mit `job` einer. Bei `done` dazu `page_id`, `embed_url`, `embed_state`. Abbrechen geht nur im Dashboard. |
 
 Ein Video ist eine Binärdatei und passt nicht durch ein Werkzeug. Die Datei
 geht deshalb an die Einmal-Adresse `https://<share_host>/vu/<token>`:
@@ -246,6 +288,13 @@ geht deshalb an die Einmal-Adresse `https://<share_host>/vu/<token>`:
 - `POST` (multipart, Feld `file`) legt die Video-Seite an. Antwort als JSON
   (`page_id`, `share_url`, `embed_url`, `embed_state`), im Browser eine
   Bestätigungsseite.
+- `PUT` nimmt dasselbe als rohen Datenstrom (`curl -T video.mp4 "<adresse>"`,
+  optional `?name=`).
+- Mit Umwandlung nehmen `POST` und `PUT` auch `.mov` und `.m4v` an, bis zur
+  Grenze für Originale. Statt der Seite entsteht ein Auftrag mit der Größe aus
+  der Adresse (sonst „mittel“); Antwort 202 mit `job`, `status` und
+  `status_url`. `GET /vu/<token>/status` zeigt einen Tag lang den Stand dieses
+  einen Auftrags, ohne weitere Kontodaten.
 - Der Token gilt 15 Minuten und für einen erfolgreichen Upload. Ein
   gescheiterter Versuch (`VIDEO_INVALID`, `VIDEO_TOO_LARGE`, `QUOTA_EXCEEDED`)
   verbraucht ihn nicht. Unbekannt, abgelaufen und verbraucht ergeben 410
