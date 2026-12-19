@@ -347,16 +347,49 @@ def cap_mb(db: Session, user: User) -> int:
         return max(0, min(limit_mb, free_bytes_for(db, user) // _MB))
 
 
+def original_mb(job: VideoJob) -> int | None:
+    """Größe des Originals in ganzen MB, abgerundet; ``None``, wenn unbekannt.
+
+    Abgerundet, damit eine Stufe an dieser Grenze wirklich nicht größer wird
+    als das Original (aufgerundet wurden aus 7,4 MB Ziel 8 MB, Ergebnis 7,6).
+    """
+    if not job.original_bytes:
+        return None
+    return max(1, int(job.original_bytes) // (1024 * 1024))
+
+
+def top_mb(db: Session, user: User, job: VideoJob) -> int:
+    """Obergrenze für Stufen und Regler.
+
+    Höchstens die Video-Grenze bzw. der freie Platz (``cap_mb``) und nie
+    mehr als das Original: Ist es schon klein, würde eine Umwandlung mit
+    höherer Rate die Datei nur aufblähen, ohne das Bild zu verbessern. Ein
+    Original unter der Untergrenze der Länge hebt die Grenze auf diese an.
+    """
+    cap = cap_mb(db, user)
+    orig = original_mb(job)
+    if orig is None:
+        return cap
+    return min(cap, max(orig, min_mb(job.probe or {})))
+
+
 def suggestions(db: Session, user: User, job: VideoJob) -> dict:
-    """Vorschläge für den Dialog „Video umwandeln“: drei Stufen und Grenzen des Reglers."""
+    """Vorschläge für den Dialog „Video umwandeln“: drei Stufen und Grenzen des Reglers.
+
+    Stufen, die an der Obergrenze zusammenfallen, erscheinen nur einmal.
+    ``sharper`` heißt: gleiche Auflösung wie die Stufe davor, aber mehr
+    Datenrate. ``at_original``: so groß wie das Original, mehr geht nicht.
+    """
     probe = job.probe or {}
     cap = cap_mb(db, user)
+    top = top_mb(db, user, job)
+    orig = original_mb(job)
     low = min_mb(probe)
     items = []
     seen: set[int] = set()
     short = _short_side(probe)
     for name, (height, kbps) in PRESETS.items():
-        mb = min(mb_for(probe, min(height, short), kbps), cap)
+        mb = min(mb_for(probe, min(height, short), kbps), top)
         if mb < low or mb in seen:
             continue
         seen.add(mb)
@@ -365,11 +398,13 @@ def suggestions(db: Session, user: User, job: VideoJob) -> dict:
         except AppError:
             continue
         items.append({"preset": name, "label": PRESET_LABELS[name], "mb": mb,
-                      "height": params["height"]})
+                      "height": params["height"],
+                      "sharper": bool(items) and items[-1]["height"] == params["height"],
+                      "at_original": orig is not None and mb >= orig})
     default = next((i["preset"] for i in items if i["preset"] == "mittel"),
                    items[-1]["preset"] if items else None)
-    return {"items": items, "default": default, "min_mb": low, "max_mb": cap,
-            "fits": cap >= low}
+    return {"items": items, "default": default, "min_mb": low, "max_mb": top,
+            "fits": cap >= low, "capped_by_original": top < cap}
 
 
 def resolve_target(db: Session, user: User, job: VideoJob, *, preset: str | None,
@@ -396,7 +431,9 @@ def resolve_target(db: Session, user: User, job: VideoJob, *, preset: str | None
         raise AppError(413 if target_mb > cap else 422, "VIDEO_TARGET_INVALID",
                        f"Die Größe muss zwischen {min_mb(job.probe or {})} und {cap} MB liegen.",
                        field="target_mb")
-    return "eigen", target_mb
+    # Größer als das Original wird es nie (siehe ``top_mb``); kein Fehler,
+    # die Absicht „so gut wie möglich“ bleibt erfüllt.
+    return "eigen", min(target_mb, top_mb(db, user, job))
 
 
 # --- Annehmen -------------------------------------------------------------------------
@@ -564,11 +601,27 @@ def _set_failed(db: Session, job: VideoJob, code: str, message: str, *, keep_ori
 
 
 def probe_job(db: Session, job: VideoJob) -> None:
-    """``/probe`` beim Dienst. Nicht erreichbar → bleibt ``uploaded`` für den Takt."""
+    """``/probe`` beim Dienst. Nicht erreichbar → bleibt ``uploaded`` für den Takt.
+
+    Der Upload ruft das gleich nach dem Schreiben auf, der Takt für Aufträge,
+    deren Prüfung liegen geblieben ist. Damit nie beide zugleich prüfen,
+    sperrt die Prüfung die Zeile; wer sie nicht bekommt oder danach einen
+    anderen Stand sieht, lässt den Auftrag aus.
+    """
+    locked = db.execute(
+        select(VideoJob).where(VideoJob.id == job.id)
+        .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    if locked is None or locked.status != "uploaded" or not locked.original_bytes:
+        db.commit()
+        return
+    job = locked
     try:
         info = _call("POST", "/probe", {"job": str(job.uuid)})
     except TranscoderUnavailable:
         log.info("Umwandlungsdienst nicht erreichbar, Prüfung von %s später", job.uuid)
+        db.commit()  # Sperre lösen, damit der Takt es später versuchen kann
         return
     except TranscoderRejected as exc:
         _set_failed(db, job, exc.code, _SERVICE_MESSAGES.get(exc.code, exc.message), keep_original=False)
@@ -1060,8 +1113,13 @@ def tick() -> dict:
                     db.commit()
                     group_settings.apply(db, None)
                     result["polled"] += 1
+                # Nur fertig hochgeladene Originale: ``original_bytes`` (sonst
+                # 0) setzt der Upload erst nach dem letzten Byte. Sonst prüfte
+                # der Takt eine halbe Datei, hielte sie für kaputt und löschte sie.
                 for job_id in db.execute(
-                    select(VideoJob.id).where(VideoJob.status == "uploaded").order_by(VideoJob.id).limit(5)
+                    select(VideoJob.id).where(
+                        VideoJob.status == "uploaded", VideoJob.original_bytes > 0
+                    ).order_by(VideoJob.id).limit(5)
                 ).scalars().all():
                     job = db.get(VideoJob, job_id)
                     if job is not None and job.status == "uploaded" and in_path(job).is_file():

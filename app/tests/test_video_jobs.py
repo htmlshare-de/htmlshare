@@ -21,6 +21,9 @@ from app.exceptions import AppError
 from app.models import Page, User, VideoJob
 from app.services import storage, video, video_jobs
 
+# Vor jeder Attrappe gemerkt: die echte Größe des Originals in MB.
+REAL_ORIGINAL_MB = video_jobs.original_mb
+
 PROBE = {
     "duration_s": 60.0, "width": 1920, "height": 1080, "rotation": 0, "fps": 30.0,
     "video_codec": "h264", "audio_codec": "aac", "hdr": False,
@@ -73,6 +76,10 @@ def svc(monkeypatch, tmp_path):
     monkeypatch.setattr(video_jobs, "configured", lambda: True)
     monkeypatch.setattr(video_jobs, "IN_DIR", tmp_path / "in")
     monkeypatch.setattr(video_jobs, "OUT_DIR", tmp_path / "out")
+    # Die Testdateien sind ein paar KB groß und keine echten Videos; ihre
+    # Größe soll die Stufen nicht begrenzen. Die Grenze „nie größer als das
+    # Original“ prüfen die Tests mit ``REAL_ORIGINAL_MB``.
+    monkeypatch.setattr(video_jobs, "original_mb", lambda job: None)
     (tmp_path / "in").mkdir()
     (tmp_path / "out").mkdir()
     return fake
@@ -150,7 +157,88 @@ def test_suggestions_offer_three_sizes(db, enabled, svc):
     assert data["suggestions"]["min_mb"] == 2
 
 
+def _suggest_for(db, monkeypatch, original_mb: int) -> dict:
+    job = _job(db, _upload(db))
+    job.original_bytes = original_mb * 1024 * 1024
+    db.commit()
+    monkeypatch.setattr(video_jobs, "original_mb", REAL_ORIGINAL_MB)
+    return video_jobs.suggestions(db, _admin(db), job)
+
+
+def test_suggestions_never_exceed_small_original(db, enabled, svc, monkeypatch):
+    s = _suggest_for(db, monkeypatch, 8)
+    items = {i["preset"]: i for i in s["items"]}
+    # klein (7 MB) bleibt, mittel (13) fällt aufs Original (8), groß fällt weg.
+    assert items["klein"]["mb"] == 7 and items["klein"]["at_original"] is False
+    assert items["mittel"]["mb"] == 8 and items["mittel"]["at_original"] is True
+    assert "gross" not in items
+    assert s["max_mb"] == 8 and s["capped_by_original"] is True
+    assert s["default"] == "mittel"
+
+
+def test_suggestions_with_large_original_are_unchanged(db, enabled, svc, monkeypatch):
+    s = _suggest_for(db, monkeypatch, 400)
+    items = {i["preset"]: i for i in s["items"]}
+    assert items["klein"]["mb"] == 7 and items["mittel"]["mb"] == 13
+    assert s["max_mb"] == 20 and s["capped_by_original"] is False
+    assert not any(i["at_original"] for i in s["items"])
+
+
+def test_suggestions_mark_same_height_as_sharper(db, enabled, svc, monkeypatch):
+    job = _job(db, _upload(db))
+    job.probe = {**job.probe, "width": 1280, "height": 720}
+    db.commit()
+    s = video_jobs.suggestions(db, _admin(db), job)
+    items = {i["preset"]: i for i in s["items"]}
+    assert items["mittel"]["height"] == 720 and items["mittel"]["sharper"] is False
+    assert items["gross"]["height"] == 720 and items["gross"]["sharper"] is True
+
+
+def test_original_size_rounds_down():
+    """7,4 MB Original → Grenze 7 MB, sonst wird das Ergebnis größer als das Original."""
+    job = VideoJob(original_bytes=7_809_058)
+    assert video_jobs.original_mb(job) == 7
+    assert video_jobs.original_mb(VideoJob(original_bytes=300_000)) == 1
+    assert video_jobs.original_mb(VideoJob(original_bytes=0)) is None
+
+
+def test_own_size_is_capped_at_original(db, enabled, svc, monkeypatch):
+    job = _job(db, _upload(db))
+    job.original_bytes = 5 * 1024 * 1024
+    db.commit()
+    monkeypatch.setattr(video_jobs, "original_mb", REAL_ORIGINAL_MB)
+    assert video_jobs.resolve_target(db, _admin(db), job, preset=None, target_mb=15) == ("eigen", 5)
+    with pytest.raises(AppError):
+        video_jobs.resolve_target(db, _admin(db), job, preset=None, target_mb=25)  # über 20 MB
+
+
 # --- Annehmen -------------------------------------------------------------------------
+
+def test_tick_leaves_upload_in_progress_alone(db, enabled, svc):
+    """Fehler aus der Sichtprüfung: Der Takt prüfte eine halbe Datei und löschte sie."""
+    data = _mov(9000)
+    probed_meanwhile = []
+
+    async def chunks():
+        yield data[:3000]
+        probed_meanwhile.append(video_jobs.tick()["probed"])
+        yield data[3000:]
+
+    job = asyncio.run(video_jobs.receive_upload(
+        db, _admin(db), chunks(), filename="Fahrt.mov", content_length=len(data)))
+    assert probed_meanwhile == [0]
+    job = _job(db, job)
+    assert job.status == "probed" and job.original_bytes == len(data)
+    assert len([c for c in svc.calls if c[1] == "/probe"]) == 1
+
+
+def test_probe_runs_once(db, enabled, svc):
+    job = _job(db, _upload(db))
+    assert job.status == "probed"
+    video_jobs.probe_job(db, job)  # zweiter Aufruf, etwa vom Takt: lässt aus
+    video_jobs.tick()
+    assert len([c for c in svc.calls if c[1] == "/probe"]) == 1
+
 
 def test_upload_is_probed_and_waits_for_choice(db, enabled, svc):
     job = _job(db, _upload(db))

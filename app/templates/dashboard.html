@@ -1245,8 +1245,9 @@
                          :checked="vjDialog.preset === item.preset" @change="vjPick(item)">
                   <label class="form-check-label" :for="'vjP_' + item.preset">
                     <strong x-text="item.label"></strong>, etwa <span x-text="item.mb"></span>&nbsp;MB,
-                    <span x-text="item.height + 'p'"></span>
-                    <span class="text-muted small" x-show="item.preset === 'klein'">— für lange Videos und schwaches WLAN</span>
+                    <span x-text="item.height + 'p' + (item.sharper ? ', schärfer' : '')"></span>
+                    <span class="text-muted small" x-show="item.at_original">— so groß wie das Original</span>
+                    <span class="text-muted small" x-show="item.preset === 'klein' && !item.at_original">— für lange Videos und schwaches WLAN</span>
                   </label>
                 </div>
               </template>
@@ -1259,6 +1260,9 @@
               <div class="d-flex justify-content-between small text-muted">
                 <span x-text="vjDialog.s.min_mb + ' MB'"></span>
                 <span x-text="vjDialog.s.max_mb + ' MB'"></span>
+              </div>
+              <div class="small text-muted" x-show="vjDialog.s.capped_by_original">
+                Größer als das Original wird das Video nicht; mehr MB machen das Bild nicht besser.
               </div>
               <div class="alert alert-warning py-2 small mt-2 mb-0" x-show="vjWarning()" x-text="vjWarning()"></div>
             </div>
