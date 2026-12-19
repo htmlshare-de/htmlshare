@@ -4,6 +4,7 @@
 - ``POST   /api/v1/admin/updates``         — Update jetzt oder geplant (Recht + frischer Code)
 - ``GET    /api/v1/admin/updates/{uuid}``  — Stand eines Auftrags (Abfrage alle 3 s)
 - ``DELETE /api/v1/admin/updates/{uuid}``  — geplanten Auftrag abbrechen (Recht, ohne Code)
+- ``PUT    /api/v1/admin/updates/auto``    — Zeitplan für automatische Updates (Recht + frischer Code)
 
 Nur Cookie-Sitzung (``require_admin``), 404 ``UPDATE_DISABLED`` solange
 ``updates_ui_enabled`` aus ist. Die App schreibt nur ``request.json``; ob und
@@ -24,7 +25,13 @@ from ..deps import CurrentUser, require_update_right, require_updates_enabled
 from ..exceptions import AppError, NotFound, ValidationError
 from ..rate_limit import limiter
 from ..schemas import Envelope, envelope
-from ..schemas.updates import UpdateCreateIn, UpdateOut, UpdatesOverviewOut
+from ..schemas.updates import (
+    AutoUpdateIn,
+    AutoUpdateOut,
+    UpdateCreateIn,
+    UpdateOut,
+    UpdatesOverviewOut,
+)
 from ..services import audit, mfa
 from ..services import updates as updates_service
 
@@ -116,6 +123,36 @@ def create(
     db.refresh(row)
     background_tasks.add_task(updates_service.send_events, events)
     return envelope(UpdateOut(**updates_service.row_out(db, row)))
+
+
+@router.put("/auto", response_model=Envelope[AutoUpdateOut])
+@limiter.limit("10/5minutes")
+def save_auto(
+    request: Request,
+    payload: AutoUpdateIn,
+    background_tasks: BackgroundTasks,
+    user: Annotated[CurrentUser, Depends(require_update_right)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """Zeitplan speichern — nur mit frischem TOTP-Code, wie ein Update."""
+    cfg = updates_service.validate_auto(payload.model_dump())
+    if payload.recovery_code and payload.recovery_code.strip():
+        _code_failed(db, user, "auto", "recovery_code", request)
+        raise ValidationError(MSG_TOTP_ONLY, field="code")
+    code = (payload.code or "").strip()
+    if not code:
+        raise ValidationError("Bitte den Code aus der Authenticator-App eingeben.", field="code")
+    totp = mfa.confirmed_totp(db, user.id)
+    try:
+        mfa.check_totp(db, user.user, totp, code, request)
+    except AppError as exc:
+        _code_failed(db, user, "auto", str(exc.detail.get("code", "invalid")), request)
+        raise
+    events = updates_service.save_auto(db, cfg, actor_user_id=user.id, request=request)
+    db.commit()
+    background_tasks.add_task(updates_service.send_events, events)
+    out = updates_service.auto_overview(db, updates_service.load_releases(), updates_service.now())
+    return envelope(AutoUpdateOut(**out))
 
 
 @router.get("/{update_uuid}", response_model=Envelope[UpdateOut])
