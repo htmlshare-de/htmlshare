@@ -38,7 +38,33 @@ Werbung lässt sich bei einem eingebetteten YouTube-Video nicht abschalten. Ob e
 
 ## Ausschnitt ändern
 
-An der Kachel ⋮ → **Ausschnitt ändern**. Der Link bleibt gleich. Von einem YouTube-Video bleibt nur die aktuelle Fassung, Versionen gibt es dafür nicht.
+An der Kachel ⋮ → **Ausschnitt ändern**. Der Link bleibt gleich. Von einem YouTube-Video bleibt nur die aktuelle Fassung, Versionen gibt es dafür nicht. Ist das Video offline vorgehalten, lösch erst die Offline-Kopie; danach lässt sich der Ausschnitt ändern.
+
+## Offline vorhalten
+
+Hat eure Administration es eingeschaltet, kann der Server ein Video **einmal von YouTube herunterladen**. Danach sehen deine Schüler:innen es direkt von eurem Server: ohne YouTube, ohne Werbung, ohne Klick auf eine Erlaubnis, und auch dann, wenn das Schulnetz YouTube sperrt.
+
+**Das darfst du nur, wenn du das Video so nutzen darfst:** Es ist dein eigenes, du hast die Erlaubnis der Rechteinhaber, oder es steht unter einer freien Lizenz (zum Beispiel Creative Commons). Ohne Erlaubnis verbieten die Nutzungsbedingungen von YouTube das Herunterladen. Für die Einhaltung aller Rechte bist du selbst verantwortlich; so steht es auch in § 2 der Nutzungsbedingungen von HTMLShare. Bist du unsicher, lass das Video einfach verlinkt.
+
+So geht es:
+
+1. Beim Anlegen: Schalte im Dialog **Offline vorhalten** ein. An einer vorhandenen Kachel: ⋮ → **Offline vorhalten**.
+2. Wähl die **Größe**: Klein (480p), Mittel (720p) oder Groß (1080p).
+3. Wähl, worauf du dich stützt: eigenes Video, Erlaubnis oder freie Lizenz. Erkennt HTMLShare eine Creative-Commons-Lizenz, steht das dabei.
+4. Bestätige mit dem Häkchen, dass du das Video so nutzen darfst. Diese Bestätigung speichert der Server im Protokoll.
+5. Klick auf **Seite anlegen** bzw. **Offline vorhalten**.
+
+Oben im Dashboard siehst du dann den Fortschritt: erst **Wird von YouTube geholt**, dann **Wird umgewandelt**. Du kannst die Seite schließen; auf Wunsch kommt eine Mail, wenn die Kopie fertig ist. Bis dahin verweist die Seite weiter auf YouTube. Ist die Kopie fertig, trägt die Kachel **YouTube · offline**. **Der Link bleibt derselbe.**
+
+Hast du einen Ausschnitt gewählt, speichert der Server nur diesen Teil.
+
+Zurück zum Verweisen: An der Kachel ⋮ → **Offline-Kopie löschen**. Das Video lädt dann wieder von YouTube, wenn jemand auf **Abspielen** klickt.
+
+Klappt es nicht, bleibt die Seite verlinkt, und du siehst den Grund oben im Dashboard. Häufige Gründe:
+
+- **YouTube verlangt eine Bestätigung.** YouTube hält den Server manchmal für einen Bot. Versuch es später noch einmal.
+- **Das Video ist zu lang** oder zu groß für die Grenzen eurer Instanz.
+- **Altersbeschränkte, private und Live-Videos** lassen sich nicht offline vorhalten.
 
 ## In eine eigene Seite einbauen
 
@@ -46,7 +72,7 @@ Ist die Freigabe öffentlich, findest du an der Kachel ⋮ → **Einbetten** den
 
 ## An Kolleg:innen senden
 
-Eine YouTube-Seite reist im [Postkorb](postkorb.md), im Export und in der [Sicherung](sicherung.md) mit: Titel, Ausschnitt und Startbild.
+Eine YouTube-Seite reist im [Postkorb](postkorb.md), im Export und in der [Sicherung](sicherung.md) mit: Titel, Ausschnitt und Startbild. Eine Offline-Kopie bleibt in Export und Sicherung dabei. Im Postkorb kommt die Seite dagegen nur verlinkt an; die Kollegin entscheidet selbst, ob sie das Video offline vorhält.
 
 ## Gut zu wissen
 

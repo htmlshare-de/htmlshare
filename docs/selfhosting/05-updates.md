@@ -84,8 +84,11 @@ IMAGE_BASE=ghcr.io/htmlshare-de/htmlshare
 ```
 
 Mit `PULL_IMAGES=1` holt das Skript `IMAGE_BASE:<tag>`,
-`IMAGE_BASE-renderer:<tag>` und `IMAGE_BASE-transcoder:<tag>`. Sind sie nicht
-erreichbar, baut es selbst.
+`IMAGE_BASE-renderer:<tag>` und `IMAGE_BASE-transcoder:<tag>`, mit Profil
+`youtube-offline` dazu `IMAGE_BASE-ytfetch:api1`. Sind sie nicht erreichbar,
+baut es selbst. Das rollende `ytfetch:api1` holt der Update-Dienst zusätzlich
+jeden Tag (Timer `htmlshare-updater-ytfetch@<instanz>`); ohne Profil tut der
+Timer nichts.
 
 ## Update-Dienst und Updates aus dem Admin-Bereich
 

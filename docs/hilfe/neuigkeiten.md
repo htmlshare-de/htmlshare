@@ -11,6 +11,8 @@ Hier steht, was sich in der Hilfe und in der App geändert hat. Das Neueste steh
 
 - **YouTube-Videos teilen.** Mit dem neuen roten YouTube-Knopf neben **Hochladen** machst du aus einer YouTube-Adresse eine eigene Seite. Deine Schüler:innen sehen zuerst Titel und Startbild von eurem Server; YouTube lädt erst, wenn sie auf **Abspielen** klicken. Eine kopierte Adresse fügst du einfach mit **Strg+V** ein ([YouTube-Videos teilen](lehrkraefte/youtube.md)).
 - **Nur einen Ausschnitt zeigen.** Start und Ende gibst du beim Anlegen an oder später an der Kachel mit ⋮ → **Ausschnitt ändern**. Der Link bleibt gleich.
+- **YouTube-Videos offline vorhalten (Beta).** Darfst du ein Video so nutzen (eigenes Video, Erlaubnis, freie Lizenz), holt der Server es auf Wunsch einmal herunter. Deine Schüler:innen sehen es dann ohne YouTube und ohne Werbung von eurem Server, auch wenn das Schulnetz YouTube sperrt. Der Link bleibt gleich ([Offline vorhalten](lehrkraefte/youtube.md#offline-vorhalten)).
+- **Nutzungsbedingungen ergänzt.** In § 2 steht jetzt ausdrücklich: Du bist dafür verantwortlich, dass bei deinen Inhalten alle Rechte eingehalten werden, auch bei fremdem Material wie einem offline vorgehaltenen YouTube-Video. Beim nächsten Aufruf stimmst du einmal neu zu.
 - **Speicher richtig gezählt.** Lädst du mehrere Dateien gleichzeitig hoch, zählt HTMLShare jede einzelne mit. Ist ein anderer Upload gerade sehr groß, kann es einen Moment dauern; in seltenen Fällen kommt der Hinweis, es gleich noch einmal zu versuchen.
 
 ### Administration
@@ -22,6 +24,7 @@ Hier steht, was sich in der Hilfe und in der App geändert hat. Das Neueste steh
 - **„Wartung & Banner“ ist geteilt.** Banner, Wartungs-Mail und Update-Info stehen unter Admin → **Banner und Mails** ([Banner und Mails](admin/mitteilungen.md)). Version, Updates, automatische Updates und Vorschaubilder stehen unter Admin → **Updates und Wartung** (nur Superadmin), dort jetzt auch der Schalter **Updates im Admin-Bereich anzeigen** ([Updates und Wartung](admin/wartung.md)).
 - **Alte Adressen leiten weiter.** Lesezeichen auf `/admin/system` führen zu den Einstellungen, `/admin/wartung` führt Superadmins zu „Updates und Wartung“ und alle anderen zu „Banner und Mails“.
 - **Neuer Schalter „YouTube-Videos teilen erlauben“** unter Admin → **Einstellungen**, Reiter **Funktionen**, Vorgabe aus, je Gruppe abschaltbar. Ergänzt eure Datenschutzerklärung um einen Absatz zu YouTube; eine Vorlage steht in der Hilfe [Datenschutz](admin/datenschutz.md).
+- **„Offline vorhalten erlauben“ (Beta)** auf derselben Karte, Vorgabe aus. Braucht die Video-Umwandlung und den Abrufdienst `ytfetch`, den der Betreiber des Servers einrichtet. Lehrkräfte bestätigen je Video, dass sie es so nutzen dürfen; das steht im Audit-Log. Rechtlich verantwortlich ist, wer den Schalter einschaltet ([Konfiguration](admin/konfiguration.md)).
 
 ## 15. Dezember 2026
 

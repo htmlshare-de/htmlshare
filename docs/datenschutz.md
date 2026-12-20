@@ -268,6 +268,20 @@ speichert nur der Browser des Geräts einen Eintrag (`localStorage`,
 Schlüssel `hs-youtube-ok`); der Server speichert nichts. Die Datenschutzerklärung
 der Instanz muss YouTube als Empfänger nennen.
 
+**Offline-Kopie von YouTube (Schalter `youtube_offline_enabled`, ADR 0014).**
+Standardmäßig aus und nur mit Compose-Profil `youtube-offline`. Auf Auftrag
+der Lehrkraft holt der Dienst `ytfetch` das Video einmal von YouTube; er
+bekommt nur die Video-ID und hat keinen Zugang zur Datenbank. YouTube sieht
+die IP-Adresse des Servers, keine Daten der Lehrkraft. Danach läuft der Weg der
+Video-Umwandlung (unten); die fertige Datei liegt als `video.mp4` in der
+Version der Seite, die Abspielseite lädt dann nichts mehr von YouTube. Je
+Auftrag kommen in `video_jobs` dazu: Video-ID, Ausschnitt, Herkunft
+`youtube` und die gewählte Grundlage (`rights_basis`: eigenes Video,
+Erlaubnis, freie Lizenz). Die Bestätigung der Lehrkraft steht mit festem
+Text, Konto und Zeitpunkt im Audit-Log (`youtube.offline_confirmed`); sie
+reist nicht mit der Seite (Export, Postkorb). Löscht die Lehrkraft die
+Offline-Kopie, entsteht eine neue Version ohne `video.mp4`.
+
 **Video-Umwandlung (Tabelle `video_jobs`, Volumes `video-in` und `video-out`).**
 Mit dem zweiten Schalter `video_convert_enabled` (standardmäßig aus, auch je
 Gruppe abschaltbar) laden Lehrkräfte auch `.mov` und `.m4v` hoch. Wird ein
