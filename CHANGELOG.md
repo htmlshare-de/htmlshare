@@ -6,6 +6,20 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+### Added
+
+- **Startprüfung der Einstellungen** (`python -m app.doctor`, mit `--env PFAD` für die Datei): nennt Windows-Zeilenenden, Kommentare hinter Werten, Platzhalter aus `.env.example`, einen `ENCRYPTION_KEY` in falscher Form, Zeichen im Datenbank-Passwort, die die `DATABASE_URL` zerbrechen, unlesbare `TRUSTED_PROXIES` sowie fehlende oder gleiche share- und pages-Hosts, je mit Zeile und Vorschlag, nie mit dem Wert. Läuft bei jedem Start; Befunde stehen im Protokoll und für Superadmins als Karte „Startprüfung“ unter Admin → Updates und Wartung. In diesem Release startet die App trotz Fehlern.
+- **`/readyz`**: 200, wenn die Datenbank antwortet und auf dem Migrationsstand des Images steht, sonst 503 mit `DB_UNREACHABLE` oder `MIGRATION_PENDING`. `/healthz` bleibt unverändert.
+- **JSON-Protokolle** (`LOG_FORMAT=json|text`, in `docker-compose.yml` Vorgabe `json`): eine Zeile je Eintrag mit `ts`, `level`, `logger`, `msg` und `exc`; die Zugriffszeilen von Uvicorn laufen mit.
+
+### Changed
+
+- **Rotation der Container-Protokolle**: alle Dienste in `docker-compose.yml` und Caddy schreiben mit `json-file`, höchstens fünf Dateien zu 10 MB. Ein anderer Protokoll-Treiber aus der Docker-Konfiguration wird dadurch überstimmt.
+
+### Fixed
+
+- **Kontingent bei gleichzeitigen Uploads**: Uploads desselben Kontos und, bei einer Speichergrenze, derselben Gruppe werden nacheinander geprüft und gespeichert. Wartet ein Upload länger als 60 Sekunden, kommt 409 `UPLOAD_BUSY`.
+
 ## [0.42.0] — 2026-12-20
 
 ### Added

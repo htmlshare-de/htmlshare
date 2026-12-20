@@ -7,9 +7,11 @@ Installation (`/opt/htmlshare`).
 docker compose ps                       # laufen alle Dienste, ist app (healthy)?
 curl -fsS http://127.0.0.1:8000/healthz # antwortet die App am Proxy vorbei?
 docker compose logs --tail 80 app       # was meldet die App?
+docker compose exec app python -m app.doctor   # stimmen die Einstellungen?
 ```
 
-Antwortet `/healthz` mit `"status":"ok"`, läuft die App. Dann liegt der
+Antwortet `/healthz` mit `"status":"ok"`, läuft die App. Mehr zur
+Startprüfung und zu `/readyz` unter [Prüfen und überwachen](#prüfen-und-überwachen). Dann liegt der
 Fehler bei DNS, Zertifikat oder Proxy. Statt `8000` gilt dein `APP_PORT`.
 
 Fehler, die man in der Oberfläche sieht (Anmeldung, Rechte, Mail,
@@ -155,6 +157,48 @@ Admin-Bereich.
 | das Sicherungsskript mit `Permission denied` scheitert | lief es nicht als root, oder `ZIEL` gehört einem anderen Benutzer. |
 | `scripts/deploy.sh` die Sicherung in `~/htmlshare-backups` statt `/var/backups/htmlshare` legt | fehlt dir das Schreibrecht in `/var/backups/htmlshare/<instanz>`. Das ist gewollt, kein Fehler. |
 | Caddy den Schlüssel in `TLS_CERT_DIR` nicht lesen kann | liegen die Dateien auf einem Dateisystem, das der Docker-Daemon nicht einbinden darf, oder ein Sicherheitsmodul (SELinux, AppArmor) verhindert es. `docker compose logs caddy` nennt die Datei. |
+
+## Prüfen und überwachen
+
+Ab 0.43 gibt es drei Hilfen, die auch ein Überwachungsprogramm nutzen kann.
+
+**Einstellungen prüfen.** Die Startprüfung liest die `.env` und nennt jeden
+Fehler mit Zeile und Vorschlag, ohne Werte zu zeigen:
+
+```sh
+docker compose exec app python -m app.doctor   # Umgebung der laufenden App
+docker compose run --rm --no-deps -v "$PWD/.env:/tmp/.env:ro" app python -m app.doctor --env /tmp/.env
+```
+
+Der zweite Befehl prüft die Datei selbst, auch vor dem ersten Start. Er
+findet Windows-Zeilenenden, Kommentare hinter Werten, Platzhalter wie
+`change-me-please`, einen `ENCRYPTION_KEY` in falscher Form und Zeichen im
+Datenbank-Passwort, die die Verbindung zerbrechen (`@ : / ? # %`). Ist alles
+in Ordnung, steht dort „Keine Befunde.“ Dieselbe Prüfung läuft bei jedem
+Start der App; Befunde stehen im Protokoll und als Karte „Startprüfung“
+unter Admin → Updates und Wartung. Die App startet in diesem Release
+trotzdem.
+
+**Bereitschaft.** `/readyz` antwortet mit 200 `{"status": "ready"}`, wenn
+die Datenbank erreichbar ist und auf dem Migrationsstand des Images steht.
+Sonst kommt 503 mit `DB_UNREACHABLE` oder `MIGRATION_PENDING`, ohne
+Fehlertext. `/healthz` prüft die Datenbank nicht und bleibt der Test für
+Docker.
+
+```sh
+curl -fsS http://127.0.0.1:8000/readyz
+```
+
+**Protokolle.** Die App schreibt im Betrieb eine Zeile JSON je Eintrag
+(`ts`, `level`, `logger`, `msg`, bei Fehlern `exc`). Mit `LOG_FORMAT=text`
+in der `.env` kommt das alte Format zurück. Alle Container rotieren ihre
+Protokolle: höchstens fünf Dateien zu 10 MB je Dienst. Das gilt auch, wenn
+Docker sonst einen anderen Protokoll-Treiber nutzt. Nur Fehler der App
+zeigen:
+
+```sh
+docker compose logs --no-log-prefix app | jq -c 'select(.level=="ERROR" or .level=="WARNING")'
+```
 
 ## Wenn nichts davon passt
 

@@ -462,6 +462,10 @@ Fehlversuche, Sperre und Zurücksetzen — nie Codes oder das Secret.
   Papierkorb-Frist.
 - **Audit-Log** bleibt erhalten, solange keine Frist gesetzt ist (siehe 5.6).
 - **Access-Log-Hashes** bleiben erhalten (siehe 5.5).
+- **Protokolle der Container** (Ausgabe von App, Renderer, Umwandlungsdienst,
+  Datenbank und Sicherung, bei Uvicorn mit IP-Adresse je Zugriff) werden
+  nach Größe rotiert: höchstens fünf Dateien zu 10 MB je Dienst, die älteste
+  wird überschrieben. Wie lange das reicht, hängt vom Verkehr ab.
 - **Gespeicherte Eingaben (5.7):** automatisch 90 Tage nach der letzten
   Änderung (`app_settings.responses_retention_days`), sofort beim Löschen
   der Freigabe, jederzeit durch die Lehrkraft („Alle löschen“).
@@ -563,3 +567,4 @@ entgegengenommen.
 | 2026-12-17 | Gemeinsamer Browser-Speicher auch über Gruppen hinweg hingenommen (5, 9) |
 | 2026-12-17 | Cookie `csrftoken` auf `pages.X` genannt statt „keine Cookies“ (5, 9) |
 | 2026-12-19 | Video-Umwandlung auf dem Server: Aufträge, Löschung der Originale, Mail (5.7, 8) |
+| 2026-12-20 | Rotation der Container-Protokolle (8) |
