@@ -42,7 +42,7 @@ IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg"}
 MAX_IMAGE_BYTES = 300 * 1024
 SWITCHES = (
     "mcp", "video", "video_convert", "links", "feedback", "scorm", "transfers", "auto_update",
-    "youtube",
+    "youtube", "youtube_offline",
 )
 # Schriftangabe für Inline-Styles der Vorlagen (Mailprogramme lesen kein <style>).
 FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
