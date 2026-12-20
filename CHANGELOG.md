@@ -6,8 +6,11 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+## [0.44.0] — 2026-12-20
+
 ### Added
 
+- **Update-Info „YouTube-Videos teilen“** (Vorlage `0.44.0-youtube-teilen`, nur wo YouTube an ist): Mail mit Bild des Dialogs. Der Kasten „Offline vorhalten“ erscheint nur, wo Schalter, Abrufdienst und Umwandlung eingerichtet sind (neuer Schalter `youtube_offline` der Vorlagen), der Hinweis auf § 2 der Nutzungsbedingungen nur, wo noch die mitgelieferte Vorlage gilt (`terms_template`).
 - **YouTube-Videos teilen** (Schalter `youtube_enabled`, Vorgabe aus, je Gruppe abschaltbar, Recht `feature.youtube`): Lehrkräfte machen mit dem YouTube-Knopf im Dashboard oder **Strg+V** aus einer YouTube-Adresse eine eigene Seite der neuen Art `youtube`, auf Wunsch nur einen Ausschnitt (Start und Ende). Die Abspielseite unter `/p/` zeigt Titel, Kanal und Startbild vom eigenen Server und lädt `youtube-nocookie.com` erst nach dem Klick auf „Abspielen“; „Auf diesem Gerät immer erlauben“ merkt sich der Browser. Titel und Startbild holt der Server beim Anlegen einmal. Ausschnitt ändern hält die Adresse stabil. Postkorb, Export und Sicherung nehmen YouTube-Seiten mit. Migration 0057 (Seitenart `youtube`, Spalte `page_versions.youtube`, Spalten in `video_jobs` für die spätere Offline-Kopie). Neue Adressen `POST /api/v1/youtube/preview`, `POST /api/v1/youtube`, `PUT /api/v1/youtube/{page_id}`. Neuer Rundgang-Schritt (Version 9).
 - **YouTube-Videos offline vorhalten** (Beta; Schalter `youtube_offline_enabled`, Vorgabe aus, je Gruppe abschaltbar, Recht `feature.youtube_offline`; ADR 0014): Darf die Lehrkraft ein Video so nutzen (eigenes Video, Erlaubnis, freie Lizenz), holt der neue Dienst `ytfetch` es einmal von YouTube; die Video-Umwandlung macht daraus eine MP4 in der gewählten Größe, auf Wunsch nur den Ausschnitt. Die Abspielseite zeigt danach ein Video von der eigenen Instanz und lädt nichts von YouTube; die Adresse `/p/` bleibt gleich, auch beim Löschen der Kopie. Vor jedem Auftrag eine feste Bestätigung, die im Audit-Log steht (`youtube.offline_confirmed`) und in `video_jobs.rights_basis`. Fortschritt im Streifen „Videos in Arbeit“ (neuer erster Schritt `fetching`), Mail auf Wunsch. Grenzen `youtube_max_source_minutes` (60) und `youtube_max_download_mb` (1500); Status von `ytfetch` auf der Admin-Karte. Keine Cookies, keine Anmeldung, keine Umgehung von Bot-Prüfungen. Neue Adressen `POST` und `DELETE /api/v1/youtube/{page_id}/offline`; `preview` liefert `offline`.
 - **Dienst `ytfetch`** (Compose-Profil `youtube-offline`, `YTFETCH_TOKEN`): `yt-dlp` mit Deno in fester Version und einem ffmpeg ohne Codecs, eigenes Netz ohne Datenbank, schreibt nur in `video-in`. Image `ghcr.io/…-ytfetch:api1` rollend: neuer Workflow `ytfetch-weekly.yml` baut es jeden Montag mit dem neuesten `yt-dlp`; der Update-Dienst holt es täglich (Unterbefehl `ytfetch`, Timer `htmlshare-updater-ytfetch@`). `deploy.sh` holt es mit, wenn das Profil an ist.
@@ -16,6 +19,10 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 ### Changed
 
 - **Nutzungsbedingungen, Vorlage § 2:** neuer Absatz, dass die Nutzerin oder der Nutzer für die Einhaltung aller Rechte verantwortlich ist (Urheber-, Nutzungs- und Lizenzrechte, Persönlichkeitsrechte, Datenschutz), auch bei fremdem Material wie offline vorgehaltenen YouTube-Videos. Unveränderte Vorlagen (`v-3d23eec3`) werden ersetzt, alle stimmen einmal neu zu; angepasste Texte bleiben unberührt.
+
+### Fixed
+
+- **Zugriffszeilen im JSON-Protokoll:** Schaltet `logging.config.fileConfig` (Alembic) im selben Prozess bestehende Logger ab, macht `configure()` die Uvicorn-Logger wieder an.
 
 ## [0.43.0] — 2026-12-20
 
