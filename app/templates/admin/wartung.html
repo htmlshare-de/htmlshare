@@ -1,12 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Wartung & Banner — {{ app_name }}{% endblock %}
+{% block title %}{{ "Updates und Wartung" if wartung_page == "updates" else "Banner und Mails" }} — {{ app_name }}{% endblock %}
 {% block body %}
 {% include "_nav.html" %}
 
 <main class="container py-4" style="max-width: 900px;"
-      x-data="wartung()" x-init="load()">
-
-  <h1 class="h3 mb-3"><i class="bi bi-tools"></i> Wartung & Banner</h1>
+      x-data="wartung()" x-init="load('{{ wartung_page }}')" data-hs="wartung-{{ wartung_page }}">
+  {# Zwei Seiten aus einer Vorlage (Plan Admin-Menü, §7 D):
+     /admin/updates  „Updates und Wartung“ (Superadmins)
+     /admin/mitteilungen „Banner und Mails“ (admin.communication) #}
+  {% if wartung_page == "updates" %}
+  <h1 class="h3 mb-3"><i class="bi bi-tools"></i> Updates und Wartung</h1>
 
   <dl class="row small text-muted mb-3" data-hs="build-info">
     <dt class="col-sm-3">Version</dt><dd class="col-sm-9"><code>{{ build_info.version }}</code></dd>
@@ -14,7 +17,12 @@
     <dt class="col-sm-3">Datenbank-Revision</dt><dd class="col-sm-9"><code>{{ build_info.alembic_revision or "–" }}</code></dd>
   </dl>
 
-  {% if updates_enabled and can('system.updates') %}
+  {% if can('system.settings') %}{% include "admin/_updates_switch.html" %}{% endif %}
+  {% else %}
+  <h1 class="h3 mb-3"><i class="bi bi-megaphone"></i> Banner und Mails</h1>
+  {% endif %}
+
+  {% if wartung_page == 'updates' and updates_enabled and can('system.updates') %}
   <!-- ============ Version und Updates (services/updates.py) ============
        Texte vom Server (Release-Text, Meldungen des Hosts) ausschließlich per x-text, nie als HTML. -->
   <div class="card mb-4" id="updates" data-hs="updates-card" x-data="updatesCard()" x-init="load()">
@@ -259,7 +267,7 @@
   </div>
   <div class="alert alert-danger py-2" x-show="error" x-cloak style="display:none;" x-text="error"></div>
 
-  {% if can('admin.communication') %}
+  {% if wartung_page == 'messages' and can('admin.communication') %}
   {# Der Banner gilt für alle Gruppen — mit Gruppen nur für Superadmins (ADR 0010). #}
   {% if instance_wide %}
   <!-- ============ In-App-Banner ============ -->
@@ -502,7 +510,7 @@
 
   {% endif %}
 
-  {% if can('system.maintenance') %}
+  {% if wartung_page == 'updates' and can('system.maintenance') %}
   <!-- ============ Vorschaubilder ============ -->
   <div class="card mb-4">
     <div class="card-body">
@@ -763,7 +771,8 @@ function wartung() {
     error: '',
     busy: false,
 
-    async load() {
+    async load(page) {
+      if (page === 'updates') { this.loadPreviews(); return; }
       try {
         const [bR, sR, cR] = await Promise.all([
           fetch('/api/v1/admin/maintenance/banner', { credentials: 'same-origin' }).then(r => r.json()),
@@ -779,7 +788,6 @@ function wartung() {
       } catch (e) {
         this.error = 'Konnte Wartungs-Daten nicht laden.';
       }
-      this.loadPreviews();
       this.loadClogTemplates();
     },
 

@@ -1117,7 +1117,7 @@ def render_mail(db: Session, row: AppUpdate, kind: str) -> tuple[str, str, str]:
         "status": row.status,
         "facts": facts,
         "message": row.host_message if kind == "result" else None,
-        "admin_url": f"https://{share_host}/admin/wartung#updates" if share_host else None,
+        "admin_url": f"https://{share_host}/admin/updates#updates" if share_host else None,
     }
     env = mail._mail_templates.env
     html = env.get_template("mail/update.html").render(**ctx)

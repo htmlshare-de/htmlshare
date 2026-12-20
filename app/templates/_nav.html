@@ -40,27 +40,23 @@
           <a class="nav-link" href="/einstellungen" data-hs="nav-api-tokens"><i class="bi bi-plug"></i> KI &amp; Verbindungen</a>
         </li>
         {% endif %}
-        {% if user.role in ("admin", "superadmin") %}
-        {# Menüpunkte je Recht (ADR 0009). #}
-        <li class="nav-item dropdown">
+        {% if admin_sections %}
+        {# Admin-Menü: Übersicht und fünf Abschnitte, Gliederung aus
+           services/admin_nav.py (dieselbe wie auf der Startseite /admin).
+           Einträge je Recht (ADR 0009); leere Abschnitte fallen weg. #}
+        <li class="nav-item dropdown" data-hs="nav-admin">
           <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#"><i class="bi bi-shield-lock"></i> Admin</a>
           <ul class="dropdown-menu">
-            {% if can("admin.users") %}<li><a class="dropdown-item" href="/admin/users"><i class="bi bi-people"></i> Benutzer</a></li>{% endif %}
-            {% if can("system.groups") %}<li><a class="dropdown-item" href="/admin/gruppen"><i class="bi bi-collection"></i> Gruppen</a></li>
-            {% elif groups_enabled and can("admin.group_settings") %}<li><a class="dropdown-item" href="/admin/gruppen"><i class="bi bi-collection"></i> Meine Gruppe</a></li>{% endif %}
-            {% if can("admin.signup_codes") %}<li><a class="dropdown-item" href="/admin/einladungen"><i class="bi bi-qr-code"></i> Einladungscodes</a></li>{% endif %}
-            {% if can("admin.permissions") or can("system.permissions") %}<li><a class="dropdown-item" href="/admin/permissions"><i class="bi bi-shield-check"></i> Berechtigungen</a></li>{% endif %}
-            {% if can("admin.reports") %}<li><a class="dropdown-item" href="/admin/meldungen"><i class="bi bi-flag"></i> Meldungen{% if reports_open %} <span class="badge rounded-pill text-bg-danger ms-1" data-hs="nav-reports-badge">{{ reports_open }}</span>{% endif %}</a></li>{% endif %}
-            {% if can("admin.statistics") %}<li><a class="dropdown-item" href="/admin/statistik" data-hs="nav-statistics"><i class="bi bi-bar-chart-line"></i> Statistik</a></li>{% endif %}
-            {% if can("admin.audit") %}<li><a class="dropdown-item" href="/admin/audit"><i class="bi bi-list-check"></i> Audit-Log</a></li>{% endif %}
-            {% if can("admin.settings") %}<li><a class="dropdown-item" href="/admin/settings"><i class="bi bi-sliders"></i> Einstellungen</a></li>{% endif %}
-            {% if can("system.settings") %}<li><a class="dropdown-item" href="/admin/system"><i class="bi bi-hdd-network"></i> System <span class="badge rounded-pill text-bg-warning ms-1 d-none" id="hs-limits-badge" data-hs="nav-limits-badge"></span></a></li>{% endif %}
-            {% if can("system.partner_apps") or can("admin.partner_links") %}<li><a class="dropdown-item" href="/admin/partner"><i class="bi bi-plug"></i> Partner-Apps</a></li>{% endif %}
-            {% if can("admin.communication") or can("system.maintenance") %}
+            <li><a class="dropdown-item" href="/admin" data-hs="nav-admin-overview"><i class="bi bi-grid"></i> Übersicht</a></li>
+            {% for section in admin_sections %}
             <li><hr class="dropdown-divider"></li>
-            {% if can("admin.communication") and instance_wide %}<li><a class="dropdown-item" href="/admin/nutzungsbedingungen"><i class="bi bi-file-earmark-text"></i> Nutzungsbedingungen</a></li>{% endif %}
-            <li><a class="dropdown-item" href="/admin/wartung"><i class="bi bi-tools"></i> Wartung &amp; Banner</a></li>
-            {% endif %}
+            <li data-hs="nav-admin-{{ section.key }}"><h6 class="dropdown-header">{{ section.label }}</h6></li>
+            {% for e in section.entries %}
+            <li><a class="dropdown-item" href="{{ e.href }}" data-hs="nav-admin-entry-{{ e.key }}"><i class="bi {{ e.icon }}"></i> {{ e.label }}
+              {%- if e.badge == "reports" and reports_open %} <span class="badge rounded-pill text-bg-danger ms-1" data-hs="nav-reports-badge">{{ reports_open }}</span>{% endif %}
+              {%- if e.badge == "limits" %} <span class="badge rounded-pill text-bg-warning ms-1 d-none" id="hs-limits-badge" data-hs="nav-limits-badge"></span>{% endif %}</a></li>
+            {% endfor %}
+            {% endfor %}
           </ul>
         </li>
         {% endif %}

@@ -20,10 +20,14 @@ from ..deps import (
     CurrentUser,
     get_expired_user_optional,
     get_optional_user,
+    require_admin,
     require_admin_role,
     require_permission,
 )
+from ..exceptions import NotFound
 from ..models import Group, User
+from ..services import admin_nav as admin_nav_svc
+from ..services import admin_overview as admin_overview_svc
 from ..services import account_expiry as account_expiry_svc
 from ..services import api_tokens as api_tokens_svc
 from ..services import backups as backups_svc
@@ -166,6 +170,15 @@ def _ctx(
         ctx.update(_ui_flags(db, user, ctx, visible))
     ctx["role_labels"] = permissions_svc.ROLE_LABELS
     ctx.update(_groups_ctx(db, user))
+    # Admin-Menü und Startseite /admin: dieselbe Gliederung (services/admin_nav.py).
+    ctx["admin_sections"] = []
+    if user is not None and permissions_svc.is_staff(user.role):
+        ctx["admin_sections"] = admin_nav_svc.sections(
+            perm_set,
+            groups_on=ctx["groups_enabled"],
+            instance_wide=ctx["instance_wide"],
+            updates_on=updates_svc.is_enabled(db),
+        )
     # Rote Markierung „Sicherung abholen“ in der Navigation:
     # fertige automatische Sicherung, noch nicht heruntergeladen.
     ctx["backup_pickup"] = backups_svc.unfetched_backup(db, user) is not None
@@ -873,6 +886,20 @@ def _admin_contact_hint(db: Session) -> str:
     return admin_contact_hint(db)
 
 
+@router.get("/admin", response_class=HTMLResponse)
+def admin_overview(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser, Depends(require_admin)],
+):
+    """Startseite des Admin-Bereichs: Kacheln je Abschnitt des Menüs."""
+    ctx = _ctx(request, db, user.user)
+    return templates.TemplateResponse(
+        "admin/index.html",
+        {**ctx, "user": user.user, "tiles": admin_overview_svc.tiles(db, user, ctx["perms"])},
+    )
+
+
 @router.get("/admin/users", response_class=HTMLResponse)
 def admin_users(
     request: Request,
@@ -1035,36 +1062,27 @@ def admin_audit(
 def admin_settings(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
-    user: Annotated[CurrentUser, Depends(require_permission("admin.settings"))],
+    user: Annotated[CurrentUser, Depends(require_permission(("admin.settings", "system.settings")))],
 ):
-    return templates.TemplateResponse(
-        "admin/settings.html",
-        {
-            **_ctx(request, db, user.user),
-            "user": user.user,
-            "settings_page": "instance",
-            "public_help_videos": help_svc.public_videos(),
-        },
-    )
+    """Einstellungen mit sieben Reitern. Jede Karte zeigt sich nach dem Recht,
+    dem ihre Einstellungen gehören (``admin.settings`` oder ``system.settings``)."""
+    ctx = _ctx(request, db, user.user)
+    extra = {"public_help_videos": help_svc.public_videos()}
+    if "system.settings" in ctx["perms"]:
+        # Karte „Hilfe öffentlich zeigen“: was gerade dazugehören würde
+        extra["help_public_pages"] = help_svc.public_summary(db)
+    return templates.TemplateResponse("admin/settings.html", {**ctx, "user": user.user, **extra})
 
 
-@router.get("/admin/system", response_class=HTMLResponse)
+@router.get("/admin/system", include_in_schema=False)
 def admin_system(
-    request: Request,
-    db: Annotated[Session, Depends(get_db)],
     user: Annotated[CurrentUser, Depends(require_permission("system.settings"))],
 ):
-    """System-Einstellungen (nur Superadmin)."""
-    return templates.TemplateResponse(
-        "admin/settings.html",
-        {
-            **_ctx(request, db, user.user),
-            "user": user.user,
-            "settings_page": "system",
-            # Karte „Hilfe öffentlich zeigen“: was gerade dazugehören würde
-            "help_public_pages": help_svc.public_summary(db),
-        },
-    )
+    """Früher eigene Seite „System“, seit 0.42.0 Teil der Einstellungen.
+
+    Der Browser behält einen Anker (``#zugriffsgrenzen``) über die Weiterleitung.
+    """
+    return RedirectResponse(url="/admin/settings", status_code=301)
 
 
 @router.get("/admin/partner", response_class=HTMLResponse)
@@ -1125,22 +1143,60 @@ def admin_terms(
     )
 
 
-@router.get("/admin/wartung", response_class=HTMLResponse)
+@router.get("/admin/wartung", include_in_schema=False)
 def admin_wartung(
-    request: Request,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[CurrentUser, Depends(require_permission(("admin.communication", "system.maintenance")))],
 ):
-    """Banner-Editor + Mail-Broadcast-Maske."""
+    """Früher „Wartung & Banner“, seit 0.42.0 zwei Seiten: Updates zuerst,
+    wer dort nichts sieht, landet bei „Banner und Mails“."""
+    perms = permissions_svc.effective(db, user.user)
+    if admin_nav_svc.updates_page_visible(perms, updates_on=updates_svc.is_enabled(db)):
+        return RedirectResponse(url="/admin/updates", status_code=301)
+    return RedirectResponse(url="/admin/mitteilungen", status_code=301)
+
+
+def _updates_page_user(
+    user: Annotated[CurrentUser, Depends(require_permission(("system.updates", "system.maintenance", "system.settings")))],
+    db: Annotated[Session, Depends(get_db)],
+) -> CurrentUser:
+    perms = permissions_svc.effective(db, user.user)
+    if not admin_nav_svc.updates_page_visible(perms, updates_on=updates_svc.is_enabled(db)):
+        raise NotFound("page", "Diese Seite gibt es hier nicht.")
+    return user
+
+
+@router.get("/admin/updates", response_class=HTMLResponse)
+def admin_updates(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser, Depends(_updates_page_user)],
+):
+    """Updates und Wartung: Version, Updates, Zeitplan, Verlauf, Vorschaubilder."""
     return templates.TemplateResponse(
         "admin/wartung.html",
         {
             **_ctx(request, db, user.user),
             "user": user.user,
+            "wartung_page": "updates",
             "build_info": version_info.info(db),
             # Karte „Version und Updates“
             "updates_enabled": updates_svc.is_enabled(db),
         },
+    )
+
+
+@router.get("/admin/mitteilungen", response_class=HTMLResponse)
+def admin_messages(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser, Depends(require_permission("admin.communication"))],
+):
+    """Banner und Mails: In-App-Banner, Wartungs-Mail, Update-Info."""
+    return templates.TemplateResponse(
+        "admin/wartung.html",
+        {**_ctx(request, db, user.user), "user": user.user, "wartung_page": "messages",
+         "updates_enabled": updates_svc.is_enabled(db)},
     )
 
 

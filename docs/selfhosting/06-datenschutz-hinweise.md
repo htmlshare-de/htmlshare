@@ -52,7 +52,7 @@ Angaben für die Datenschutzerklärung, die nur der Betreiber kennt:
   App selbst. Der Server ruft fremde Adressen nur auf für den Mailversand,
   für IServ und GitHub, wenn eingerichtet, und für die Vorschaubilder der
   Linksammlung: Dann öffnet der Renderer die Seite, die eine Lehrkraft
-  verlinkt hat (Vorgabe aus, einschaltbar unter Admin → **System**, Karte
+  verlinkt hat (Vorgabe aus, einschaltbar unter Admin → **Einstellungen**, Karte
   „Linksammlung“). Was
   hochgeladene Seiten selbst nachladen, liegt bei ihren Autor:innen; der
   Datenschutz-Check beim Hochladen weist darauf hin.

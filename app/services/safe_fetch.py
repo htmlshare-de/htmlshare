@@ -46,7 +46,7 @@ class UnsafeTarget(Exception):
 
 INTERNAL_HINT = (
     "Diese IServ-Adresse zeigt in ein internes Netz. Wenn euer IServ nur "
-    "intern erreichbar ist, muss ein Superadmin ihn unter Admin → System "
+    "intern erreichbar ist, muss ein Superadmin ihn unter Admin → Einstellungen "
     "freigeben."
 )
 

@@ -1274,13 +1274,14 @@ def test_public_help_sets_no_cookie(client, completed_setup, db, tmp_path, monke
 
 
 def test_public_help_card_in_system_settings(client, completed_setup, db, login):
-    """Die Karte steht nur unter Admin → System; ihre Hinweise stimmen."""
+    """Die Karte steht nur für Superadmins in den Einstellungen; ihre Hinweise stimmen."""
     def card(html: str) -> str:
+        # Die Karte ist die letzte im Reiter „Allgemein“; dahinter folgt der nächste Reiter.
         start = html.index('data-hs="help-public-settings"')
-        return html[start : html.index('data-hs="feedback-settings"', start)]
+        return html[start : html.index('role="tabpanel"', start)]
 
     _switches(db, links_enabled=False, scorm_enabled=False)
-    html = client.get("/admin/system").text
+    html = client.get("/admin/settings").text
     part = card(html)
     assert "Hilfe öffentlich zeigen" in part
     assert 'x-model="form.help_public"' in part and "canEdit('help_public')" in part
@@ -1300,21 +1301,20 @@ def test_public_help_card_in_system_settings(client, completed_setup, db, login)
 
     _legal(db)
     _switches(db)
-    part = card(client.get("/admin/system").text)
+    part = card(client.get("/admin/settings").text)
     assert 'data-hs="help-public-legal-missing"' not in part
     assert "20 von 20 Hilfeseiten" in " ".join(part.split())
     assert 'data-hs="help-public-hidden"' not in part
 
-    # Seite „Einstellungen“ der Instanz: keine Karte, nur je ein Satz.
-    html = client.get("/admin/settings").text
+    # Admin ohne Superadmin-Rolle: keine Karte, nur je ein Satz.
+    _account(db, "a@example.com", "admin")
+    admin = login("a@example.com")
+    html = admin.get("/admin/settings").text
     assert 'data-hs="help-public-settings"' not in html and "form.help_public\"" not in html
     video_card = html[html.index('data-hs="help-video-settings"'):]
     assert "Hilfe öffentlich zeigen" in video_card[: video_card.index("</div>\n  </div>")]
     contact_card = html[html.index('data-hs="admin-contact-settings"'):]
     assert "öffentlichen Hilfeseite" in contact_card[: contact_card.index("</div>\n  </div>")]
 
-    # Admin ohne Superadmin-Rolle: kommt nicht auf die Seite „System“.
-    _account(db, "a@example.com", "admin")
-    admin = login("a@example.com")
-    assert admin.get("/admin/system").status_code == 403
-    assert 'data-hs="help-public-settings"' not in admin.get("/admin/settings").text
+    # Die alte Adresse „System“ bleibt Superadmins vorbehalten.
+    assert admin.get("/admin/system", follow_redirects=False).status_code == 403

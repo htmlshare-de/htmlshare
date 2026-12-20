@@ -51,8 +51,8 @@ curl -fsS http://127.0.0.1:8000/healthz
 git describe --tags
 ```
 
-`APP_PORT` statt `8000`, falls geändert. Im Browser zeigt Admin → **Wartung &
-Banner** Version und Datenbank-Revision.
+`APP_PORT` statt `8000`, falls geändert. Im Browser zeigt Admin → **Updates und
+Wartung** Version und Datenbank-Revision.
 
 ## Zwischenstopps
 
@@ -98,7 +98,7 @@ sudo sh deploy/updater/install.sh htmlshare /opt/htmlshare --channel stable
 ```
 
 Wann neue Versionen von selbst kommen, stellt ein Superadmin im Admin-Bereich
-ein (Admin → Wartung, „Automatische Updates“: Wochentage, Uhrzeit, nur
+ein (Admin → Updates und Wartung, „Automatische Updates“: Wochentage, Uhrzeit, nur
 Fehlerbehebungen oder alle, Reifezeit). Der ältere Schalter `--auto` holt
 dagegen jede Nacht um 03:00 die neueste erlaubte Version; beides zusammen
 nicht einschalten. Mit `--admin-mail` meldet der Dienst das Ergebnis per Mail. Alle Schalter und die Schritte danach beschreibt die

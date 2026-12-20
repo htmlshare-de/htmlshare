@@ -1,0 +1,231 @@
+{# Einstellungen, Reiter „allgemein“. Teil von admin/settings.html (eine Alpine-Komponente adminSettings()). #}
+  {% if can('admin.settings') %}
+  <!-- App-Icon -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">App-Icon</h2>
+      <p class="small text-muted">
+        Wird im Tab, auf dem Home-Bildschirm (PWA) und in der Navbar verwendet.
+        Lade ein quadratisches PNG (idealerweise 512&times;512). Daraus generiert
+        der Server die vier Pflichtgrößen (192, 512, 512-maskable, 180-Apple).
+        Aktuelles Icon bleibt nach Container-Rebuild erhalten.
+      </p>
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <img src="/branding/icon-192.png" alt="" width="64" height="64" class="rounded border"
+             :key="iconCacheBuster">
+        <div>
+          <input type="file" class="form-control form-control-sm" accept="image/png" x-ref="iconFile">
+          <small class="text-muted">PNG, max 5&nbsp;MB.</small>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" @click="uploadIcon()" :disabled="iconUploading">
+        <span x-show="!iconUploading"><i class="bi bi-upload"></i> Icon hochladen</span>
+        <span x-show="iconUploading"><span class="spinner-border spinner-border-sm"></span> uploade…</span>
+      </button>
+      <button class="btn btn-outline-danger btn-sm ms-2" @click="resetIcon()">
+        Auf Standard zurücksetzen
+      </button>
+      <div class="alert alert-success py-2 mt-3" x-show="iconMessage" x-cloak style="display:none;" x-text="iconMessage"></div>
+      <div class="alert alert-danger py-2 mt-3" x-show="iconError" x-cloak style="display:none;" x-text="iconError"></div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('admin.settings') %}
+  <!-- Branding -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Branding & Subdomains</h2>
+      <div class="row g-2">
+        <div class="col-md-6" x-show="canEdit('share_host')">
+          <label class="form-label small">App-Subdomain</label>
+          <input type="text" class="form-control" x-model="form.share_host"
+                 @input="hostMismatch = ''" placeholder="share.example.org" :disabled="!canEdit('share_host')">
+        </div>
+        <div class="col-md-6" x-show="canEdit('pages_host')">
+          <label class="form-label small">Page-Subdomain</label>
+          <input type="text" class="form-control" x-model="form.pages_host" placeholder="pages.example.org" :disabled="!canEdit('pages_host')">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small">App-Name</label>
+          <input type="text" class="form-control" x-model="form.app_name" maxlength="80" :disabled="!canEdit('app_name')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Akzentfarbe</label>
+          <input type="color" class="form-control form-control-color w-100" x-model="form.theme_color" :disabled="!canEdit('theme_color')">
+        </div>
+      </div>
+      <div class="alert alert-warning mt-3 mb-0" role="alert" x-show="hostMismatch" x-cloak style="display:none;">
+        <p class="mb-2">
+          <i class="bi bi-exclamation-triangle"></i>
+          <strong>Adresse weicht ab.</strong>
+          <span x-text="hostMismatch"></span>
+        </p>
+        <button class="btn btn-warning btn-sm" type="button" @click="saveBranding(true)">
+          Adresse stimmt, trotzdem speichern
+        </button>
+      </div>
+      <button class="btn btn-primary mt-3" @click="saveBranding()" :disabled="!loaded">
+        Speichern
+      </button>
+      <p class="small text-muted mt-2 mb-0" x-show="!isSuperadmin" x-cloak>
+        <i class="bi bi-lock"></i> Ausgegraute Felder stellt ein Superadmin ein.
+      </p>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('admin.settings') %}
+  <!-- Kontakt der Administration: eigene Karte (seit 0.27.2), auch bei eingeschalteten Gruppen.
+       Genutzt im Hinweis „Admins ernennt nur ein Superadmin …“ und bei abgelehnter IServ-Anmeldung. -->
+  <div class="card mb-3" id="kontakt" data-hs="admin-contact-settings">
+    <div class="card-body">
+      <h2 class="h5">Kontakt der Administration</h2>
+      <p class="small text-muted">
+        An wen sich Lehrkräfte und Admins wenden. Die Angaben erscheinen im Hinweis
+        „Admins ernennt nur ein Superadmin. Soll jemand Admin werden, wende dich an …“ und in der
+        Meldung, wenn eine Anmeldung über IServ abgelehnt wird. Diese Meldung ist ohne Anmeldung
+        sichtbar, die Angaben sind also öffentlich. Leer = „die Administration dieser Instanz“.
+        Zeigt ein Superadmin die Hilfe ohne Anmeldung (Reiter „Allgemein“ → „Hilfe öffentlich zeigen“), stehen
+        Name und E-Mail außerdem auf jeder öffentlichen Hilfeseite, als Kontakt für alle, die ein
+        Konto möchten.
+      </p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small" for="adminContactName">Name (freiwillig)</label>
+          <input type="text" class="form-control" id="adminContactName" x-model="form.admin_contact_name"
+                 maxlength="80" placeholder="z. B. Vorname Nachname" :disabled="!canEdit('admin_contact_name')">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small" for="adminContactEmail">E-Mail</label>
+          <input type="email" class="form-control" id="adminContactEmail" x-model="form.admin_contact_email"
+                 maxlength="254" placeholder="kontakt@example.org" :disabled="!canEdit('admin_contact_email')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3" data-hs="admin-contact-save"
+              @click="save({admin_contact_name: (form.admin_contact_name || '').trim(), admin_contact_email: (form.admin_contact_email || '').trim()})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('system.settings') %}
+  <!-- Link auf den Quellcode (AGPL §13) -->
+  <div class="card mb-3" id="quellcode" data-hs="source-url-settings">
+    <div class="card-body">
+      <h2 class="h5">Quellcode <span class="badge text-bg-secondary fw-normal ms-1" data-hs="superadmin-only">nur Superadmin</span></h2>
+      <p class="small text-muted">
+        HTMLShare steht unter der GNU AGPL. Wer eine veränderte Fassung als Webdienst betreibt,
+        muss den Nutzerinnen und Nutzern den Quellcode anbieten. Dafür steht im Hilfe-Menü und
+        im Fuß der öffentlichen Hilfe der Link „Quellcode (AGPL)“. Hast du den Code verändert,
+        trag hier die Adresse deines Quellcodes ein. Leer blendet den Link aus.
+      </p>
+      <div class="mb-2">
+        <label class="form-label small" for="sourceUrl">Adresse des Quellcodes</label>
+        <input type="url" class="form-control" id="sourceUrl" maxlength="500"
+               placeholder="https://github.com/htmlshare-de/htmlshare"
+               x-model="form.source_url" :disabled="!canEdit('source_url')">
+        <div class="form-text">Nur Adressen mit <code>https://</code>.</div>
+      </div>
+      <button class="btn btn-primary mt-2" :disabled="!canEdit('source_url')"
+              @click="save({source_url: form.source_url || ''})">
+        Speichern
+      </button>
+    </div>
+  </div>
+
+  {% endif %}
+
+  {% if can('admin.settings') %}
+  <!-- Hilfe: Erklärvideo für Lehrkräfte ohne Anmeldung (services/help.py) -->
+  <div class="card mb-3" id="hilfe-video" data-hs="help-video-settings">
+    <div class="card-body">
+      <h2 class="h5">Hilfe und Erklärvideo</h2>
+      <p class="small text-muted">
+        Die Hilfethemen und Videos sehen alle angemeldeten Konten unter „?“ → „Alle Hilfethemen“.
+        Mit diesem Schalter sind die Videos für Lehrkräfte zusätzlich ohne Anmeldung erreichbar,
+        zum Beispiel als Link in einer Infomail. Jede Seite zeigt nur das Video und einen Link
+        zur Anmeldung. Das Video für die Administration bleibt immer hinter der Anmeldung.
+        Ob auch die Hilfeseiten für Lehrkräfte ohne Anmeldung lesbar sind, schaltet ein Superadmin
+        unter „Hilfe öffentlich zeigen“ weiter unten.
+      </p>
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="helpVideoPublic" x-model="form.help_video_public" :disabled="!canEdit('help_video_public')">
+        <label class="form-check-label" for="helpVideoPublic">Videos für Lehrkräfte öffentlich zeigen</label>
+      </div>
+      {% if public_help_videos %}
+      <div class="form-text" x-show="form.help_video_public">
+        Adressen:
+        {% for v in public_help_videos %}
+        <a href="/info/video/{{ v.name }}">https://{{ share_host }}/info/video/{{ v.name }}</a>{{ " · " if not loop.last }}
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="form-text" data-hs="help-video-none">
+        Auf dieser Instanz liegen keine Erklärvideos. Die Hilfeseiten funktionieren auch ohne sie.
+      </div>
+      {% endif %}
+      <div class="mt-3">
+        <button class="btn btn-primary" @click="save({help_video_public: !!form.help_video_public})">
+          Speichern
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('system.settings') %}
+  <!-- Hilfe für Lehrkräfte ohne Anmeldung (services/help.py) -->
+  <div class="card mb-3" id="hilfe-oeffentlich" data-hs="help-public-settings">
+    <div class="card-body">
+      <h2 class="h5">Hilfe öffentlich zeigen <span class="badge text-bg-secondary fw-normal ms-1" data-hs="superadmin-only">nur Superadmin</span></h2>
+      <p class="small text-muted">
+        Mit diesem Schalter ist die Hilfe für Lehrkräfte ohne Anmeldung lesbar, auch für Suchmaschinen:
+        eine Übersicht und die einzelnen Hilfeseiten mit ihren Bildern. Die Hilfe für die Administration,
+        die Neuigkeiten und der Rundgang bleiben immer hinter der Anmeldung. Seiten zu Funktionen, die an
+        dieser Instanz ausgeschaltet sind, erscheinen nicht. Beim Lesen wird kein Cookie gesetzt.
+        Bitte die Datenschutzerklärung der Instanz ergänzen, bevor du es einschaltest.
+      </p>
+      {% if not has_imprint or not has_privacy %}
+      <div class="alert alert-warning small" role="alert" data-hs="help-public-legal-missing">
+        <i class="bi bi-exclamation-triangle"></i>
+        Impressum oder Datenschutz fehlt, die Hilfe ist zurzeit nicht öffentlich. Einschalten lässt sie
+        sich erst, wenn beide Texte gefüllt sind:
+        <a class="alert-link" href="/admin/settings#imprintText">Einstellungen → Impressum und Datenschutz</a>.
+      </div>
+      {% endif %}
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="helpPublic"
+               x-model="form.help_public" :disabled="!canEdit('help_public')">
+        <label class="form-check-label" for="helpPublic">Hilfe für Lehrkräfte öffentlich zeigen</label>
+      </div>
+      <div class="form-text" data-hs="help-public-state">
+        <span x-show="form.help_public_active"><i class="bi bi-globe2"></i> Die Hilfe ist zurzeit öffentlich:</span>
+        <span x-show="!form.help_public_active">Adresse, sobald eingeschaltet:</span>
+        <a href="/info/hilfe">https://{{ share_host }}/info/hilfe</a>
+      </div>
+      <div class="form-text" data-hs="help-public-pages">
+        {{ help_public_pages.shown }} von {{ help_public_pages.total }} Hilfeseiten gehören dazu (Stand beim Laden dieser Seite).
+        {% if help_public_pages.hidden %}
+        <span data-hs="help-public-hidden">Es fehlen, weil ihre Funktion ausgeschaltet ist:
+        {{ help_public_pages.hidden | join(", ") }}.</span>
+        {% endif %}
+      </div>
+      <div class="form-text" x-show="!form.help_video_public">
+        Die Videos erscheinen erst, wenn „Videos für Lehrkräfte öffentlich zeigen“ an ist
+        (<a href="/admin/settings#hilfe-video">Einstellungen → Hilfe und Erklärvideo</a>).
+      </div>
+      <div class="form-text">
+        Steht unter <a href="/admin/settings#kontakt">Kontakt der Administration</a> eine E-Mail-Adresse,
+        erscheint sie mit dem Namen auf jeder öffentlichen Hilfeseite („Du möchtest {{ app_name }}
+        ausprobieren? Schreib an …“).
+      </div>
+      <div class="mt-3">
+        <button class="btn btn-primary" data-hs="help-public-save" @click="save({help_public: !!form.help_public})">
+          Speichern
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endif %}

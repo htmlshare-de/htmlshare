@@ -380,15 +380,15 @@ def overview(db: Session, *, range_name: str, full: bool, gid: int | None) -> di
     }
 
 
-def hits_since(db: Session, hours: int = 24) -> int:
+def hits_since(db: Session, hours: int = 24, *, group_id: int | None = None) -> int:
+    """Erreichte Grenzen der letzten ``hours`` Stunden; mit ``group_id`` nur dieser Gruppe."""
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
-    return int(
-        db.execute(
-            select(func.coalesce(func.sum(ThrottleEvent.count), 0)).where(
-                ThrottleEvent.bucket >= since, ThrottleEvent.level == "hit"
-            )
-        ).scalar_one()
+    q = select(func.coalesce(func.sum(ThrottleEvent.count), 0)).where(
+        ThrottleEvent.bucket >= since, ThrottleEvent.level == "hit"
     )
+    if group_id is not None:
+        q = q.where(ThrottleEvent.group_id == group_id)
+    return int(db.execute(q).scalar_one())
 
 
 # --- Schulnetz aus der Liste eintragen --------------------------------------------
@@ -489,7 +489,7 @@ def render_mail(db: Session, summary: dict[str, Any]) -> tuple[str, str, str]:
         "app_name": app_name,
         "summary": summary,
         "day": localtime.fmt_datetime(datetime.now(timezone.utc)),
-        "admin_url": f"https://{share_host}/admin/system#zugriffsgrenzen" if share_host else None,
+        "admin_url": f"https://{share_host}/admin/settings#zugriffsgrenzen" if share_host else None,
         "reports_url": f"https://{share_host}/admin/meldungen" if share_host else None,
     }
     env = mail._mail_templates.env

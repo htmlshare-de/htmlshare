@@ -9,7 +9,7 @@ zum Kopieren, und die Ablauf-Erinnerungen bleiben aus.
 ## Wo man es einstellt
 
 - beim ersten Start im Einrichtungsassistenten, Schritt 4 „SMTP — Mailversand“,
-- später als Superadmin unter Admin → **System**, Karte „SMTP-Mailversand“.
+- später als Superadmin unter Admin → **Einstellungen**, Reiter „Mail“, Karte „SMTP-Mailversand“.
 
 Die Werte stehen in der Datenbank, nicht in der `.env`. Das Passwort wird mit
 `ENCRYPTION_KEY` verschlüsselt abgelegt.

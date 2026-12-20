@@ -120,7 +120,7 @@
       badge.classList.toggle('d-none', n === 0);
       var link = badge.closest('a');
       if (link) {
-        link.href = n ? '/admin/system#zugriffsgrenzen' : '/admin/system';
+        link.href = n ? '/admin/settings#zugriffsgrenzen' : '/admin/settings';
         link.title = n ? n + ' erreichte Zugriffsgrenzen in den letzten 24 Stunden' : '';
       }
     } catch (e) { /* Zähler ist nur ein Hinweis */ }

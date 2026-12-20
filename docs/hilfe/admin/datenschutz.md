@@ -3,7 +3,7 @@ titel: Datenschutz
 rolle: admin
 routen: []
 nur_superadmin: false
-stand: 2026-12-19
+stand: 2026-12-20
 ---
 
 Diese Seite gibt dir einen Überblick, welche personenbezogenen Daten HTMLShare speichert, wo sie liegen und wann sie gelöscht werden. Sie hilft dir beim Ausfüllen des Verarbeitungsverzeichnisses und beim Beantworten von Auskunfts- und Löschanfragen. Sie ersetzt nicht die Prüfung durch die Datenschutzbeauftragte bzw. den Datenschutzbeauftragten deiner Schule.
@@ -129,8 +129,8 @@ Am Stand werden keine IP-Adressen, Namen oder Gerätekennungen gespeichert. Der 
 | Gelöschte Konten | nach der Papierkorb-Frist endgültig, mit allen Seiten, Dateien, Freigaben, Eingaben, Sicherungen, Tokens und Zwei-Faktor-Daten; auf Wunsch sofort | Einstellungen → „Papierkorb“; sofort über [Benutzer verwalten](benutzer.md) |
 | Abgelaufene Konten (befristete Konten nach dem Stichtag) | 90 Tage nach der Sperre endgültig, mit allen Seiten, Dateien, Freigaben, Eingaben, Sicherungen und Tokens (Frist 14 bis 365 Tage); vorher jederzeit durch ein neues Datum zurückholbar | Einstellungen → „Befristete Konten“ |
 | Eingaben der Schüler:innen | nach der Aufbewahrungsfrist ab der letzten Änderung (Vorgabe 90 Tage); sofort mit der Freigabe; jederzeit durch die Lehrkraft | Einstellungen → „Eingaben speichern“ |
-| Audit-Log | in der Vorgabe nie; mit Frist durch den nächtlichen Aufräumlauf | System → „Audit-Log“ |
-| Sicherungen der Konten | nach der Aufbewahrungsfrist (Vorgabe 7 Tage, höchstens 30); bei abgelaufenen Konten erst mit dem Konto | System → „Sicherungen“ |
+| Audit-Log | in der Vorgabe nie; mit Frist durch den nächtlichen Aufräumlauf | Einstellungen, Reiter „Sicherung und Fristen“ → „Audit-Log“ |
+| Sicherungen der Konten | nach der Aufbewahrungsfrist (Vorgabe 7 Tage, höchstens 30); bei abgelaufenen Konten erst mit dem Konto | Einstellungen, Reiter „Sicherung und Fristen“ → „Sicherungen“ |
 | Protokoll der Zugriffsgrenzen (mit IP-Adressen im Klartext) | nach 7 Tagen | – |
 | Zähler der verschickten Mails (je Tag, Gruppe und Art; ohne Adressen und Betreffs) | nach 90 Tagen | – |
 | Meldungen zu Freigaben | 90 Tage nach der Erledigung; offene bleiben bis zur Bearbeitung | – |
@@ -151,7 +151,7 @@ Der nächtliche Aufräumlauf erledigt das endgültige Löschen von selbst.
 
 Das Audit-Log enthält Angaben zu Lehrkräften (wer hat wann was getan). In der Vorgabe wird es nie gelöscht. Lege mit der oder dem Datenschutzbeauftragten eine Frist fest, die zu eurem Zweck passt, und trage sie ein:
 
-1. Öffne als Superadmin Admin → **System**.
+1. Öffne als Superadmin Admin → **Einstellungen** und wähle den Reiter **Sicherung und Fristen**.
 2. Trage in der Karte „Audit-Log“ bei **Einträge löschen nach (Tage)** die Frist ein (0 bis 3650; 0 = nie löschen).
 3. Klicke auf **Speichern**.
 

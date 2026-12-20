@@ -17,7 +17,7 @@
   <div class="alert alert-info" data-hs="partner-disabled">
     <i class="bi bi-info-circle"></i>
     Partner-Apps sind auf dieser Instanz ausgeschaltet. Einschalten kann ein Superadmin unter
-    {% if can("system.settings") %}<a href="/admin/system">System → API-Tokens</a>{% else %}System → API-Tokens{% endif %}
+    {% if can("system.settings") %}<a href="/admin/settings?reiter=api">Einstellungen → API und KI</a>{% else %}Einstellungen → API und KI{% endif %}
     („Partner-Apps erlauben“, wirkt nur zusammen mit „API-Tokens erlauben“).
     Bestehende Partner-Apps und Zuordnungen bleiben gespeichert.
   </div>

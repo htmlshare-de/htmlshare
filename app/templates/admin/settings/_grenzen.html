@@ -1,0 +1,200 @@
+{# Einstellungen, Reiter „grenzen“. Teil von admin/settings.html (eine Alpine-Komponente adminSettings()). #}
+  {% if can('admin.settings') %}
+  <!-- Speicher je Konto -->
+  <div class="card mb-3" data-hs="storage-defaults">
+    <div class="card-body">
+      <h2 class="h5">Speicher je Konto</h2>
+      <p class="small text-muted">
+        Die Vorgabe gilt für alle Konten ohne eigenen Wert und wirkt sofort.
+        Einzelnen Konten gibst du unter Admin → <a href="/admin/benutzer">Benutzer</a>
+        → Bearbeiten einen eigenen Wert. Konten aus Einladungscodes behalten den
+        Wert ihrer Einladung.
+      </p>
+      <div class="row g-2 align-items-end">
+        <div class="col-md-6">
+          <label class="form-label small" for="defaultStorage">Vorgabe (MB)</label>
+          <input type="number" class="form-control" id="defaultStorage" min="0" max="10240"
+                 x-model.number="form.default_storage_mb" @input.debounce.400ms="previewStorage()" :disabled="!canEdit('default_storage_mb')">
+        </div>
+        <div class="col-md-6 small" x-show="storagePreview" x-cloak>
+          <div>
+            <span x-text="storagePreview?.following_count === 1 ? '1 Konto folgt' : storagePreview?.following_count + ' Konten folgen'"></span> der Vorgabe,
+            <span x-text="storagePreview?.custom_count === 1 ? '1 hat' : storagePreview?.custom_count + ' haben'"></span> einen eigenen Wert.
+          </div>
+          <div class="text-warning" x-show="storagePreview?.over_count > 0">
+            <i class="bi bi-exclamation-triangle"></i>
+            Mit <span x-text="storagePreview?.default_storage_mb"></span> MB
+            <span x-text="storagePreview?.over_count === 1 ? 'läge 1 Konto' : 'lägen ' + storagePreview?.over_count + ' Konten'"></span> über dem Kontingent.
+            Ihre Seiten bleiben erhalten, nur neue Uploads werden abgelehnt.
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({default_storage_mb: form.default_storage_mb})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('system.settings') %}
+  <!-- Zugriffsgrenzen (services/throttle.py) -->
+  <div class="card mb-4" id="zugriffsgrenzen" data-hs="limits-card">
+    <div class="card-body">
+      <h2 class="h5"><i class="bi bi-speedometer2"></i> Zugriffsgrenzen <span class="badge text-bg-secondary fw-normal ms-1" data-hs="superadmin-only">nur Superadmin</span></h2>
+      <p class="small text-muted">
+        Schutz gegen Raten und Fluten. Eine ganze Schule kommt meist von <strong>einer</strong>
+        Adresse; knapp gezählt werden deshalb nur Fehlversuche, und zwar je Konto, je Freigabe
+        oder je Code. Die Zahlen je Adresse sind großzügig. Ist eine Grenze erreicht, antwortet
+        die App für den Rest des Zeitfensters mit „Zu viele Versuche“.
+      </p>
+      <div class="row g-2">
+        <template x-for="l in limitFields" :key="l.key">
+          <div class="col-md-6">
+            <label class="form-label small" :for="'lim-' + l.key">
+              <span x-text="l.label"></span> <span class="text-muted" x-text="'(' + l.low + '–' + l.high + ')'"></span>
+            </label>
+            <input type="number" class="form-control" :id="'lim-' + l.key" :min="l.low" :max="l.high"
+                   x-model.number="form[l.key]" :disabled="!canEdit(l.key)" :data-hs="'limit-' + l.key">
+          </div>
+        </template>
+      </div>
+      <div class="form-text">
+        Zu jeder Grenze „je … und Adresse“ gehört eine zweite je Adresse mit dem Fünffachen,
+        damit niemand sie durch Wechseln der Freigabe oder des Kontos umgeht.
+      </div>
+      <h3 class="h6 mt-4">Schulnetz</h3>
+      <div class="row g-2">
+        <div class="col-md-8">
+          <label class="form-label small" for="schoolNetworks">Adressen oder Netze, eine je Zeile</label>
+          <textarea class="form-control font-monospace" id="schoolNetworks" rows="3"
+                    placeholder="203.0.113.7&#10;203.0.113.0/24" data-hs="limit-school_networks"
+                    x-model="form.school_networks" :disabled="!canEdit('school_networks')"></textarea>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="schoolFactor">Faktor für diese Adressen (1–100)</label>
+          <input type="number" class="form-control" id="schoolFactor" min="1" max="100" data-hs="limit-school_net_factor"
+                 x-model.number="form.school_net_factor" :disabled="!canEdit('school_net_factor')">
+        </div>
+      </div>
+      <p class="small text-muted mb-0 mt-1">
+        Die Ausgangsadresse einer Schule (die Adresse, unter der ihr Netz im Internet erscheint).
+        Für diese Adressen gelten alle Grenzen je Adresse mit dem Faktor. Bei eingeschalteten
+        Gruppen trägst du das Netz besser bei der Gruppe ein (Gruppen → Einstellungen →
+        Zugriffsgrenzen); alle Einträge gelten zusammen. Erlaubt sind Netze bis /16 (IPv4)
+        und /32 (IPv6), höchstens 20 Einträge.
+      </p>
+      <h3 class="h6 mt-4">Budget je Konto</h3>
+      <p class="small text-muted">
+        Schutz vor einem angemeldeten Konto, das entgleist, etwa einem Skript mit API-Token in
+        einer Schleife. Gezählt werden ändernde Zugriffe je Konto, gleich ob im Browser, per
+        API-Token, KI-Assistent oder Partner-App; mehrere Tokens eines Kontos teilen sich ein
+        Budget. Lesen zählt nicht, Superadmins sind ausgenommen.
+      </p>
+      <div class="row g-2">
+        <template x-for="l in budgetFields" :key="l.key">
+          <div class="col-md-6">
+            <label class="form-label small" :for="'lim-' + l.key">
+              <span x-text="l.label"></span> <span class="text-muted" x-text="'(' + l.low + '–' + l.high + ')'"></span>
+            </label>
+            <input type="number" class="form-control" :id="'lim-' + l.key" :min="l.low" :max="l.high"
+                   x-model.number="form[l.key]" :disabled="!canEdit(l.key)" :data-hs="'limit-' + l.key">
+          </div>
+        </template>
+      </div>
+      <div class="form-text">
+        Bei eingeschalteten Gruppen gilt für alle Konten einer Gruppe zusammen die Zahl je Konto
+        mal dem Faktor. Die drei Zahlen lassen sich je Gruppe überschreiben (Gruppen →
+        Einstellungen → Zugriffsgrenzen).
+      </div>
+      <div class="form-check form-switch mt-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="budgetsObserve"
+               data-hs="limit-budgets_observe_only" x-model="form.budgets_observe_only"
+               :disabled="!canEdit('budgets_observe_only')">
+        <label class="form-check-label" for="budgetsObserve">Budgets und Mail-Grenze nur beobachten</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Treffer werden mitgeschrieben, aber niemand wird gebremst und keine Mail zurückgehalten.
+        In der Vorgabe an. Sieh im Verlauf unten ein bis zwei Wochen nach, ob jemand die Zahlen
+        mit normaler Arbeit erreicht, und schalte dann scharf.
+      </p>
+      <h3 class="h6 mt-4">Tagesgrenze für Mails</h3>
+      <p class="small text-muted">
+        Schützt den Ruf des Absenders und das Postfach beim Anbieter. Gezählt werden Empfänger
+        je Kalendertag. An der Grenze gehen Einladungen und Passwort-Mails nicht raus; die
+        Oberfläche zeigt dann den Link zum Weitergeben. Mails des Postkorbs entfallen,
+        Erinnerungen werden am nächsten Tag nachgeholt, eine Rundmail wird ganz abgelehnt.
+        Mails zum Ablauf eines Kontos und Mails an Superadmins gehen immer raus.
+        Heute verschickt: <strong x-text="form.mails_today" data-hs="mails-today"></strong>.
+      </p>
+      <div class="row g-2">
+        <template x-for="l in mailFields" :key="l.key">
+          <div class="col-md-6">
+            <label class="form-label small" :for="'lim-' + l.key">
+              <span x-text="l.label"></span> <span class="text-muted" x-text="'(' + l.low + '–' + l.high + ', 0 = keine Grenze)'"></span>
+            </label>
+            <input type="number" class="form-control" :id="'lim-' + l.key" :min="l.low" :max="l.high"
+                   x-model.number="form[l.key]" :disabled="!canEdit(l.key)" :data-hs="'limit-' + l.key">
+          </div>
+        </template>
+      </div>
+      <div class="form-text">
+        Die Zahl je Gruppe lässt sich je Gruppe überschreiben (Gruppen → Einstellungen →
+        Zugriffsgrenzen). Superadmins sind von der Grenze je Gruppe ausgenommen, nicht von der
+        der Instanz.
+      </div>
+      <h3 class="h6 mt-4">Traffic je Monat</h3>
+      <p class="small text-muted">
+        Gezählt werden die Bytes, die Seiten auf der Seiten-Adresse ausliefern, je Kalendermonat.
+        Bei 80 % und bei 100 % geht einmal im Monat eine Mail an die Admins der Gruppe und an die
+        Superadmins. Die Zahlen stehen unter Statistik.
+      </p>
+      <div class="row g-2">
+        <template x-for="l in trafficFields" :key="l.key">
+          <div class="col-md-6">
+            <label class="form-label small" :for="'lim-' + l.key">
+              <span x-text="l.label"></span> <span class="text-muted" x-text="'(' + l.low + '–' + l.high + ', 0 = keine Grenze)'"></span>
+            </label>
+            <input type="number" class="form-control" :id="'lim-' + l.key" :min="l.low" :max="l.high"
+                   x-model.number="form[l.key]" :disabled="!canEdit(l.key)" :data-hs="'limit-' + l.key">
+          </div>
+        </template>
+      </div>
+      <div class="form-check form-switch mt-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="trafficBlock"
+               data-hs="limit-traffic_block_enabled" x-model="form.traffic_block_enabled"
+               :disabled="!canEdit('traffic_block_enabled')">
+        <label class="form-check-label" for="trafficBlock">An der Grenze bremsen: Seiten zeigen bis Monatsende einen Hinweis</label>
+      </div>
+      <div class="form-text">
+        Aus heißt nur warnen. Beide Zahlen und der Schalter lassen sich je Gruppe überschreiben
+        (Gruppen → Einstellungen → Zugriffsgrenzen).
+      </div>
+      <h3 class="h6 mt-4">Beobachten und Benachrichtigen</h3>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="limitsObserve"
+               data-hs="limit-limits_observe_only" x-model="form.limits_observe_only"
+               :disabled="!canEdit('limits_observe_only')">
+        <label class="form-check-label" for="limitsObserve">Nur beobachten: Treffer mitschreiben, aber niemanden sperren</label>
+      </div>
+      <p class="small text-muted mb-2">
+        Zum Einstellen der Zahlen: Eine Woche beobachten, im Verlauf unten nachsehen, dann
+        scharf schalten. Solange der Schalter an ist, schützen die einstellbaren Grenzen nicht.
+        Die Zwei-Faktor-Abfrage und die Schreibgrenze je Code sperren immer.
+      </p>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="limitsMail"
+               data-hs="limit-limits_mail_enabled" x-model="form.limits_mail_enabled"
+               :disabled="!canEdit('limits_mail_enabled') || !form.mail_configured">
+        <label class="form-check-label" for="limitsMail">Tagesmail an die Superadmins, wenn Grenzen erreicht wurden</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Jeden Morgen um 07:05, nur wenn es in den 24 Stunden davor Treffer gab. Braucht den
+        SMTP-Mailversand.
+      </p>
+      <button class="btn btn-primary mt-3" data-hs="limits-save" @click="saveLimits()">Speichern</button>
+    </div>
+  </div>
+  {% set limits_full = true %}
+  {% include "admin/_limits_monitor.html" %}
+  {% endif %}

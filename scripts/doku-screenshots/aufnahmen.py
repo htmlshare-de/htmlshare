@@ -644,9 +644,22 @@ A = "admin"
 def admin_page(d, path, wait):
     p = d.user("admin")
     p.goto(SHARE + path)
+    p.wait_for_selector(wait, timeout=20000, state="attached")
+    # Einstellungen mit Reitern (0.42.0): den Reiter öffnen, in dem das Element steht.
+    tab = p.evaluate(
+        "s => { const el = document.querySelector(s); const pane = el && el.closest('[data-tab]');"
+        " return pane ? pane.dataset.tab : null; }", wait)
+    if tab:
+        p.click(f"[data-hs=settings-tab-{tab}]")
     p.wait_for_selector(wait, timeout=20000)
     p.wait_for_timeout(900)
     return p
+
+
+def index_1(d):
+    """Startseite „Übersicht“ des Admin-Bereichs (0.42.0)."""
+    p = admin_page(d, "/admin", "[data-hs=admin-tile-instance]")
+    snap(p, A, "index-1.png", "[data-hs=admin-tile-instance]")
 
 
 def konfiguration_1(d):
@@ -655,7 +668,7 @@ def konfiguration_1(d):
 
 
 def konfiguration_2(d):
-    p = admin_page(d, "/admin/system", "#zwei-faktor")
+    p = admin_page(d, "/admin/settings", "#zwei-faktor")
     snap(p, A, "konfiguration-2.png", "#zwei-faktor", scroll_to="#zwei-faktor")
 
 
@@ -666,7 +679,7 @@ def konfiguration_3(d):
 
 def konfiguration_5(d):
     """Verlauf der Zugriffsgrenzen; die Einträge legt ``prep.py`` an."""
-    p = admin_page(d, "/admin/system", "[data-hs=limits-subjects]")
+    p = admin_page(d, "/admin/settings", "[data-hs=limits-subjects]")
     p.wait_for_timeout(1500)
     snap(p, A, "konfiguration-5.png", "[data-hs=limits-add-net]", scroll_to="#zugriffsgrenzen-verlauf")
 
@@ -751,20 +764,20 @@ def nutzungsbedingungen_1(d):
 
 
 def wartung_1(d):
-    p = admin_page(d, "/admin/wartung", "input[x-model='banner.text']")
+    p = admin_page(d, "/admin/mitteilungen", "input[x-model='banner.text']")
     p.fill("input[x-model='banner.text']", "Update am Mittwoch 18:00–18:30, kurze Downtime möglich.")
     snap(p, A, "wartung-1.png", "input[x-model='banner.text']")
 
 
 def wartung_2(d):
-    p = admin_page(d, "/admin/wartung", "[data-hs=updates-card]")
+    p = admin_page(d, "/admin/updates", "[data-hs=updates-card]")
     p.wait_for_timeout(1500)
     snap(p, A, "wartung-2.png", "[data-hs=updates-card]", scroll_to="#updates")
 
 
 def wartung_3(d):
     # Update-Info mit gestalteter Vorlage (0.37.0): Vorlage ist vorausgewählt, Vorschau zeigen.
-    p = admin_page(d, "/admin/wartung", "[data-hs=changelog-template]")
+    p = admin_page(d, "/admin/mitteilungen", "[data-hs=changelog-template]")
     p.wait_for_selector("[data-hs=changelog-template] option[value='0.36.0-ki-assistent']", state="attached")
     p.locator("[data-hs=changelog-card] button", has_text="Vorschau").first.click()
     p.wait_for_selector("[data-hs=changelog-card] iframe", state="visible")
@@ -806,8 +819,8 @@ def partner_apps_1(d):
 
 
 def backup_und_update_1(d):
-    p = admin_page(d, "/admin/system", "#updatesUiOn")
-    snap(p, A, "backup-und-update-1.png", "#updatesUiOn", scroll_to="#updates")
+    p = admin_page(d, "/admin/updates", "#updatesUiOn")
+    snap(p, A, "backup-und-update-1.png", "#updatesUiOn", scroll_to="#updates-schalter")
 
 # --- Gruppen (ADR 0010) ------------------------------------------------------------
 #
@@ -973,7 +986,7 @@ def konfiguration_7(d):
 
 
 def konfiguration_6(d):
-    p = admin_page(d, "/admin/system", "[data-hs=limits-card]")
+    p = admin_page(d, "/admin/settings", "[data-hs=limits-card]")
     p.wait_for_timeout(1200)
     snap(p, A, "konfiguration-6.png", "[data-hs='limit-budgets_observe_only']",
          scroll_to="[data-hs='limit-budget_writes']")
@@ -1455,7 +1468,7 @@ def ki_6(d):
 
 
 def konfiguration_8(d):
-    p = admin_page(d, "/admin/system", "[data-hs=mcp-skills-switch]")
+    p = admin_page(d, "/admin/settings", "[data-hs=mcp-skills-switch]")
     snap(p, A, "konfiguration-8.png", "[data-hs=mcp-skills-switch]", scroll_to="#apiTokensOn")
 
 
@@ -1553,7 +1566,7 @@ def linksammlung_3(d):
 
 
 def konfiguration_9(d):
-    p = admin_page(d, "/admin/system", "[data-hs=links-settings]")
+    p = admin_page(d, "/admin/settings", "[data-hs=links-settings]")
     snap(p, A, "konfiguration-9.png", "[data-hs=links-settings]", scroll_to="[data-hs=links-settings]")
 
 
@@ -1573,7 +1586,7 @@ HILFE_KEYS = ("imprint_text", "privacy_text", "help_public", "help_video_public"
 def _hilfe_oeffentlich(d, **extra) -> dict:
     """Rechtstexte der Demo-Instanz setzen, öffentliche Hilfe an; liefert den alten Stand."""
     p = d.user("admin")
-    p.goto(SHARE + "/admin/system")
+    p.goto(SHARE + "/admin/settings")
     before = api(p, "GET", "/api/v1/admin/settings")
     old = {k: before.get(k) for k in HILFE_KEYS}
     api(p, "PUT", "/api/v1/admin/settings",
@@ -1584,7 +1597,7 @@ def _hilfe_oeffentlich(d, **extra) -> dict:
 
 def _hilfe_zurueck(d, old: dict) -> None:
     p = d.user("admin")
-    p.goto(SHARE + "/admin/system")
+    p.goto(SHARE + "/admin/settings")
     # Erst den Schalter, dann die Texte: Mit leeren Texten ließe er sich nicht setzen.
     api(p, "PUT", "/api/v1/admin/settings", json={"help_public": bool(old.get("help_public"))})
     api(p, "PUT", "/api/v1/admin/settings",
@@ -1593,10 +1606,10 @@ def _hilfe_zurueck(d, old: dict) -> None:
 
 
 def konfiguration_10(d):
-    """Karte „Hilfe öffentlich zeigen“ unter Admin → System, eingeschaltet."""
+    """Karte „Hilfe öffentlich zeigen“ unter Admin → Einstellungen, eingeschaltet."""
     old = _hilfe_oeffentlich(d)
     try:
-        p = admin_page(d, "/admin/system", "[data-hs=help-public-settings]")
+        p = admin_page(d, "/admin/settings", "[data-hs=help-public-settings]")
         snap(p, A, "konfiguration-10.png", "[data-hs=help-public-settings]",
              scroll_to="[data-hs=help-public-settings]")
     finally:
@@ -1721,7 +1734,7 @@ SHOTS = [
     api_tokens_1, profil_1, befristetes_konto_1, befristetes_konto_2, modus_1, schueleransicht_1, schueleransicht_2,
     # Der Paket-Import legt Seiten an und kommt deshalb nach den Dashboard-Bildern.
     export_import_1,
-    konfiguration_1, konfiguration_2, konfiguration_3, konfiguration_4, konfiguration_5, rollen_und_rechte_1, rollen_und_rechte_2,
+    index_1, konfiguration_1, konfiguration_2, konfiguration_3, konfiguration_4, konfiguration_5, rollen_und_rechte_1, rollen_und_rechte_2,
     benutzer_1, benutzer_2, benutzer_3, einladungscodes_1, einladungscodes_2, nutzungsbedingungen_1,
     wartung_1, wartung_2, wartung_3, audit_log_1, audit_log_2, partner_apps_1, backup_und_update_1,
     gruppen_1, gruppen_2, gruppen_3, gruppen_4, benutzer_4, einladungscodes_3,

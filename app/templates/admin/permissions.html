@@ -67,7 +67,7 @@
                 <span class="badge text-bg-warning ms-1" x-show="p.admin_scope">Verwaltung per API</span>
                 <div class="small text-muted" x-show="p.setting && !p.available">
                   <i class="bi bi-toggle-off"></i> Auf dieser Instanz ausgeschaltet
-                  {% if can('system.settings') %}(<a href="/admin/system">System</a>){% endif %}
+                  {% if can('system.settings') %}(<a href="/admin/settings">Einstellungen</a>){% endif %}
                 </div>
               </td>
               <td class="text-center">

@@ -3,7 +3,7 @@ titel: Audit-Log
 rolle: admin
 routen: ["/admin/audit"]
 nur_superadmin: false
-stand: 2026-11-26
+stand: 2026-12-20
 ---
 
 Das Audit-Log ist das Protokoll der Instanz. Es hält fest, wer wann was getan hat: Anmeldungen, Änderungen an Konten und Rechten, Freigaben, Sicherungen, Einstellungen. Du findest es unter Admin → **Audit-Log**. Einträge lassen sich dort nur lesen, nicht ändern oder einzeln löschen.
@@ -53,7 +53,7 @@ Hat ein Superadmin die [Gruppen](gruppen.md) eingeschaltet, gehört jeder neue E
 
 Ohne Gruppe bleiben Einträge, die die ganze Instanz betreffen: was ein Superadmin an Einstellungen, Berechtigungen oder Gruppen ändert, automatische Läufe, fehlgeschlagene Anmeldungen ohne Konto und alles aus der Zeit vor dem Einschalten. Diese Einträge sehen nur Superadmins.
 
-Neue Kennungen: `groups.enabled`, `groups.disabled`, `group.created`, `group.updated`, `group.deleted`, `group.rules_changed`, `group.settings_updated` (eigene Einstellungen einer Gruppe geändert, mit altem und neuem Wert), `group.locked`, `group.lock_changed` und `group.unlocked` (Notschalter: Gruppe gesperrt, Stufe oder Grund geändert, Sperre aufgehoben; mit Stufe und Grund) und `user.group_changed` (Konto in eine andere Gruppe gehängt). Ändert ein Superadmin die Zugriffsgrenzen oder das Schulnetz der Instanz, steht das unter `settings.limits.updated`. Hebt jemand eine Sperre auf, steht das unter `limits.reset`. Zu „Seite melden“ gibt es `report.created` (eine Meldung ist eingegangen; ohne Text und ohne Kontakt-Adresse), `report.dismissed` (abgewiesen), `share.blocked` und `share.unblocked` (Freigabe von der Administration gesperrt bzw. Sperre aufgehoben, mit Grund und Kürzel). Die erreichten Grenzen selbst stehen nicht im Audit-Log, sondern unter Admin → System → „Erreichte Zugriffsgrenzen“.
+Neue Kennungen: `groups.enabled`, `groups.disabled`, `group.created`, `group.updated`, `group.deleted`, `group.rules_changed`, `group.settings_updated` (eigene Einstellungen einer Gruppe geändert, mit altem und neuem Wert), `group.locked`, `group.lock_changed` und `group.unlocked` (Notschalter: Gruppe gesperrt, Stufe oder Grund geändert, Sperre aufgehoben; mit Stufe und Grund) und `user.group_changed` (Konto in eine andere Gruppe gehängt). Ändert ein Superadmin die Zugriffsgrenzen oder das Schulnetz der Instanz, steht das unter `settings.limits.updated`. Hebt jemand eine Sperre auf, steht das unter `limits.reset`. Zu „Seite melden“ gibt es `report.created` (eine Meldung ist eingegangen; ohne Text und ohne Kontakt-Adresse), `report.dismissed` (abgewiesen), `share.blocked` und `share.unblocked` (Freigabe von der Administration gesperrt bzw. Sperre aufgehoben, mit Grund und Kürzel). Die erreichten Grenzen selbst stehen nicht im Audit-Log, sondern unter Admin → **Einstellungen**, Reiter **Speicher und Grenzen**, bei „Erreichte Zugriffsgrenzen“ ([Konfiguration](konfiguration.md)).
 
 ## Wichtige Kennungen
 
@@ -92,6 +92,6 @@ Steht in der Spalte **Payload** `"via": "api"` mit einer `token_id`, kam die Än
 
 ## Wie lange Einträge bleiben
 
-In der Vorgabe bleiben Einträge unbegrenzt erhalten. Ein Superadmin kann unter Admin → **System** in der Karte „Audit-Log“ bei **Einträge löschen nach (Tage)** eine Frist setzen. Ältere Einträge löscht dann der nächtliche Aufräumlauf. 0 bedeutet: nie löschen.
+In der Vorgabe bleiben Einträge unbegrenzt erhalten. Ein Superadmin kann unter Admin → **Einstellungen**, Reiter **Sicherung und Fristen**, in der Karte „Audit-Log“ bei **Einträge löschen nach (Tage)** eine Frist setzen. Ältere Einträge löscht dann der nächtliche Aufräumlauf. 0 bedeutet: nie löschen.
 
 Wird ein Konto endgültig gelöscht, bleiben seine Einträge stehen, aber Name, E-Mail und Browser-Kennung werden daraus entfernt. Mehr dazu unter [Datenschutz](datenschutz.md).

@@ -678,19 +678,23 @@ def test_migration_0032_down_and_up(client, completed_setup, db):
 
 
 def test_admin_pages_render_per_role(client, completed_setup, db, login):
-    for path in ("/admin/users", "/admin/permissions", "/admin/settings", "/admin/system",
-                 "/admin/wartung", "/admin/audit", "/einstellungen", "/profil"):
+    for path in ("/admin", "/admin/users", "/admin/permissions", "/admin/settings", "/admin/system",
+                 "/admin/wartung", "/admin/updates", "/admin/mitteilungen", "/admin/audit",
+                 "/einstellungen", "/profil"):
         r = client.get(path)
         assert r.status_code == 200, (path, r.status_code)
-    assert 'href="/admin/system"' in client.get("/dashboard").text
+    # Menü: „Updates und Wartung“ steht nur beim Superadmin (Abschnitt Instanz).
+    assert 'href="/admin/updates"' in client.get("/dashboard").text
     _user(db, "a@example.com", "admin", OTHER_PW)
     c = login("a@example.com", OTHER_PW)
     text = c.get("/dashboard").text
-    assert 'href="/admin/users"' in text and 'href="/admin/system"' not in text
-    for path in ("/admin/users", "/admin/permissions", "/admin/settings", "/admin/wartung"):
+    assert 'href="/admin/users"' in text and 'href="/admin/updates"' not in text
+    for path in ("/admin", "/admin/users", "/admin/permissions", "/admin/settings",
+                 "/admin/wartung", "/admin/mitteilungen"):
         assert c.get(path).status_code == 200, path
     page = c.get("/admin/wartung").text
-    assert 'data-hs="updates-card"' not in page
+    assert 'data-hs="updates-card"' not in page and 'data-hs="wartung-messages"' in page
+    assert c.get("/admin/updates").status_code == 403
 
 
 def test_new_keys_hint_keeps_label_context(client, completed_setup):

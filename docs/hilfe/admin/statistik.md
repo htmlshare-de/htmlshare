@@ -3,7 +3,7 @@ titel: Statistik
 rolle: admin
 routen: ["/admin/statistik"]
 nur_superadmin: false
-stand: 2026-12-19
+stand: 2026-12-20
 ---
 
 Unter Admin → **Statistik** siehst du, wie stark die Instanz genutzt wird: wie oft Seiten aufgerufen werden, wie viel sie ausliefern, wie viel hochgeladen wird und was im Hintergrund läuft. Damit erkennst du früh, wenn eine Gruppe oder ein Konto ungewöhnlich viel Last erzeugt, und kannst Grenzen setzen.
@@ -54,7 +54,7 @@ Bei 24 Stunden zählen die Zeilen je Konto seit gestern 0 Uhr, weil die App Stun
 
 Damit eine einzelne Seite nicht den ganzen Server auslastet, kannst du den Traffic je Monat begrenzen. Die Grenzen stehen bei den anderen Zugriffsgrenzen:
 
-- für die Instanz unter System → **Zugriffsgrenzen** → „Traffic je Monat“ (nur Superadmin),
+- für die Instanz unter Admin → **Einstellungen**, Reiter **Speicher und Grenzen**, Karte **Zugriffsgrenzen** → „Traffic je Monat“ (nur Superadmin),
 - für eine Gruppe unter Gruppen → **Einstellungen** → „Zugriffsgrenzen“ (nur Superadmin).
 
 | Einstellung | Bedeutung |

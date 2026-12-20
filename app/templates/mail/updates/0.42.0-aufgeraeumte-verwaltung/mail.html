@@ -1,0 +1,23 @@
+{#- Update-Info zu 0.42.0: Admin-Menü neu gegliedert. Für Lehrkräfte ändert
+    sich nichts, deshalb kurz und ohne Bild. Inhalt freigegeben am 2026-12-20. -#}
+{% extends "mail/updates/_rahmen.html" %}
+
+{% macro neu(icon, titel, text) -%}
+<tr><td width="36" valign="top" style="font-size:20px;padding:5px 0;">{{ icon }}</td>
+<td style="{{ F }}font-size:14px;line-height:1.45;color:#333;padding:5px 0;"><b>{{ titel }}</b> – {{ text }}</td></tr>
+{%- endmacro %}
+
+{% block titel %}Aufgeräumte Verwaltung{% endblock %}
+{% block lead %}Für dich ändert sich nichts. Deine Seiten, Links und Freigaben bleiben, wie sie sind.{% endblock %}
+
+{% block inhalt %}
+<tr><td style="padding:20px 28px 4px;{{ F }}font-size:18px;font-weight:700;color:#222;">Was neu ist</td></tr>
+<tr><td style="padding:0 28px 4px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+{{ neu("🧭", "Aufgeräumte Verwaltung", "Wer " ~ app_name ~ " an eurer Schule betreut, findet Einstellungen, Hinweise und Mails jetzt schneller. Fragen und Meldungen kommen so schneller an.") }}
+{{ neu("🔧", "Kleinere Verbesserungen", "im Hintergrund, damit alles rund läuft.") }}
+</table></td></tr>
+
+<tr><td align="center" style="padding:22px 28px 26px;">
+  <a href="{{ url('/dashboard') }}" data-hs="update-cta" style="display:inline-block;background:#0d6efd;color:#fff;text-decoration:none;{{ F }}font-size:16px;font-weight:700;padding:13px 26px;border-radius:8px;">Zu deinen Seiten →</a>
+</td></tr>
+{% endblock %}

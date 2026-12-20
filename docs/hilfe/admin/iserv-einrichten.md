@@ -2,7 +2,7 @@
 titel: IServ für die eigene Gruppe einrichten
 rolle: admin
 routen: []
-stand: 2026-12-03
+stand: 2026-12-20
 ---
 
 Mit dieser Anleitung richtest du ein, dass sich dein Kollegium mit dem IServ-Konto in HTMLShare anmeldet. Du legst dafür im IServ deiner Schule einen sogenannten Client an (so nennt IServ eine fremde Anwendung, die die Anmeldung nutzen darf) und trägst dessen Zugangsdaten in HTMLShare ein. Das dauert etwa zehn Minuten.
@@ -109,5 +109,5 @@ Weitere Hinweise stehen unter [Gruppen](gruppen.md), Abschnitt „Anmeldung übe
 ## Für Superadmins
 
 - **Einrichtung freigeben:** Admin → **Gruppen** → in der Zeile der Gruppe auf **IServ** → Haken **Admin der Gruppe darf den IServ selbst einrichten und einschalten** → **Speichern**. Du bekommst danach bei jeder Änderung der Verbindung eine Mail. Die Hintergründe stehen unter [Gruppen](gruppen.md).
-- **IServ im internen Netz:** HTMLShare ruft IServ-Adressen nur ab, wenn sie aus dem Internet erreichbar sind. Für einen IServ, der nur intern erreichbar ist, trägst du den Hostnamen unter Admin → **System** in die Ausnahmeliste ein ([Konfiguration](konfiguration.md)).
+- **IServ im internen Netz:** HTMLShare ruft IServ-Adressen nur ab, wenn sie aus dem Internet erreichbar sind. Für einen IServ, der nur intern erreichbar ist, trägst du den Hostnamen unter Admin → **Einstellungen**, Reiter **Anmeldung und Konten**, Karte „Anmeldung über IServ“, in die Ausnahmeliste ein ([Konfiguration](konfiguration.md)).
 - **Selbst einrichten:** Die Schritte oben gelten genauso, wenn du den IServ für eine Gruppe einträgst. Du öffnest dafür Admin → **Gruppen** statt „Meine Gruppe“.

@@ -3,7 +3,7 @@ titel: Meldungen bearbeiten
 rolle: admin
 routen: ["/admin/meldungen"]
 nur_superadmin: false
-stand: 2026-11-27
+stand: 2026-12-20
 ---
 
 Über „Seite melden“ kann jeder eine öffentliche Freigabe melden, die er für bedenklich hält, zum Beispiel wegen Betrug, rechtswidriger Inhalte oder persönlicher Daten. Die Meldungen landen unter Admin → **Meldungen**. Dort entscheidest du, was passiert.
@@ -68,7 +68,7 @@ Auch die Freigabe eines Ordners lässt sich melden und sperren. Gesperrt ist dan
 
 Das Formular ist öffentlich. Damit es niemand missbraucht:
 
-- Von einer Adresse gehen in der Vorgabe 5 Meldungen pro Stunde. Die Zahl stellt ein Superadmin unter System → „Zugriffsgrenzen“ ein; für ein hinterlegtes Schulnetz gilt der Faktor.
+- Von einer Adresse gehen in der Vorgabe 5 Meldungen pro Stunde. Die Zahl stellt ein Superadmin unter Admin → **Einstellungen**, Reiter **Speicher und Grenzen**, Karte „Zugriffsgrenzen“, ein; für ein hinterlegtes Schulnetz gilt der Faktor.
 - Zu einer Freigabe gibt es höchstens 20 offene Meldungen. Weitere werden verworfen.
 - Gemeldet werden kann nur eine vorhandene, öffentliche Freigabe dieser Instanz.
 

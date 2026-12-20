@@ -3,7 +3,7 @@ titel: Häufige Fragen
 rolle: admin
 routen: []
 nur_superadmin: false
-stand: 2026-12-04
+stand: 2026-12-20
 ---
 
 Kurze Antworten auf Fragen, die in der Verwaltung immer wieder auftauchen. Jede Antwort verweist auf die Seite mit den Einzelheiten.
@@ -81,7 +81,7 @@ Mit einem Wiederherstellungscode. Hast du keinen, setzt ein anderer Admin deine 
 Hochgeladene Seiten enthalten fremde Skripte. Unter einer eigenen Adresse können sie die Anmeldung der Lehrkräfte nicht auslesen. Siehe [Installation](installation.md).
 
 **Was sind API-Tokens, und sollte ich sie erlauben?**
-Ein API-Token ist ein Schlüssel, mit dem ein Programm im Namen eines Kontos arbeitet. Wer sie nicht braucht, schaltet sie unter Admin → System aus oder entzieht den Lehrkräften das Recht. Laufzeit und Anzahl begrenzt du unter Admin → Berechtigungen im Reiter **API-Tokens**.
+Ein API-Token ist ein Schlüssel, mit dem ein Programm im Namen eines Kontos arbeitet. Wer sie nicht braucht, schaltet sie unter Admin → **Einstellungen**, Reiter **API und KI**, aus oder entzieht den Lehrkräften das Recht. Laufzeit und Anzahl begrenzt du unter Admin → Berechtigungen im Reiter **API-Tokens**.
 
 ## Daten und Datenschutz
 
@@ -89,19 +89,19 @@ Ein API-Token ist ein Schlüssel, mit dem ein Programm im Namen eines Kontos arb
 In der Vorgabe nur einen Prüfwert der IP-Adresse je Aufruf für die Statistik, keine Namen und keine Konten. Eingaben werden nur gespeichert, wenn ein Superadmin die Funktion einschaltet und eine Lehrkraft sie an einer Freigabe aktiviert. Siehe [Datenschutz](datenschutz.md).
 
 **Wie lange bleibt das Audit-Log erhalten?**
-In der Vorgabe unbegrenzt. Ein Superadmin setzt unter Admin → System → „Audit-Log“ eine Frist in Tagen.
+In der Vorgabe unbegrenzt. Ein Superadmin setzt unter Admin → **Einstellungen**, Reiter **Sicherung und Fristen**, Karte „Audit-Log“, eine Frist in Tagen.
 
 **Wie lange bleiben gelöschte Seiten und Konten im Papierkorb?**
 So lange, wie unter Admin → Einstellungen → „Papierkorb“ eingestellt ist. Die Vorgabe ist 30 Tage.
 
 **Wo trage ich Impressum und Datenschutzerklärung ein?**
-Unter Admin → Einstellungen in der Karte „Registrierung & Startseite“. Siehe [Nutzungsbedingungen](nutzungsbedingungen.md).
+Unter Admin → Einstellungen, Reiter **Anmeldung und Konten**, in der Karte „Registrierung & Startseite“. Siehe [Nutzungsbedingungen](nutzungsbedingungen.md).
 
 **Müssen nach einer Änderung der Nutzungsbedingungen alle neu zustimmen?**
 Ja, außer du setzt beim Speichern das Häkchen „Trivial-Korrektur“. Siehe [Nutzungsbedingungen](nutzungsbedingungen.md).
 
 **Kann ich die Hilfe öffentlich zeigen?**
-Ja, die Hilfe für Lehrkräfte. Ein Superadmin schaltet unter Admin → System → „Hilfe öffentlich zeigen“ den Schalter **Hilfe für Lehrkräfte öffentlich zeigen** ein. Voraussetzung sind Impressum und Datenschutz. Die Hilfe ist dann unter `/info/hilfe` ohne Anmeldung lesbar, auch für Suchmaschinen. Die Hilfe für die Administration bleibt immer hinter der Anmeldung. Siehe [Konfiguration](konfiguration.md).
+Ja, die Hilfe für Lehrkräfte. Ein Superadmin schaltet unter Admin → **Einstellungen**, Reiter **Allgemein**, Karte „Hilfe öffentlich zeigen“, den Schalter **Hilfe für Lehrkräfte öffentlich zeigen** ein. Voraussetzung sind Impressum und Datenschutz. Die Hilfe ist dann unter `/info/hilfe` ohne Anmeldung lesbar, auch für Suchmaschinen. Die Hilfe für die Administration bleibt immer hinter der Anmeldung. Siehe [Konfiguration](konfiguration.md).
 
 **Warum fehlen in der öffentlichen Hilfe einzelne Seiten?**
 Eine Hilfeseite erscheint dort nur, wenn ihre Funktion an der Instanz eingeschaltet ist, zum Beispiel die Seite „Videos“ nur mit „Videos erlauben“. Welche Seiten gerade fehlen, zeigt die Karte „Hilfe öffentlich zeigen“.
@@ -112,7 +112,7 @@ Ja. Unter Admin → Einstellungen → „Registrierung & Startseite“ schaltest
 ## Betrieb
 
 **Wie sehe ich, welche Version läuft?**
-Oben auf der Seite Admin → Wartung & Banner stehen Version, Commit und Datenbank-Revision.
+Oben auf der Seite Admin → **Updates und Wartung** stehen Version, Commit und Datenbank-Revision (nur Superadmin). Die Version steht außerdem auf der Admin-Übersicht in der Kachel **Instanz**.
 
 **Wie spiele ich ein Update ein?**
 Auf dem Server mit `sh scripts/deploy.sh <version>` oder, wenn der Update-Dienst eingerichtet ist, über die Karte „Version und Updates“. Vor jedem Update wird die Datenbank gesichert. Siehe [Backup und Update](backup-und-update.md).
@@ -124,10 +124,10 @@ Nicht mit dem normalen Update. Scheitert ein Update, bevor die Datenbank angepas
 Nein. Automatisch gesichert wird nur die Datenbank, täglich, auf demselben Server. Die hochgeladenen Dateien und die Datei `.env` musst du selbst sichern. Siehe [Backup und Update](backup-und-update.md).
 
 **Wie informiere ich alle über eine Wartung?**
-Mit dem Banner in der App und der Wartungs-Mail unter Admin → Wartung & Banner. Bei einem Update aus dem Admin-Bereich kannst du den Banner gleich mit setzen lassen. Siehe [Wartung und Banner](wartung.md).
+Mit dem Banner in der App und der Wartungs-Mail unter Admin → **Banner und Mails**. Bei einem Update aus dem Admin-Bereich kannst du den Banner gleich mit setzen lassen. Siehe [Banner und Mails](mitteilungen.md) und [Updates und Wartung](wartung.md).
 
 **Kann ich Name, Farbe und Icon der App ändern?**
 Ja, unter Admin → Einstellungen in den Karten „App-Icon“ und „Branding & Subdomains“.
 
 **Wie groß dürfen Uploads sein?**
-Das bestimmt `MAX_UPLOAD_MB` in der Datei `.env` auf dem Server (Vorgabe 10 MB). Für SCORM-Pakete und für Videos gilt je eine eigene Grenze unter Admin → System (Videos: Vorgabe 20 MB, höchstens 50 MB). Der Reverse Proxy muss Uploads dieser Größe durchlassen.
+Das bestimmt `MAX_UPLOAD_MB` in der Datei `.env` auf dem Server (Vorgabe 10 MB). Für SCORM-Pakete und für Videos gilt je eine eigene Grenze unter Admin → **Einstellungen**, Reiter **Funktionen** (Videos: Vorgabe 20 MB, höchstens 50 MB). Der Reverse Proxy muss Uploads dieser Größe durchlassen.

@@ -106,7 +106,7 @@ Gedacht ist sie für eine Test-Instanz (siehe unten).
 ## Update-Info
 
 Zu jeder Version gehört eine gestaltete Mail, die ein Superadmin unter
-Admin → Wartung („Update-Info“, Inhalt **Vorlage**) an alle Konten schickt.
+Admin → Banner und Mails („Update-Info“, Inhalt **Vorlage**) an alle Konten schickt.
 Sie kommt mit dem Release auf jede Instanz und erscheint dort erst, wenn die
 Version läuft.
 
@@ -204,7 +204,7 @@ Danach gehört der Checkout `htmlupd`; von Hand ausrollen also mit
 Voraussetzungen auf einer Instanz (einmalig):
 
 1. Update-Dienst auf dem Host eingerichtet (Abschnitt oben).
-2. Admin → System, Karte „Updates aus dem Admin-Bereich“: Schalter an.
+2. Admin → Updates und Wartung, Karte „Updates aus dem Admin-Bereich“: Schalter an.
 3. Updates starten Superadmins. Ernennen im Benutzer-Bereich (frischer
    TOTP-Code) oder auf dem Server:
    `docker compose exec app python -m app.cli grant-superadmin <email>`
@@ -212,7 +212,7 @@ Voraussetzungen auf einer Instanz (einmalig):
 4. Wer das Recht hat, richtet im Profil die Zwei-Faktor-Anmeldung ein — auch
    wenn die Richtlinie für den Admin-Bereich auf „off“ steht.
 
-Ablauf: Admin → Wartung, Karte „Version und Updates“ zeigt die laufende
+Ablauf: Admin → Updates und Wartung, Karte „Version und Updates“ zeigt die laufende
 Version und die möglichen Ziele mit ihrem CHANGELOG-Text. „Auf … aktualisieren“
 fragt nach „jetzt“ oder einem Zeitpunkt (Vorschlag 02:00), dem Banner und dem
 **aktuellen Code aus der Authenticator-App** (Wiederherstellungscodes gelten

@@ -3,7 +3,7 @@ titel: Einladungscodes
 rolle: admin
 routen: ["/admin/einladungen", "/admin/einladungen/{invite_id}/druck"]
 nur_superadmin: false
-stand: 2026-11-25
+stand: 2026-12-20
 ---
 
 Mit einem Einladungscode legt sich eine Person selbst ein Konto an, ohne dass du sie einzeln einlädst. Das ist für Fortbildungen oder eine Instanz zum Ausprobieren gedacht. Für eine Schulinstanz, in der du das Kollegium kennst, bleibt die Selbstregistrierung in der Regel aus; dort lädst du über [Benutzer verwalten](benutzer.md) ein.
@@ -14,7 +14,7 @@ Die Funktion ist in der Vorgabe ausgeschaltet. Dann ist der Knopf **Neue Einladu
 
 So schaltet ein Superadmin sie ein:
 
-1. Öffne Admin → **Einstellungen**.
+1. Öffne Admin → **Einstellungen** und wähle den Reiter **Anmeldung und Konten**.
 2. Schalte in der Karte „Registrierung & Startseite“ **Selbstregistrierung per Einladungscode erlauben** ein.
 3. Trage bei **Speicher neuer Konten (MB, vorbelegt)** den Wert ein, der bei neuen Einladungen vorgeschlagen wird (Vorgabe 25 MB).
 4. Klicke auf **Speichern**.

@@ -77,6 +77,7 @@ ROUTES: dict[str, str] = {
 
     # Admin-Seiten (routers/web.py); Daten wie die Admin-API darunter
     "GET /admin/users": SCOPED,
+    "GET /admin": SCOPED,                    # Kacheln: Zahlen der eigenen Gruppe
     "GET /admin/audit": SCOPED,
     "GET /admin/einladungen": SCOPED,
     "GET /admin/einladungen/{invite_id}/druck": SCOPED,
@@ -84,7 +85,9 @@ ROUTES: dict[str, str] = {
     "GET /admin/meldungen": SCOPED,
     "GET /admin/statistik": SCOPED,
     "GET /admin/partner": SCOPED,            # prüfen: Partner-Apps global, Verknüpfungen je Gruppe
-    "GET /admin/wartung": SCOPED,            # prüfen: Banner global, Rundmail je Gruppe
+    "GET /admin/wartung": SCOPED,            # nur noch Weiterleitung
+    "GET /admin/mitteilungen": SCOPED,       # Banner nur instanzweit, Rundmail je Gruppe
+    "GET /admin/updates": GLOBAL,
     "GET /admin/settings": GLOBAL,
     "GET /admin/system": GLOBAL,
     "GET /admin/permissions": GLOBAL,

@@ -14,7 +14,7 @@ Hallo,
 {% endfor %}{% if message %}
 {{ message }}
 {% endif %}{% if admin_url %}
-Admin → Wartung: {{ admin_url }}
+Admin → Updates und Wartung: {{ admin_url }}
 {% endif %}
 ---
 Diese Mail geht an alle aktiven Admins von {{ app_name }}.

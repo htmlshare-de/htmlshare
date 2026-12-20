@@ -3,7 +3,7 @@ titel: Gruppen
 rolle: admin
 routen: ["/admin/gruppen"]
 nur_superadmin: false
-stand: 2026-11-27
+stand: 2026-12-20
 ---
 
 Mit Gruppen nutzen mehrere Schulen, Kollegien oder Fortbildungskurse dieselbe HTMLShare-Instanz, ohne sich gegenseitig zu sehen. Jedes Konto gehört zu genau einer Gruppe. Die Funktion ist in der Vorgabe ausgeschaltet; eine Instanz ohne Gruppen verhält sich wie bisher.
@@ -205,7 +205,7 @@ Sind Gruppen eingeschaltet, verwaltet ein Admin seine Gruppe und nichts darüber
 - **Benutzer:** Die Liste zeigt nur Konten der eigenen Gruppe, oben steht „Gruppe: …“. Konten anderer Gruppen sind auch über eine direkte Adresse nicht erreichbar.
 - **Einladungscodes:** Neue Einladungen gelten immer für die eigene Gruppe.
 - **Audit-Log, Kennzahlen, Partner-Zuordnungen:** nur die eigene Gruppe.
-- **Rundmails** unter „Wartung & Banner“ gehen an die Konten der eigenen Gruppe.
+- **Rundmails** unter Admin → **Banner und Mails** gehen an die Konten der eigenen Gruppe ([Banner und Mails](mitteilungen.md)).
 - **Nicht mehr für Admins:** die Berechtigungen der Rollen, die Seite „Einstellungen“, die Nutzungsbedingungen und der Banner. Sie gelten für alle Gruppen und sind deshalb Superadmins vorbehalten. Die Menüpunkte verschwinden.
 - **Weiter möglich:** die Rechte einzelner Konten der eigenen Gruppe über **Rechte …**, soweit die Regeln der Gruppe es zulassen.
 - **Neu:** Admin → **Meine Gruppe** → **IServ** für Selbstanlage, zugelassene Rollen und Ansprechperson der eigenen Gruppe. Hat ein Superadmin es freigegeben, richtest du dort auch die Verbindung zum IServ deiner Schule ein und schaltest die Anmeldung ein.
@@ -288,7 +288,7 @@ Dabei wird nichts gelöscht. Gruppen, Zuordnungen, Regeln, eigene Einstellungen 
 | „Zu deiner E-Mail-Adresse gibt es hier schon ein Konto, das nicht zu dieser Schule gehört.“ | Die Adresse aus IServ gehört zu einem Konto einer anderen Gruppe. Hänge das Konto um oder lass die Person sich mit Passwort anmelden. |
 | „Dieses Konto meldet sich nur über IServ an. …“ beim Umhängen | Das Konto hat kein Passwort. Setze zuerst eines über **Passwort zurücksetzen**. |
 | „Adresse, Zugangsdaten und Sichtbarkeit des IServ ändert nur ein Superadmin. Er kann die Einrichtung für deine Gruppe freigeben.“ | Ein Admin wollte die Verbindung zum IServ ändern, ohne dass es für seine Gruppe freigegeben ist. Setze im IServ-Dialog der Gruppe den Haken für die Freigabe. |
-| „Diese IServ-Adresse zeigt in ein internes Netz. …“ bei **Verbindung prüfen** oder beim Anmelden | Die App ruft IServ-Adressen nur ab, wenn sie ins öffentliche Internet zeigen. Steht der IServ nur intern, trägt ein Superadmin seinen Hostnamen unter Admin → System in die Ausnahmeliste ein. |
+| „Diese IServ-Adresse zeigt in ein internes Netz. …“ bei **Verbindung prüfen** oder beim Anmelden | Die App ruft IServ-Adressen nur ab, wenn sie ins öffentliche Internet zeigen. Steht der IServ nur intern, trägt ein Superadmin seinen Hostnamen unter Admin → **Einstellungen**, Reiter **Anmeldung und Konten**, Karte „Anmeldung über IServ“, in die Ausnahmeliste ein. |
 | „Die IServ-Adresse darf keinen eigenen Port nennen.“ | Die Adresse enthält einen Port wie `:8443`. Trag die Adresse ohne Port ein oder nimm den Host in die Ausnahmeliste auf. |
 | Oben steht ein rotes Band „Deine Schule ist vorübergehend im Lesemodus.“ | Ein Superadmin hat die Gruppe gesperrt. Ändern geht erst wieder, wenn er die Sperre aufhebt. |
 | „Der Speicher deiner Schule ist voll.“ | Die Regel **Speicher der ganzen Gruppe** greift. Ein Superadmin erhöht sie unter **Regeln**, oder die Lehrkräfte löschen nicht mehr gebrauchte Seiten. |

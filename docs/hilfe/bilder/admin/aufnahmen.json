@@ -1,34 +1,42 @@
 [
   {
+    "datei": "index-1.png",
+    "route": "/admin",
+    "beschreibung": "Startseite „Übersicht“ des Admin-Bereichs eines Superadmins: Hinweis „Hier siehst du, was in … gerade ansteht.“, je eine Kachel für Personen, Gruppe, Aufsicht, Mitteilungen und Instanz mit Zahlen und Knöpfen; eine Warnung (zum Beispiel „Kein Mailversand eingerichtet“) ist hervorgehoben.",
+    "schritte": ["Als Superadmin anmelden", "/admin öffnen", "Warten, bis alle Kacheln zu sehen sind", "Seite aufnehmen (ohne geöffnetes Menü)"],
+    "selektoren": ["[data-hs=\"admin-overview\"]", "[data-hs=\"admin-overview-hint\"]", "[data-hs=\"admin-tile-people\"]", "[data-hs=\"admin-tile-instance\"]", "[data-hs=\"admin-tile-facts\"]"],
+    "hervorheben": "[data-hs=\"admin-tile-instance\"]"
+  },
+  {
     "datei": "konfiguration-1.png",
     "route": "/admin/settings",
-    "beschreibung": "Seite „Einstellungen“ von oben: drei Kennzahlen (Benutzer, Seiten, belegter Speicher), Karten „App-Icon“ und „Branding & Subdomains“",
-    "schritte": ["Als Superadmin anmelden", "/admin/settings öffnen", "Warten, bis die Kennzahlen geladen sind", "Oberen Seitenbereich aufnehmen (ohne Scrollen)"],
-    "selektoren": ["main[x-data=\"adminSettings()\"]", "main[x-data=\"adminSettings()\"] .row.g-3.mb-4", "input[x-model=\"form.share_host\"]", "input[x-model=\"form.app_name\"]"],
+    "beschreibung": "Seite „Einstellungen“ von oben, Reiter „Allgemein“: drei Kennzahlen (Benutzer, Seiten, belegter Speicher), die Reiterleiste mit den sieben Reitern, Karten „App-Icon“ und „Branding & Subdomains“",
+    "schritte": ["Als Superadmin anmelden", "/admin/settings?reiter=allgemein öffnen", "Warten, bis die Kennzahlen geladen sind", "Oberen Seitenbereich aufnehmen (ohne Scrollen)"],
+    "selektoren": ["main[x-data=\"adminSettings()\"]", "main[x-data=\"adminSettings()\"] .row.g-3.mb-4", "[data-hs=\"settings-tabs\"]", "input[x-model=\"form.share_host\"]", "input[x-model=\"form.app_name\"]"],
     "hervorheben": null
   },
   {
     "datei": "konfiguration-2.png",
-    "route": "/admin/system",
-    "beschreibung": "Karte „Zwei-Faktor-Anmeldung (Admin-Bereich)“ auf der Seite „System“ mit den drei Richtlinien für Admins, der Richtlinie für Superadmins und dem Feld „Bestätigung gilt (Minuten, gleitend)“",
-    "schritte": ["Als Superadmin anmelden", "/admin/system öffnen", "Zur Karte #zwei-faktor scrollen", "Nur die Karte aufnehmen"],
+    "route": "/admin/settings?reiter=anmeldung",
+    "beschreibung": "Karte „Zwei-Faktor-Anmeldung (Admin-Bereich)“ im Reiter „Anmeldung und Konten“ der Seite „Einstellungen“ mit den drei Richtlinien für Admins, der Richtlinie für Superadmins und dem Feld „Bestätigung gilt (Minuten, gleitend)“",
+    "schritte": ["Als Superadmin anmelden", "/admin/settings?reiter=anmeldung öffnen", "Zur Karte #zwei-faktor scrollen", "Nur die Karte aufnehmen"],
     "selektoren": ["#zwei-faktor", "[data-hs=\"mfa-settings\"]", "#mfaOff", "#mfaOptional", "#mfaRequired", "#mfaSuperPolicy", "#mfaWindow"],
     "hervorheben": "#zwei-faktor"
   },
   {
     "datei": "konfiguration-3.png",
-    "route": "/admin/settings",
-    "beschreibung": "Karte „Befristete Konten“ auf der Seite „Einstellungen“ mit den Feldern „Hinweis Tage vorher (1–60)“, „Löschen nach der Sperre (Tage, 14–365)“, „Zusatztext“ und dem Knopf „Speichern“",
-    "schritte": ["Als Superadmin anmelden", "/admin/settings öffnen", "Zur Karte [data-hs=account-expiry-card] scrollen", "Karte aufnehmen"],
+    "route": "/admin/settings?reiter=anmeldung",
+    "beschreibung": "Karte „Befristete Konten“ im Reiter „Anmeldung und Konten“ der Seite „Einstellungen“ mit den Feldern „Hinweis Tage vorher (1–60)“, „Löschen nach der Sperre (Tage, 14–365)“, „Zusatztext“ und dem Knopf „Speichern“",
+    "schritte": ["Als Superadmin anmelden", "/admin/settings?reiter=anmeldung öffnen", "Zur Karte [data-hs=account-expiry-card] scrollen", "Karte aufnehmen"],
     "selektoren": ["[data-hs=\"account-expiry-card\"]", "#accountExpiryNoticeDays", "#accountExpiryPurgeDays", "#accountExpiryNote"],
     "hervorheben": "[data-hs=\"account-expiry-card\"]"
   },
   {
     "datei": "konfiguration-4.png",
-    "route": "/admin/settings",
-    "beschreibung": "Karte „Anmeldung über IServ“ auf der Seite „Einstellungen“: Liste „Zugelassene IServ-Rollen und -Gruppen“ (lehrer, teacher, kollegium) mit Feld und Knopf „Hinzufügen“, darunter „Kontakt der Administration“ und die beiden Schalter",
-    "schritte": ["Als Superadmin anmelden", "/admin/settings öffnen", "Zur Liste der zugelassenen Rollen scrollen", "Bereich aufnehmen"],
-    "selektoren": ["[data-testid=\"iserv-markers\"]", "#iservMarkerNeu", "#adminContactName", "#adminContactEmail", "#iservEnabled", "#iservAuto"],
+    "route": "/admin/settings?reiter=anmeldung",
+    "beschreibung": "Karte „Anmeldung über IServ“ im Reiter „Anmeldung und Konten“ der Seite „Einstellungen“ (ohne Gruppen): Liste „Zugelassene IServ-Rollen und -Gruppen“ (lehrer, teacher, kollegium) mit Feld und Knopf „Hinzufügen“, darunter die beiden Schalter",
+    "schritte": ["Als Superadmin anmelden", "/admin/settings?reiter=anmeldung öffnen", "Zur Liste der zugelassenen Rollen scrollen", "Bereich aufnehmen"],
+    "selektoren": ["[data-testid=\"iserv-markers\"]", "#iservMarkerNeu", "#iservEnabled", "#iservAuto"],
     "hervorheben": "[data-testid=\"iserv-markers\"]"
   },
   {
@@ -75,7 +83,7 @@
     "datei": "einladungscodes-1.png",
     "route": "/admin/einladungen",
     "beschreibung": "Seite „Einladungscodes“ mit einem Stapel und zwei Kontingent-Codes in der Liste (einer mit „Konten bis …“) und dem Knopf „Neue Einladung“",
-    "schritte": ["Als Superadmin anmelden", "Voraussetzung: unter /admin/settings „Selbstregistrierung per Einladungscode erlauben“ (#signupOn) einschalten und speichern", "/admin/einladungen öffnen", "Falls die Liste leer ist: je eine Einladung der Art Stapel und Kontingent-Code anlegen und die dabei geöffneten Druck-Tabs schließen", "Kopfzeile und Tabelle aufnehmen"],
+    "schritte": ["Als Superadmin anmelden", "Voraussetzung: unter /admin/settings?reiter=anmeldung „Selbstregistrierung per Einladungscode erlauben“ (#signupOn) einschalten und speichern", "/admin/einladungen öffnen", "Falls die Liste leer ist: je eine Einladung der Art Stapel und Kontingent-Code anlegen und die dabei geöffneten Druck-Tabs schließen", "Kopfzeile und Tabelle aufnehmen"],
     "selektoren": ["main[x-data=\"adminInvites()\"]", "button[\\@click=\"openCreate()\"]", "main[x-data=\"adminInvites()\"] table.table-hover"],
     "hervorheben": "button[\\@click=\"openCreate()\"]"
   },
@@ -97,25 +105,25 @@
   },
   {
     "datei": "wartung-1.png",
-    "route": "/admin/wartung",
-    "beschreibung": "Karte „In-App-Banner“ mit Start, Ende, Banner-Text, Status und den Knöpfen „Banner speichern“ und „Banner sofort entfernen“; darüber Version, Commit, Datenbank-Revision",
-    "schritte": ["Als Superadmin anmelden", "/admin/wartung öffnen", "Im Feld Banner-Text den Beispieltext „Update am Mittwoch 18:00–18:30, kurze Downtime möglich.“ eintragen, nicht speichern", "Angaben zum Stand und Banner-Karte aufnehmen"],
-    "selektoren": ["[data-hs=\"build-info\"]", "input[x-model=\"banner.text\"]", "input[x-model=\"banner.start_local\"]", "input[x-model=\"banner.end_local\"]", "button[\\@click=\"saveBanner()\"]", "button[\\@click=\"clearBanner()\"]"],
+    "route": "/admin/mitteilungen",
+    "beschreibung": "Seite „Banner und Mails“: Karte „In-App-Banner“ mit Start, Ende, Banner-Text, Status und den Knöpfen „Banner speichern“ und „Banner sofort entfernen“",
+    "schritte": ["Als Superadmin anmelden", "/admin/mitteilungen öffnen", "Im Feld Banner-Text den Beispieltext „Update am Mittwoch 18:00–18:30, kurze Downtime möglich.“ eintragen, nicht speichern", "Banner-Karte aufnehmen"],
+    "selektoren": ["input[x-model=\"banner.text\"]", "input[x-model=\"banner.start_local\"]", "input[x-model=\"banner.end_local\"]", "button[\\@click=\"saveBanner()\"]", "button[\\@click=\"clearBanner()\"]"],
     "hervorheben": "input[x-model=\"banner.text\"]"
   },
   {
     "datei": "wartung-2.png",
-    "route": "/admin/wartung",
+    "route": "/admin/updates",
     "beschreibung": "Karte „Version und Updates“ mit der Zeile „Läuft: …“, Kanal, Instanz und der Liste der verfügbaren Versionen (ohne Update-Dienst: Hinweis „Kein Update-Dienst eingerichtet“)",
-    "schritte": ["Als Superadmin anmelden", "Voraussetzung: unter /admin/system „Updates im Admin-Bereich anzeigen“ (#updatesUiOn) einschalten und speichern", "/admin/wartung öffnen", "Warten, bis in der Karte nicht mehr „Wird geladen …“ steht", "Nur die Karte aufnehmen"],
+    "schritte": ["Als Superadmin anmelden", "Voraussetzung: unter /admin/updates „Updates im Admin-Bereich anzeigen“ (#updatesUiOn) einschalten und speichern", "/admin/updates öffnen", "Warten, bis in der Karte nicht mehr „Wird geladen …“ steht", "Nur die Karte aufnehmen"],
     "selektoren": ["#updates", "[data-hs=\"updates-card\"]", "[data-hs=\"updates-missing\"]", "[data-hs=\"updates-history\"]", "[data-hs-target]"],
     "hervorheben": "[data-hs=\"updates-card\"]"
   },
   {
     "datei": "wartung-3.png",
-    "route": "/admin/wartung",
+    "route": "/admin/mitteilungen",
     "beschreibung": "Karte „Update-Info an alle aktiven Nutzer:innen“ mit der Auswahl „Inhalt“ (Vorlage 0.36.0 – KI-Assistent verbinden), vorausgefülltem Betreff und der Vorschau der gestalteten Mail",
-    "schritte": ["Als Superadmin anmelden", "/admin/wartung öffnen", "Warten, bis die Vorlage in „Inhalt“ ausgewählt ist", "Auf „Vorschau“ klicken, nicht senden", "Karte aufnehmen"],
+    "schritte": ["Als Superadmin anmelden", "/admin/mitteilungen öffnen", "Warten, bis die Vorlage in „Inhalt“ ausgewählt ist", "Auf „Vorschau“ klicken, nicht senden", "Karte aufnehmen"],
     "selektoren": ["#update-info", "[data-hs=\"changelog-template\"]", "[data-hs=\"changelog-card\"] iframe"],
     "hervorheben": "[data-hs=\"changelog-template\"]"
   },
@@ -131,16 +139,16 @@
     "datei": "partner-apps-1.png",
     "route": "/admin/partner",
     "beschreibung": "Seite „Partner-Apps“ mit der Karte „Partner-Apps“ (eine Demo-Partner-App) und der Karte „Zuordnungen“ mit den Knöpfen Offen und Bestehend",
-    "schritte": ["Als Superadmin anmelden", "Voraussetzung: unter /admin/system „API-Tokens erlauben“ (#apiTokensOn) und „Partner-Apps erlauben“ (#partnerOn) einschalten und speichern", "/admin/partner öffnen", "Falls die Liste leer ist: über „Neue Partner-App“ eine App mit dem Namen „Scormit“ anlegen und den grünen Kasten mit dem Schlüssel über „Schließen“ ausblenden, bevor aufgenommen wird", "Ganze Seite aufnehmen"],
+    "schritte": ["Als Superadmin anmelden", "Voraussetzung: unter /admin/settings?reiter=api „API-Tokens erlauben“ (#apiTokensOn) und „Partner-Apps erlauben“ (#partnerOn) einschalten und speichern", "/admin/partner öffnen", "Falls die Liste leer ist: über „Neue Partner-App“ eine App mit dem Namen „Scormit“ anlegen und den grünen Kasten mit dem Schlüssel über „Schließen“ ausblenden, bevor aufgenommen wird", "Ganze Seite aufnehmen"],
     "selektoren": ["[data-hs=\"admin-partner\"]", "button[\\@click=\"openCreate()\"]", "[data-hs=\"partner-links\"]", "[data-hs=\"partner-new-key\"]", "[data-hs=\"partner-disabled\"]"],
     "hervorheben": "[data-hs=\"partner-links\"]"
   },
   {
     "datei": "backup-und-update-1.png",
-    "route": "/admin/system",
-    "beschreibung": "Karte „Updates aus dem Admin-Bereich“ auf der Seite „System“ mit dem Schalter „Updates im Admin-Bereich anzeigen“",
-    "schritte": ["Als Superadmin anmelden", "/admin/system öffnen", "Zur Karte #updates scrollen", "Nur die Karte aufnehmen"],
-    "selektoren": ["#updates", "[data-hs=\"updates-settings\"]", "#updatesUiOn"],
+    "route": "/admin/updates",
+    "beschreibung": "Karte „Updates aus dem Admin-Bereich“ auf der Seite „Updates und Wartung“ mit dem Schalter „Updates im Admin-Bereich anzeigen“",
+    "schritte": ["Als Superadmin anmelden", "/admin/updates öffnen", "Zur Karte #updates-schalter scrollen", "Nur die Karte aufnehmen"],
+    "selektoren": ["#updates-schalter", "[data-hs=\"updates-settings\"]", "#updatesUiOn"],
     "hervorheben": "#updatesUiOn"
   },
   {
@@ -193,9 +201,9 @@
   },
   {
     "datei": "konfiguration-6.png",
-    "route": "/admin/system",
-    "beschreibung": "Karte „Zugriffsgrenzen“ auf der Seite „System“: Abschnitt „Budget je Konto“ mit den vier Feldern und dem Schalter „Budgets und Mail-Grenze nur beobachten“, darunter die Tagesgrenze für Mails",
-    "schritte": ["Als Superadmin anmelden", "/admin/system öffnen", "Zum Feld „Änderungen je Konto in 5 Minuten“ scrollen"],
+    "route": "/admin/settings?reiter=grenzen",
+    "beschreibung": "Karte „Zugriffsgrenzen“ im Reiter „Speicher und Grenzen“ der Seite „Einstellungen“: Abschnitt „Budget je Konto“ mit den vier Feldern und dem Schalter „Budgets und Mail-Grenze nur beobachten“, darunter die Tagesgrenze für Mails",
+    "schritte": ["Als Superadmin anmelden", "/admin/settings?reiter=grenzen öffnen", "Zum Feld „Änderungen je Konto in 5 Minuten“ scrollen"],
     "selektoren": ["[data-hs=\"limits-card\"]", "[data-hs=\"limit-budget_writes\"]", "[data-hs=\"limit-budgets_observe_only\"]", "[data-hs=\"limit-mail_max_per_day\"]"],
     "hervorheben": "[data-hs=\"limit-budgets_observe_only\"]"
   },
@@ -241,17 +249,17 @@
   },
   {
     "datei": "konfiguration-9.png",
-    "route": "/admin/system",
-    "beschreibung": "Karte „Linksammlung“ unter Admin → System mit dem Schalter „Linksammlung erlauben“ und dem Feld „Links je Konto (höchstens)“",
-    "schritte": ["Als Superadmin anmelden", "/admin/system öffnen", "Zur Karte „Linksammlung“ blättern", "Seite aufnehmen"],
+    "route": "/admin/settings?reiter=funktionen",
+    "beschreibung": "Karte „Linksammlung“ im Reiter „Funktionen“ der Seite „Einstellungen“ mit dem Schalter „Linksammlung erlauben“ und dem Feld „Links je Konto (höchstens)“",
+    "schritte": ["Als Superadmin anmelden", "/admin/settings?reiter=funktionen öffnen", "Zur Karte „Linksammlung“ blättern", "Seite aufnehmen"],
     "selektoren": ["[data-hs=links-settings]", "#linksOn", "#linksMax"],
     "hervorheben": "[data-hs=links-settings]"
   },
   {
     "datei": "konfiguration-10.png",
-    "route": "/admin/system",
-    "beschreibung": "Karte „Hilfe öffentlich zeigen“ unter Admin → System: Schalter „Hilfe für Lehrkräfte öffentlich zeigen“ eingeschaltet, darunter die Adresse der öffentlichen Hilfe, die Zahl der Hilfeseiten, die dazugehören, und der Hinweis zur Kontaktadresse",
-    "schritte": ["Als Superadmin anmelden", "Impressum und Datenschutz der Demo-Instanz füllen, Schalter einschalten", "/admin/system öffnen, zur Karte „Hilfe öffentlich zeigen“ blättern", "Seite aufnehmen", "Einstellungen wieder zurückstellen"],
+    "route": "/admin/settings?reiter=allgemein",
+    "beschreibung": "Karte „Hilfe öffentlich zeigen“ im Reiter „Allgemein“ der Seite „Einstellungen“: Schalter „Hilfe für Lehrkräfte öffentlich zeigen“ eingeschaltet, darunter die Adresse der öffentlichen Hilfe, die Zahl der Hilfeseiten, die dazugehören, und der Hinweis zur Kontaktadresse",
+    "schritte": ["Als Superadmin anmelden", "Impressum und Datenschutz der Demo-Instanz füllen, Schalter einschalten", "/admin/settings?reiter=allgemein öffnen, zur Karte „Hilfe öffentlich zeigen“ blättern", "Seite aufnehmen", "Einstellungen wieder zurückstellen"],
     "selektoren": ["[data-hs=help-public-settings]", "#helpPublic", "[data-hs=help-public-pages]", "[data-hs=help-public-save]"],
     "hervorheben": "[data-hs=help-public-settings]"
   },

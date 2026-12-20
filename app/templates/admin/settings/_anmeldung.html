@@ -1,0 +1,388 @@
+{# Einstellungen, Reiter „anmeldung“. Teil von admin/settings.html (eine Alpine-Komponente adminSettings()). #}
+  {% if can('admin.settings') %}
+  <!-- Registrierung, Startseite, Rechtliches (ADR 0006) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Registrierung &amp; Startseite</h2>
+      <p class="small text-muted">
+        Für eine Instanz zum Ausprobieren oder für Fortbildungen: Personen legen
+        sich mit einem Einladungscode selbst ein Konto an. Für eine Schulinstanz
+        bleibt das in der Regel aus.
+      </p>
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="signupOn" x-model="form.signup_codes_enabled" :disabled="!canEdit('signup_codes_enabled')">
+        <label class="form-check-label" for="signupOn">
+          Selbstregistrierung per Einladungscode erlauben
+          <span class="text-muted small d-block">Codes erzeugst du unter Admin → <a href="/admin/einladungen">Einladungscodes</a>.</span>
+        </label>
+      </div>
+      <div class="row g-2 mb-3">
+        <div class="col-md-6">
+          <label class="form-label small" for="signupQuota">Speicher neuer Konten (MB, vorbelegt)</label>
+          <input type="number" class="form-control" id="signupQuota" min="1" max="10000" x-model.number="form.signup_default_quota_mb" :disabled="!canEdit('signup_default_quota_mb')">
+        </div>
+      </div>
+
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="landingOn" x-model="form.landing_enabled" :disabled="!canEdit('landing_enabled')">
+        <label class="form-check-label" for="landingOn">
+          Infoseite statt Anmeldeseite zeigen
+          <span class="text-muted small d-block">Besucher ohne Anmeldung sehen auf der Startseite eine deiner öffentlichen Seiten, darüber „Anmelden“.</span>
+        </label>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small" for="landingShare">Seite für die Infoseite</label>
+        <select class="form-select" id="landingShare" x-model.number="form.landing_share_id" :disabled="!canEdit('landing_share_id')">
+          <option :value="0">— keine —</option>
+          <template x-for="c in landingCandidates" :key="c.share_id">
+            <option :value="c.share_id" x-text="c.label" :selected="c.share_id === form.landing_share_id"></option>
+          </template>
+        </select>
+        <div class="form-text">
+          Zur Auswahl stehen deine öffentlichen Freigaben ohne Passwort. Wird die
+          Seite privat oder gelöscht, erscheint wieder die Anmeldeseite.
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small" for="imprintText">Impressum</label>
+        <textarea class="form-control" id="imprintText" rows="5" x-model="form.imprint_text"
+                  placeholder="Leer lassen = keine Impressum-Seite" :disabled="!canEdit('imprint_text')"></textarea>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small" for="privacyText">Datenschutz</label>
+        <textarea class="form-control" id="privacyText" rows="6" x-model="form.privacy_text"
+                  placeholder="Leer lassen = keine Datenschutz-Seite" :disabled="!canEdit('privacy_text')"></textarea>
+        <div class="form-text">Reiner Text, Absätze bleiben erhalten. Erscheint unter /impressum bzw. /datenschutz und als Link auf der Anmeldeseite und im Hilfe-Menü.</div>
+      </div>
+      <button class="btn btn-primary"
+              @click="save({
+                signup_codes_enabled: !!form.signup_codes_enabled,
+                signup_default_quota_mb: form.signup_default_quota_mb,
+                landing_enabled: !!form.landing_enabled,
+                landing_share_id: form.landing_share_id || 0,
+                imprint_text: form.imprint_text || '',
+                privacy_text: form.privacy_text || '',
+              })">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('admin.settings') and groups_enabled %}
+  {# Mit Gruppen hat jede Gruppe ihren eigenen IServ (ADR 0010). #}
+  <div class="card mb-3" data-hs="iserv-moved">
+    <div class="card-body">
+      <h2 class="h5">Anmeldung über IServ</h2>
+      <p class="small text-muted mb-0">
+        Auf dieser Instanz sind Gruppen eingeschaltet. Den IServ stellst du deshalb
+        je Gruppe ein: <a href="/admin/gruppen">Admin → Gruppen</a> → „IServ“.
+        Die bisherigen Werte stehen dort an der Standardgruppe.
+      </p>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('admin.settings') and not groups_enabled %}
+  <!-- IServ-Anmeldung (ADR 0003) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Anmeldung über IServ</h2>
+      <p class="small text-muted">
+        Status:
+        <span x-show="form.iserv_configured && form.iserv_enabled" class="badge text-bg-success">aktiv</span>
+        <span x-show="form.iserv_configured && !form.iserv_enabled" class="badge text-bg-secondary">konfiguriert, ausgeschaltet</span>
+        <span x-show="!form.iserv_configured" class="badge text-bg-warning">nicht konfiguriert</span>
+      </p>
+
+      <div class="row g-2">
+        <div class="col-12" x-show="canEdit('iserv_issuer')">
+          <label class="form-label small">IServ-Adresse</label>
+          <input type="url" class="form-control" x-model="form.iserv_issuer"
+                 placeholder="https://schule.example.org" :disabled="!canEdit('iserv_issuer')">
+          <div class="form-text">Ohne Pfad — die Endpunkte findet die App selbst.</div>
+        </div>
+        <div class="col-12" x-show="canEdit('iserv_internal_hosts')" data-hs="iserv-internal-hosts">
+          <label class="form-label small" for="iservInternalHosts">IServer im internen Netz (Ausnahmeliste)</label>
+          <textarea class="form-control font-monospace" id="iservInternalHosts" rows="2"
+                    x-model="form.iserv_internal_hosts" placeholder="iserv.schule.intern"
+                    :disabled="!canEdit('iserv_internal_hosts')"></textarea>
+          <div class="form-text">
+            Die App ruft IServ-Adressen nur ab, wenn sie ins öffentliche Internet zeigen. Steht ein IServ nur
+            im internen Netz, trag hier seinen Hostnamen ein (einer je Zeile, ohne https://). Gilt für alle Gruppen.
+          </div>
+        </div>
+        <div class="col-md-6" x-show="canEdit('iserv_client_id')">
+          <label class="form-label small">Client-ID</label>
+          <input type="text" class="form-control" x-model="form.iserv_client_id" :disabled="!canEdit('iserv_client_id')">
+        </div>
+        <div class="col-md-6" x-show="canEdit('iserv_client_secret')">
+          <label class="form-label small">Client-Secret (leer = unverändert)</label>
+          <input type="password" class="form-control" x-model="form.iserv_client_secret"
+                 :placeholder="form.iserv_client_secret_set ? 'hinterlegt' : '—'" :disabled="!canEdit('iserv_client_secret')">
+        </div>
+        <div class="col-12">
+          <label class="form-label small" for="iservMarkerNeu">Zugelassene IServ-Rollen und -Gruppen</label>
+          <div class="d-flex flex-wrap gap-1 mb-2" data-testid="iserv-markers">
+            <template x-for="m in markerList()" :key="m">
+              <span class="badge text-bg-secondary d-inline-flex align-items-center gap-1 fw-normal fs-6">
+                <span x-text="m"></span>
+                <button type="button" class="btn-close btn-close-white" style="font-size:.6em"
+                        :aria-label="m + ' entfernen'" @click="removeMarker(m)"
+                        x-show="canEdit('iserv_teacher_markers') && markerList().length > 1"></button>
+              </span>
+            </template>
+          </div>
+          <div class="input-group" style="max-width: 26rem;" x-show="canEdit('iserv_teacher_markers')">
+            <input type="text" class="form-control" id="iservMarkerNeu" x-model="newMarker" maxlength="60"
+                   placeholder="z. B. mitarbeiter" @keydown.enter.prevent="addMarker()">
+            <button class="btn btn-outline-secondary" type="button" @click="addMarker()"
+                    :disabled="newMarker.trim().length < 2">Hinzufügen</button>
+          </div>
+          <div class="form-text">
+            Wer in IServ eine Rolle oder Gruppe hat, deren Name eines dieser
+            Wörter enthält, darf ein Konto bekommen („lehrer“ trifft also auch
+            „Lehrerrat“). Alle bekommen hier dieselbe Rolle: Lehrkraft.
+            Gespeichert wird mit dem Knopf unten.
+          </div>
+          <div class="alert alert-info py-2 mt-2 mb-0 small">
+            <i class="bi bi-info-circle"></i>
+            Dieselben Rollen müssen auch in IServ beim Single-Sign-On-Client
+            freigegeben sein. Sonst weist IServ die Person ab, bevor sie hier
+            ankommt.
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="form-text">
+            Neue IServ-Konten bekommen das Speicherkontingent aus
+            „Speicher je Konto“ (Vorgabe).
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-2 mt-1">
+        <div class="col-12">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="iservEnabled" x-model="form.iserv_enabled" :disabled="!canEdit('iserv_enabled')">
+            <label class="form-check-label" for="iservEnabled">
+              Anmeldung über IServ einschalten
+              <span class="text-muted small d-block">Zeigt den IServ-Knopf auf der Anmeldeseite.</span>
+            </label>
+          </div>
+          <div class="form-check form-switch mt-2">
+            <input class="form-check-input" type="checkbox" id="iservAuto" x-model="form.iserv_autocreate" :disabled="!canEdit('iserv_autocreate')">
+            <label class="form-check-label" for="iservAuto">
+              Zugelassene Personen ohne Konto automatisch anlegen
+              <span class="text-muted small d-block">
+                Wer eine der zugelassenen Rollen oder Gruppen mitbringt,
+                bekommt beim ersten Anmelden ein Konto mit der Rolle
+                Lehrkraft. Admin-Rechte vergibt IServ nie.
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary" @click="saveIserv()">IServ-Einstellungen speichern</button>
+        <button class="btn btn-outline-primary" type="button" @click="testIserv()" :disabled="iservTesting"
+                x-show="canEdit('iserv_issuer')">
+          <span x-show="!iservTesting"><i class="bi bi-plug"></i> Verbindung prüfen</span>
+          <span x-show="iservTesting"><span class="spinner-border spinner-border-sm"></span> prüfe…</span>
+        </button>
+      </div>
+
+      <div class="alert alert-success py-2 mt-3" x-show="iservTest && iservTest.ok" x-cloak style="display:none;">
+        <i class="bi bi-check-circle"></i> <span x-text="iservTest?.message"></span>
+      </div>
+      <div class="alert alert-danger py-2 mt-3" x-show="iservTest && !iservTest.ok" x-cloak style="display:none;">
+        <i class="bi bi-exclamation-triangle"></i> <span x-text="iservTest?.message"></span>
+      </div>
+      <div class="alert alert-warning py-2 mt-3" x-show="iservTest && iservTest.scope_warning" x-cloak style="display:none;">
+        <i class="bi bi-exclamation-triangle"></i> <span x-text="iservTest?.scope_warning"></span>
+      </div>
+
+      <div x-show="canEdit('iserv_issuer')">
+      <hr class="my-4">
+
+      <h3 class="h6">Was in IServ einzutragen ist</h3>
+      <p class="small text-muted">
+        Unter <em>Verwaltung → System → Single-Sign-on → OAuth-Clients</em> einen
+        Client anlegen. Diese Angaben müssen dort exakt so stehen:
+      </p>
+      <dl class="row small mb-0">
+        <dt class="col-sm-4">Weiterleitungs-URI</dt>
+        <dd class="col-sm-8">
+          <code x-text="form.iserv_redirect_uri"></code>
+          <button class="btn btn-link btn-sm p-0 ms-1" type="button"
+                  @click="copy(form.iserv_redirect_uri)">kopieren</button>
+        </dd>
+        <dt class="col-sm-4">Scopes</dt>
+        <dd class="col-sm-8"><code x-text="'openid profile email iserv:uuid ' + (form.iserv_groups_scope || 'iserv:groups') + ' iserv:roles'" data-hs="iserv-scopes"></code>
+          <select class="form-select form-select-sm mt-2" style="max-width: 22rem;" id="iservGroupsScope"
+                  x-model="form.iserv_groups_scope" data-hs="iserv-groups-scope" aria-label="Scope für die Gruppen">
+            <option value="iserv:groups">iserv:groups (ältere Clients)</option>
+            <option value="iserv:auth:groups:v1">iserv:auth:groups:v1 (neu angelegte Clients)</option>
+          </select>
+          <div class="form-text">
+            Bietet IServ beim Anlegen des Clients <code>iserv:groups</code> nicht mehr an,
+            wähl hier <code>iserv:auth:groups:v1</code> und gib genau die angezeigten Scopes frei.
+          </div>
+        </dd>
+        <dt class="col-sm-4">Grant-Typ</dt>
+        <dd class="col-sm-8">nur „Autorisierungs-Code" — alle anderen abschalten</dd>
+        <dt class="col-sm-4">Client-ID und Geheimnis</dt>
+        <dd class="col-sm-8">stehen nach dem Speichern auf der Seite des Clients (Klick auf den Namen in der Liste).
+          Der Client-Typ wird dort nur angezeigt.
+          <a href="/hilfe/themen/admin/iserv-einrichten">Anleitung mit Video</a></dd>
+        <dt class="col-sm-4">Vertrauenswürdig</dt>
+        <dd class="col-sm-8">Ja (erspart den Zustimmungsdialog bei jeder Anmeldung)</dd>
+        <dt class="col-sm-4">Gruppen / Rollen</dt>
+        <dd class="col-sm-8">auf das Kollegium beschränken</dd>
+      </dl>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('system.settings') %}
+  <!-- Zwei-Faktor-Anmeldung für den Admin-Bereich (services/mfa.py) -->
+  <div class="card mb-3" id="zwei-faktor" data-hs="mfa-settings">
+    <div class="card-body">
+      <h2 class="h5">Zwei-Faktor-Anmeldung (Admin-Bereich) <span class="badge text-bg-secondary fw-normal ms-1" data-hs="superadmin-only">nur Superadmin</span></h2>
+      <p class="small text-muted">
+        Wer den Admin-Bereich betritt, bestätigt das mit einem Code aus einer
+        Authenticator-App. Die Anmeldung selbst (Passwort, IServ) bleibt unverändert;
+        Lehrkräfte sind nicht betroffen. Eingerichtet wird im eigenen
+        <a href="/profil#zwei-faktor">Profil</a>; in der
+        <a href="/admin/users">Benutzerverwaltung</a> lässt sie sich je Konto zur Pflicht
+        machen oder zurücksetzen.
+      </p>
+      <div class="mb-3">
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="mfaPolicy" id="mfaOff" value="off"
+                 x-model="form.admin_2fa_policy" :disabled="!canEdit('admin_2fa_policy')">
+          <label class="form-check-label" for="mfaOff">Aus</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="mfaPolicy" id="mfaOptional" value="optional"
+                 x-model="form.admin_2fa_policy" :disabled="!canEdit('admin_2fa_policy')">
+          <label class="form-check-label" for="mfaOptional">Freiwillig für Admins</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="mfaPolicy" id="mfaRequired" value="required"
+                 x-model="form.admin_2fa_policy" :disabled="!canEdit('admin_2fa_policy')">
+          <label class="form-check-label" for="mfaRequired">Pflicht für alle Admins</label>
+        </div>
+      </div>
+      <div class="mb-3" data-hs="superadmin-mfa-policy">
+        <label class="form-label small" for="mfaSuperPolicy">Richtlinie für Superadmins</label>
+        <select class="form-select" id="mfaSuperPolicy" x-model="form.superadmin_2fa_policy">
+          <option value="off">Aus</option>
+          <option value="optional">Freiwillig</option>
+          <option value="required">Pflicht</option>
+        </select>
+        <div class="form-text">
+          Updates und das Ernennen von Superadmins verlangen den Code immer — unabhängig davon.
+        </div>
+      </div>
+      <div class="alert alert-info small py-2" x-show="!form.admin_2fa_self_ready" x-cloak>
+        <i class="bi bi-info-circle"></i>
+        Richte zuerst selbst die Zwei-Faktor-Anmeldung im Profil ein.
+        „Pflicht für alle Admins“ lässt sich erst danach wählen.
+      </div>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small" for="mfaWindow">Bestätigung gilt (Minuten, gleitend)</label>
+          <input type="number" class="form-control" id="mfaWindow" min="5" max="480"
+                 x-model.number="form.admin_2fa_window_minutes" :disabled="!canEdit('admin_2fa_window_minutes')">
+        </div>
+      </div>
+      <div class="alert alert-danger py-2 mt-3 mb-0" x-show="mfaError" x-text="mfaError" x-cloak></div>
+      <button class="btn btn-primary mt-3" @click="saveMfa()">Speichern</button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('admin.settings') %}
+  <!-- Befristete Konten (services/account_expiry.py) -->
+  <div class="card mb-3" data-hs="account-expiry-card">
+    <div class="card-body">
+      <h2 class="h5">Befristete Konten</h2>
+      <p class="small text-muted">
+        Konten können ein Ablaufdatum haben: aus einer Einladung („Konten gültig bis“) oder
+        einzeln in der Benutzerverwaltung. Vor dem Stichtag zeigt die App ein rotes Banner und
+        schickt eine Mail. Nach dem Stichtag ist das Konto gesperrt; die Person kann sich noch
+        anmelden und eine Sicherung ihrer Seiten herunterladen. Solange sie das nicht getan
+        hat, erinnert alle 30 Tage eine Mail, zuletzt 7 Tage vor der Löschung. Diese Mails
+        gehen unabhängig vom Schalter „Ablauf-Erinnerungen“ raus, sobald der Mailversand
+        eingerichtet ist.
+      </p>
+      <div class="alert alert-secondary py-2 small" x-show="!form.mail_configured" x-cloak>
+        Ohne SMTP-Mailversand gibt es nur das Banner und die Abschiedsseite, keine Mails.
+      </div>
+      <div class="row g-2 mb-3">
+        <div class="col-md-6">
+          <label class="form-label small" for="accountExpiryNoticeDays">Hinweis Tage vorher (1–60)</label>
+          <input type="number" class="form-control" id="accountExpiryNoticeDays" min="1" max="60"
+                 x-model.number="form.account_expiry_notice_days" :disabled="!canEdit('account_expiry_notice_days')">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small" for="accountExpiryPurgeDays">Löschen nach der Sperre (Tage, 14–365)</label>
+          <input type="number" class="form-control" id="accountExpiryPurgeDays" min="14" max="365"
+                 x-model.number="form.account_expiry_purge_days" :disabled="!canEdit('account_expiry_purge_days')">
+        </div>
+      </div>
+      <label class="form-label small" for="accountExpiryNote">Zusatztext (optional, höchstens 1000 Zeichen)</label>
+      <textarea class="form-control" id="accountExpiryNote" rows="3" maxlength="1000"
+                x-model="form.account_expiry_note" :disabled="!canEdit('account_expiry_note')"
+                placeholder="z. B. Hinweis auf Alternativen oder einen Ansprechpartner"></textarea>
+      <div class="form-text">
+        Erscheint im Banner, auf der Seite „Konto abgelaufen“ und in den Mails. Nur Text, keine Formatierung.
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({account_expiry_notice_days: form.account_expiry_notice_days || 14, account_expiry_purge_days: form.account_expiry_purge_days || 90, account_expiry_note: form.account_expiry_note || ''})">
+        Speichern
+      </button>
+    </div>
+  </div>
+
+  <!-- Ablauf-Erinnerungen per Mail (services/reminders.py) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Ablauf-Erinnerungen</h2>
+      <p class="small text-muted">
+        Jeden Morgen um 6:30 Uhr bekommt jede Lehrkraft eine Sammelmail, wenn ihre öffentlichen
+        Freigaben oder API-Tokens in den nächsten Tagen ablaufen, mit Link zum Verlängern.
+        Je Ablaufdatum gibt es nur eine Erinnerung; Freigaben mit absichtlich kurzer Laufzeit
+        werden übersprungen. Lehrkräfte können die Mail im Profil abschalten.
+      </p>
+      <div class="alert alert-secondary py-2 small" x-show="!form.mail_configured" x-cloak>
+        Erst den SMTP-Mailversand einrichten.
+      </div>
+      <fieldset :disabled="!form.mail_configured">
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" role="switch" id="expiryRemindersOn"
+                 x-model="form.expiry_reminders_enabled" :disabled="!canEdit('expiry_reminders_enabled')">
+          <label class="form-check-label" for="expiryRemindersOn">Erinnerungsmails verschicken</label>
+        </div>
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label small" for="expiryReminderDays">Tage vorher (1–60)</label>
+            <input type="number" class="form-control" id="expiryReminderDays" min="1" max="60"
+                   x-model.number="form.expiry_reminder_days" :disabled="!canEdit('expiry_reminder_days')">
+          </div>
+        </div>
+        <div class="form-text">
+          Vor dem ersten Einschalten mit der SMTP-Testmail prüfen, ob Mails an die Adressen
+          der Lehrkräfte (z.&nbsp;B. IServ) zugestellt werden.
+        </div>
+        <button class="btn btn-primary mt-3"
+                @click="save({expiry_reminders_enabled: !!form.expiry_reminders_enabled, expiry_reminder_days: form.expiry_reminder_days || 7})">
+          Speichern
+        </button>
+      </fieldset>
+    </div>
+  </div>
+  {% endif %}
