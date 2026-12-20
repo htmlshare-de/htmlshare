@@ -59,6 +59,7 @@ ROUTES: dict[str, str] = {
     "GET /manifest.webmanifest": PUBLIC,
     "GET /branding/{filename}": PUBLIC,
     "GET /healthz": PUBLIC,
+    "GET /readyz": PUBLIC,
     "MOUNT /static": PUBLIC,
     "GET /docs": PUBLIC,
     "GET /docs/oauth2-redirect": PUBLIC,

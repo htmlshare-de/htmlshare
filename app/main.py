@@ -24,6 +24,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy import text
 from starlette.types import Scope
 
 
@@ -48,6 +49,7 @@ class CacheAwareStaticFiles(StaticFiles):
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("font/woff2", ".woff2")
 
+from . import logging_setup
 from .config import get_settings
 from .services.usage import UsageMiddleware
 from .middleware import (
@@ -104,7 +106,7 @@ from .routers import (
 )
 
 settings = get_settings()
-logging.basicConfig(level=settings.log_level)
+logging_setup.configure(settings.log_level, settings.log_format)
 
 
 # --- Scheduler -----------------------------------------------------------
@@ -140,6 +142,11 @@ async def lifespan(_app: FastAPI):
         from .services import groups as groups_service
 
         ungrouped = groups_service.ungrouped_users(db)
+        # Startprüfung der Einstellungen (app/doctor.py): nur Warnungen, der
+        # Start geht immer weiter. Die Befunde zeigt Admin → Updates und Wartung.
+        from . import doctor
+
+        doctor.run_startup(db)
     if ungrouped:
         log.warning(
             'Gruppen: %d Konten ohne Gruppe. Sie sind für Admins unsichtbar; '
@@ -475,3 +482,32 @@ def healthcheck() -> dict:
     from .version import APP_VERSION, git_commit
 
     return {"status": "ok", "version": APP_VERSION, "commit": git_commit()}
+
+
+READY_DB_TIMEOUT_MS = 2000
+
+
+@app.get("/readyz", include_in_schema=False)
+def readiness() -> JSONResponse:
+    """Bereitschaft: DB antwortet und steht auf dem Migrationsstand des Images.
+
+    Für Überwachung und Proxy. 200 ``ready`` oder 503 mit knappem Code, ohne
+    Fehlertext und ohne Version. ``/healthz`` bleibt die Probe ohne DB.
+    """
+    from .db import SessionLocal
+    from .version import alembic_head, alembic_revision
+
+    def not_ready(code: str) -> JSONResponse:
+        return JSONResponse({"status": "not_ready", "code": code}, status_code=503)
+
+    try:
+        with SessionLocal() as db:
+            db.execute(text(f"SET LOCAL statement_timeout = {int(READY_DB_TIMEOUT_MS)}"))
+            db.execute(text("SELECT 1"))
+            revision = alembic_revision(db)
+    except Exception:  # noqa: BLE001 — jede DB-Störung heißt „nicht bereit“
+        logging.getLogger(__name__).warning("readyz: Datenbank nicht erreichbar", exc_info=True)
+        return not_ready("DB_UNREACHABLE")
+    if revision is None or revision != alembic_head():
+        return not_ready("MIGRATION_PENDING")
+    return JSONResponse({"status": "ready"})
