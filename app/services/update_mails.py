@@ -31,6 +31,7 @@ from . import transfers as transfers_service
 from . import updates as updates_service
 from . import video as video_service
 from . import video_jobs as video_jobs_service
+from . import youtube as youtube_service
 from .mail import Attachment, _mail_templates
 
 ROOT = Path(__file__).resolve().parent.parent / "templates" / "mail" / "updates"
@@ -39,6 +40,7 @@ IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg"}
 MAX_IMAGE_BYTES = 300 * 1024
 SWITCHES = (
     "mcp", "video", "video_convert", "links", "feedback", "scorm", "transfers", "auto_update",
+    "youtube",
 )
 # Schriftangabe für Inline-Styles der Vorlagen (Mailprogramme lesen kein <style>).
 FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
@@ -111,6 +113,7 @@ def switches(db: Session, group: int | None) -> dict[str, bool]:
             "auto_update": bool(
                 updates_service.is_enabled(db) and updates_service.auto_config(db).enabled
             ),
+            "youtube": bool(youtube_service.is_enabled(db)),
         }
 
 

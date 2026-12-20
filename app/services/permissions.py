@@ -111,6 +111,9 @@ _ENTRIES: list[Permission] = [
     # mit feature.video (services/video_jobs.allowed).
     Permission("feature.video_convert", "feature", "Videos umwandeln lassen", defaults=_TA,
                setting="video_convert_enabled"),
+    # YouTube-Videos als eigene Seiten mit Zwei-Klick (services/youtube.py).
+    Permission("feature.youtube", "feature", "YouTube-Videos teilen", defaults=_TA,
+               setting="youtube_enabled"),
     Permission("feature.backups", "feature", "Sicherung des eigenen Kontos",
                defaults=_TA, setting="backups_enabled"),
     Permission("feature.autobackup", "feature", "Automatische Sicherung",
@@ -466,6 +469,8 @@ UI_ITEMS: tuple[UiItem, ...] = (
            "Videos (.mp4) in der Ablage, „Einbettcode kopieren“"),
     UiItem("ui.video_convert", "Videos umwandeln", "feature.video_convert", True,
            "Videos als .mov/.m4v/.mp4 mit Größenwahl, Streifen „Videos in Arbeit“"),
+    UiItem("ui.youtube", "YouTube-Videos", "feature.youtube", True,
+           "„Neu → YouTube-Video“, Einbettcode an der Kachel"),
     UiItem("ui.backups", "Sicherung", "feature.backups", True, "Karte „Sicherung“ im Profil"),
     UiItem("ui.ki_prompt", "KI-Prompt", "feature.ki_prompt", True,
            "KI-Prompt im Hilfe-Menü und in der Ablage"),
@@ -942,6 +947,8 @@ SETTING_OWNER: dict[str, str] = {
     "video_convert_parallel": _SYSTEM,
     "video_convert_threads": _SYSTEM,
     "video_convert_work_max_mb": _SYSTEM,
+    # YouTube-Seiten
+    "youtube_enabled": _SYSTEM,
     # Datenschutz-Check, Erinnerungen
     "privacy_check_enabled": _INSTANCE,
     "help_video_public": _INSTANCE,
@@ -1025,6 +1032,7 @@ FEATURE_SWITCHES = (
     "scorm_enabled",
     "video_enabled",
     "video_convert_enabled",
+    "youtube_enabled",
     "backups_enabled",
     "autobackup_enabled",
     "signup_codes_enabled",

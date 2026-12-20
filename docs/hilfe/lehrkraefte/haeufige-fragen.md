@@ -60,6 +60,10 @@ Noch nicht. Sie liegt im **Papierkorb** in der linken Leiste und lässt sich dor
 
 Ja, wenn eure Administration Videos eingeschaltet hat. Lade das Video als `.mp4` hoch (ist bei euch die Umwandlung an, auch als `.mov` vom iPad), gib es öffentlich frei und kopier an der Kachel mit ⋮ → **Einbettcode kopieren** die Zeile für deine Seite. Das Video liegt dann auf eurem Server und nicht bei YouTube. Siehe [Videos](videos.md).
 
+### Wie gebe ich ein YouTube-Video an meine Klasse?
+
+Nicht als YouTube-Link, sondern mit dem roten YouTube-Knopf neben **Hochladen** (oder **Strg+V** mit der kopierten Adresse). HTMLShare legt eine eigene Seite an. Bis die Schüler:innen auf **Abspielen** klicken, geht nichts an YouTube. Werbung kann YouTube danach trotzdem zeigen. Siehe [YouTube-Videos teilen](youtube.md).
+
 ### Das Video in meiner Seite spielt nicht ab.
 
 Meist ist das Video nicht mehr öffentlich freigegeben, oder die Freigabe hat ein Passwort oder ist abgelaufen. Wähl im Dashboard an der Kachel des Videos ⋮ → **Einbettcode kopieren**: Der Menüpunkt sagt dir, woran es liegt, und öffnet die Freigabe. Siehe [Videos](videos.md).

@@ -212,6 +212,41 @@ curl -H "Authorization: Bearer $TOKEN"   -F "file=@erklaerung.mp4" -F "title=Erk
 - Fehlercodes: `VIDEO_DISABLED`, `PERMISSION_DENIED`, `VIDEO_TOO_LARGE`,
   `VIDEO_INVALID`, `VIDEO_NO_ROLLBACK`, `KIND_MISMATCH`, `QUOTA_EXCEEDED`.
 
+## YouTube-Videos teilen
+
+Mit „YouTube-Videos teilen“ (`youtube_enabled`, Recht `feature.youtube`, je
+Gruppe abschaltbar) wird aus einer YouTube-Adresse eine Seite der Art
+`youtube`. Die Abspielseite unter `/p/<slug>` zeigt Titel und Startbild vom
+eigenen Server; `youtube-nocookie.com` lädt erst nach dem Klick. Scope
+`pages:write`.
+
+```bash
+# Titel, Kanal und Startzeit nachsehen (legt nichts an)
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"url":"https://youtu.be/dQw4w9WgXcQ?t=42"}' \
+  https://share.example.org/api/v1/youtube/preview
+
+# Seite anlegen, nur 0:42 bis 2:00
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"url":"https://youtu.be/dQw4w9WgXcQ","start":"0:42","end":"2:00","is_public":true}' \
+  https://share.example.org/api/v1/youtube
+```
+
+| Methode | Pfad | Was |
+|---|---|---|
+| POST | `/api/v1/youtube/preview` | `url` → `video_id`, `title`, `channel`, `start_s` |
+| POST | `/api/v1/youtube` | neue Seite: `url` (Pflicht), `title`, `start`, `end`, `folder_id`, `is_public` |
+| PUT | `/api/v1/youtube/{page_id}` | neuer Ausschnitt (`start`, `end`); die Adresse bleibt gleich |
+
+- Zeiten als Sekunden (`90`), `1:30`, `1:02:03` oder `1m30s`; leer = Anfang bzw. Ende.
+- Die Seite hat genau eine Version (`youtube.json`, `poster.webp`);
+  `PageOut.youtube` nennt `video_id`, `title`, `channel`, `start_s`, `end_s`, `mode`.
+- Hochladen über `/pages/{id}/upload` und Zurückholen älterer Versionen gehen
+  nicht (`KIND_MISMATCH`, `VIDEO_NO_ROLLBACK`).
+- Fehlercodes: `YOUTUBE_DISABLED`, `PERMISSION_DENIED`, `YOUTUBE_URL_INVALID`,
+  `YOUTUBE_TIME_INVALID`, `YOUTUBE_CLIP_INVALID`, `YOUTUBE_NOT_FOUND`,
+  `YOUTUBE_UNREACHABLE`, `YOUTUBE_OFFLINE_CLIP`.
+
 ## Videos umwandeln
 
 Mit „Videos umwandeln lassen“ (`video_convert_enabled`, Recht

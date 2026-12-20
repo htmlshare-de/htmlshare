@@ -76,6 +76,7 @@ from .routers import (
     backup_links as backup_links_router,
     video_upload as video_upload_router,
     video_jobs as video_jobs_router,
+    youtube as youtube_router,
     backups as backups_router,
     exports as exports_router,
     feedback as feedback_router,
@@ -429,6 +430,7 @@ app.include_router(mfa_router.router)
 app.include_router(backups_router.router)
 app.include_router(backup_links_router.router)
 app.include_router(video_upload_router.router)
+app.include_router(youtube_router.router)
 app.include_router(video_jobs_router.router)
 app.include_router(account_expired_router.router)
 app.include_router(pages_router.router)

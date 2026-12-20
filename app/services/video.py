@@ -68,14 +68,20 @@ def too_large(limit_bytes: int) -> AppError:
     )
 
 
-def embed_info(db: Session, pages: list[Page]) -> dict[int, tuple[str | None, str]]:
+def embed_info(
+    db: Session, pages: list[Page], kinds: tuple[str, ...] = (KIND,)
+) -> dict[int, tuple[str | None, str]]:
     """Je Video-Seite ``(embed_url, embed_state)``.
+
+    ``kinds``: welche Seitenarten zählen. Vorgabe nur Videos (``<video src>``);
+    das Dashboard nimmt YouTube-Seiten dazu, deren Adresse in ein ``<iframe>``
+    gehört (services/youtube.py).
 
     ``ok``: es gibt eine öffentliche, nicht abgelaufene, nicht gesperrte
     Freigabe ohne Passwort — die älteste liefert die Adresse. ``password``:
     öffentlich, aber nur mit Passwort. ``private``: sonst.
     """
-    ids = [p.id for p in pages if p.kind == KIND]
+    ids = [p.id for p in pages if p.kind in kinds]
     if not ids:
         return {}
     pages_host = settings_repo.get_scalar(db, "pages_host", "") or ""

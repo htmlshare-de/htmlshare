@@ -113,6 +113,9 @@ DEFAULTS: dict[str, Any] = {
     "video_convert_parallel": 1,
     "video_convert_threads": 1,
     "video_convert_work_max_mb": 2000,
+    # YouTube-Seiten (services/youtube.py): Abspielseite mit Zwei-Klick.
+    # Aus, bis ein Superadmin es einschaltet; je Gruppe abweichend.
+    "youtube_enabled": False,
     # Datenschutz-Check nach jedem Upload (services/privacy_check.py). An:
     # Er ruft nichts ab, speichert nichts Personenbezogenes und blockiert
     # nichts. Zusatz-Hosts gelten wie share_host/pages_host als eigen

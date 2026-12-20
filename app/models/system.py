@@ -312,10 +312,15 @@ class VideoJob(Base):
     __tablename__ = "video_jobs"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('uploaded','probed','queued','running','done','failed','cancelled')",
+            "status IN ('fetching','uploaded','probed','queued','running','done','failed','cancelled')",
             name="status",
         ),
         CheckConstraint("source IN ('web','api','mcp')", name="source"),
+        CheckConstraint("origin IN ('upload','youtube')", name="origin"),
+        CheckConstraint(
+            "rights_basis IS NULL OR rights_basis IN ('own','permission','license')",
+            name="rights_basis",
+        ),
         CheckConstraint(
             "preset IS NULL OR preset IN ('klein','mittel','gross','eigen')", name="preset"
         ),
@@ -325,7 +330,7 @@ class VideoJob(Base):
             "uq_video_jobs_one_open",
             "user_id",
             unique=True,
-            postgresql_where=text("status IN ('uploaded','probed','queued','running')"),
+            postgresql_where=text("status IN ('fetching','uploaded','probed','queued','running')"),
         ),
         Index("ix_video_jobs_status_queued", "status", "queued_at"),
         Index("ix_video_jobs_user_created", "user_id", "created_at"),
@@ -340,6 +345,15 @@ class VideoJob(Base):
     )
     group_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     source: Mapped[str] = mapped_column(String(8), nullable=False, default="web", server_default="web")
+    # Herkunft des Originals: Upload der Lehrkraft oder YouTube (ytfetch,
+    # Etappe 2 der YouTube-Seiten, Migration 0057). Bei 'youtube' steht der
+    # Ausschnitt in clip_start_s/clip_end_s, die Grundlage der Bestätigung in
+    # rights_basis.
+    origin: Mapped[str] = mapped_column(String(8), nullable=False, default="upload", server_default="upload")
+    youtube_id: Mapped[str | None] = mapped_column(String(11), nullable=True)
+    clip_start_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    clip_end_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rights_basis: Mapped[str | None] = mapped_column(String(12), nullable=True)
     status: Mapped[str] = mapped_column(
         String(12), nullable=False, default="uploaded", server_default="uploaded"
     )

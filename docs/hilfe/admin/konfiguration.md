@@ -276,6 +276,13 @@ Gut zu wissen:
 - Je Gruppe lässt sich die Umwandlung unter Admin → **Gruppen** → Einstellungen → **Videos** abschalten. Einzelnen Konten oder Rollen nimmst du sie unter **Berechtigungen** mit dem Recht „Videos umwandeln lassen“.
 - Die Mails „Video fertig“ und „Video gescheitert“ zählen zu den Mail-Grenzen der Instanz.
 
+### YouTube-Videos (Beta, nur Superadmin)
+
+- **YouTube-Videos teilen erlauben**: Lehrkräfte machen aus einer YouTube-Adresse eine eigene Seite (siehe [YouTube-Videos teilen](../lehrkraefte/youtube.md)). Vorgabe aus. Ausschalten verhindert neue YouTube-Seiten; vorhandene laufen weiter.
+- Schüler:innen sehen zuerst Titel und Startbild von eurem Server. YouTube (Google) lädt erst nach dem Klick auf **Abspielen** oder wenn es auf dem Gerät dauerhaft erlaubt ist. Werbung kann YouTube danach trotzdem zeigen.
+- Titel und Startbild holt der Server einmal beim Anlegen von YouTube. Ergänze vor dem Einschalten die Datenschutzerklärung; eine Vorlage steht unter [Datenschutz](datenschutz.md).
+- Je Gruppe lässt sich die Funktion abschalten. Das Recht **YouTube-Videos teilen** lässt sich unter Admin → **Berechtigungen** je Rolle und je Konto entziehen.
+
 ### Datenschutz-Check
 
 Nach jedem Upload prüft die App, welche fremden Anbieter eine Seite beim Öffnen lädt und ob Dateien fehlen. Die Lehrkraft sieht einen kurzen Bericht. Der Check blockiert keinen Upload.
@@ -523,6 +530,7 @@ Eine Funktion ist für ein Konto nur nutzbar, wenn **beides** zutrifft: Der Scha
 | SCORM | SCORM-Pakete erlauben | Funktionen |
 | Videos | Videos erlauben | Funktionen |
 | Video-Umwandlung | Videos umwandeln lassen | Funktionen |
+| YouTube-Videos | YouTube-Videos teilen erlauben | Funktionen |
 | Sicherung des Kontos | Sicherungen erlauben | Sicherung und Fristen |
 | Automatische Sicherung | Automatische Sicherung erlauben | Sicherung und Fristen |
 | API-Tokens | API-Tokens erlauben | API und KI |

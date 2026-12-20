@@ -39,13 +39,17 @@ class PageOut(BaseModel):
     updated_at: datetime
     tags: list[TagOut] = Field(default_factory=list)
     # Art der Seite; bei 'scorm' Zahl der Lerneinheiten der aktiven Version.
-    kind: Literal["html", "scorm", "video"] = "html"
+    kind: Literal["html", "scorm", "video", "youtube"] = "html"
     sco_count: int | None = None
     # Nur bei 'video' (services/video.py): Adresse für ``<video src>`` aus der
     # ältesten öffentlichen Freigabe ohne Passwort; ``embed_state`` sagt, warum
     # es keine gibt (``private`` = keine öffentliche Freigabe, ``password``).
+    # Bei 'youtube' dieselben Felder, aber für ein ``<iframe>`` der Abspielseite.
     embed_url: str | None = None
     embed_state: Literal["ok", "private", "password"] | None = None
+    # Nur bei 'youtube' (services/youtube.py): Angaben der aktiven Version —
+    # video_id, start_s, end_s, title, channel, license, mode.
+    youtube: dict | None = None
     # Name der Partner-App, aus der die Seite kam (ADR 0008, Kennzeichen G4).
     partner_app_name: str | None = None
     # Reparierbare Links auf eigene Kopien.

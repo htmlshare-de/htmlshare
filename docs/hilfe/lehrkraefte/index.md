@@ -24,6 +24,7 @@ Nicht jede Funktion ist an jeder Instanz eingeschaltet, und manche Knöpfe ersch
 - [Versionen](versionen.md) – ältere Fassung zurückholen, aufräumen
 - [SCORM-Pakete](scorm.md) – Lernmodule aus Autorenwerkzeugen
 - [Videos](videos.md) – kurze Videos ablegen und in Seiten einbauen
+- [YouTube-Videos teilen](youtube.md) – ohne dass vor dem Klick etwas an YouTube geht, auf Wunsch nur ein Ausschnitt
 - [Linksammlung](linksammlung.md) – Adressen fremder Webseiten mit Vorschaubild sammeln und in Ordner sortieren
 
 ## Teilen

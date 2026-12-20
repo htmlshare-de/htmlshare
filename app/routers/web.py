@@ -58,6 +58,7 @@ from ..services import responses as responses_svc
 from ..services import scorm as scorm_svc
 from ..services import video as video_svc
 from ..services import video_jobs as video_jobs_svc
+from ..services import youtube as youtube_svc
 from ..services import sessions as session_svc
 from ..services import storage as storage_svc
 from ..services import settings as settings_repo
@@ -242,6 +243,8 @@ def _ui_flags(db: Session, user: User, ctx: dict, visible: set[str]) -> dict:
             "ui.video_upload" in visible and "ui.video_convert" in visible
             and video_jobs_svc.allowed(db, user)
         ),
+        # YouTube-Seiten (services/youtube.py): Knopf „YouTube“ und Dialog.
+        "youtube_create": "ui.youtube" in visible and youtube_svc.allowed(db, user),
     }
     if ctx["transfers_enabled"] and not flags["transfers_send"]:
         flags["nav_postkorb"] = transfers_svc.pending_count(db, user.id) > 0
@@ -261,6 +264,7 @@ _UI_HINT_NAMES = (
     ("ui.stats", "Statistik"),
     ("ui.transfers_send", "Postkorb"),
     ("ui.scorm_upload", "SCORM"),
+    ("ui.youtube", "YouTube"),
     ("ui.export_import", "Export"),
     ("ui.github", "GitHub"),
     ("ui.responses", "Eingaben speichern"),

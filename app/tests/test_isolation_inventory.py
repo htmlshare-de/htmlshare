@@ -177,6 +177,10 @@ ROUTES: dict[str, str] = {
     "POST /api/v1/video-jobs/{job_uuid}/cancel": OWN,
     "POST /api/v1/video-jobs/{job_uuid}/retry": OWN,
     "POST /api/v1/video-jobs/{job_uuid}/seen": OWN,
+    # YouTube-Seiten: Anlegen und Ausschnitt nur am eigenen Konto
+    "POST /api/v1/youtube/preview": OWN,
+    "POST /api/v1/youtube": OWN,
+    "PUT /api/v1/youtube/{page_id}": OWN,
 
     # Sicherungen (routers/backups.py, backup_links.py)
     "GET /api/v1/me/backups": OWN,

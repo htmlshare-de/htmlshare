@@ -53,6 +53,12 @@ Titel, Ordner, Tags, hochgeladene Dateien mit ihren Versionen, Freigaben mit Pas
 
 Ob in den hochgeladenen Seiten selbst personenbezogene Daten stehen, liegt in der Verantwortung der Lehrkraft.
 
+Ist „YouTube-Videos teilen“ an, speichert eine YouTube-Seite die Video-ID, den Ausschnitt, Titel und Kanal des Videos und das Startbild. Diese Angaben holt der Server beim Anlegen einmal bei YouTube; YouTube sieht dabei die IP-Adresse des Servers, keine Daten der Lehrkraft oder der Schüler:innen.
+
+Ergänze vor dem Einschalten die Datenschutzerklärung der Instanz. Eine Vorlage, die du an eure Instanz anpasst:
+
+> **YouTube-Videos.** Lehrkräfte können YouTube-Videos über eine eigene Seite dieser Instanz teilen. Beim Öffnen einer solchen Seite werden nur Titel und Startbild von unserem Server geladen; es werden keine Daten an YouTube übertragen. Erst wenn du auf „Abspielen“ klickst oder auf deinem Gerät „Immer erlauben“ gewählt hast, lädt dein Browser das Video von YouTube (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland) über die Adresse youtube-nocookie.com. Dabei erhält Google deine IP-Adresse, Angaben zu deinem Gerät und Browser und die Adresse unserer Instanz; Google kann Daten auch in die USA übermitteln und Werbung zeigen. Rechtsgrundlage ist deine Einwilligung durch den Klick (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG). Die Wahl „Immer erlauben“ speichert nur dein Browser; du kannst sie unter dem Video mit „Erlaubnis zurücknehmen“ widerrufen. Informationen von Google: https://policies.google.com/privacy
+
 Ist die Video-Umwandlung an, kommt je Auftrag eine Zeile mit Dateiname und Größe des Originals, Titel, Ziel-Ordner, technischen Angaben (Länge, Auflösung, Format), Fortschritt und Fehlertext dazu. Die Umwandlung geschieht auf eurem Server und entfernt eingebettete Angaben wie Aufnahmeort und Gerät. Das Original wird danach gelöscht.
 
 ### Aufrufe freigegebener Seiten
@@ -178,6 +184,7 @@ Sicherungen enthalten personenbezogene Daten und brauchen denselben Schutz wie d
 | Empfänger des Feedbacks (die eingetragene Adresse) | Text, Screenshots, Sprachnachricht, Name, E-Mail-Adresse, Gruppe, Seite, Version und Browser der Lehrkraft | nur wenn der Feedback-Knopf eingeschaltet ist und eine Lehrkraft selbst Feedback schickt; der Entwickler wertet es mit Hilfe eines KI-Dienstes aus |
 | Partner-App | Status der Zuordnung und Grenzen für Uploads; keine Namen, Inhalte oder Daten von Schüler:innen | nur wenn Partner-Apps erlaubt sind und die Zuordnung bestätigt ist |
 | Anbieter, die eine hochgeladene Seite einbindet (Schriften, Videos, Skripte) | IP-Adresse des Geräts, das die Seite öffnet | abhängig von der Seite; der Datenschutz-Check weist die Lehrkraft nach dem Upload darauf hin |
+| YouTube (Google, USA) | IP-Adresse und Gerätedaten der Schülerin oder des Schülers, Adresse eurer Instanz als Herkunft | nur bei YouTube-Seiten und erst, wenn jemand auf **Abspielen** klickt oder es auf dem Gerät dauerhaft erlaubt hat |
 
 Für die Vorschaubilder öffnet der Server jede Seite einmal selbst. Bindet die Seite fremde Inhalte ein, sieht deren Anbieter dabei die IP-Adresse des Servers, keine personenbezogenen Daten.
 

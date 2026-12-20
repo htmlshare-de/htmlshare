@@ -305,9 +305,16 @@ def embed(
     share = shares_service.load_page_share(db, share_id, user.id, others_for(db, user))
     pages_host = settings_repo.get_scalar(db, "pages_host", "")
     url = f"https://{pages_host}/p/{share.custom_slug or share.slug}"
+    # Eine YouTube-Seite bettet selbst einen Player ein; ohne ``allow`` ginge
+    # dort im fremden System (Moodle, IServ) kein Vollbild.
+    allow = (
+        ' allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowfullscreen'
+        if getattr(db.get(Page, share.page_id), "kind", None) == "youtube"
+        else ""
+    )
     snippet = (
         f'<iframe src="{url}" width="100%" height="600" '
-        'style="border:0;border-radius:8px" loading="lazy"></iframe>'
+        f'style="border:0;border-radius:8px" loading="lazy"{allow}></iframe>'
     )
     return envelope(EmbedOut(url=url, snippet=snippet))
 

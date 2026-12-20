@@ -61,6 +61,7 @@ SECTIONS: tuple[tuple[str, str], ...] = (
     ("api", "API-Tokens, KI-Assistent, Partner-Apps"),
     ("scorm", "SCORM-Pakete"),
     ("video", "Videos"),
+    ("youtube", "YouTube-Videos"),
     ("links", "Linksammlung"),
     ("privacy", "Datenschutz-Prüfung"),
     ("reminders", "Erinnerung vor Ablauf"),
@@ -119,6 +120,11 @@ SPECS: dict[str, Spec] = {
     "video_convert_enabled": Spec(
         "video", "Videos umwandeln lassen", BOOL,
         hint="Wirkt nur, wenn Videos auf der Instanz erlaubt sind. Belegt Rechenzeit des Servers.",
+    ),
+    # --- YouTube-Seiten (services/youtube.py) -------------------------------
+    "youtube_enabled": Spec(
+        "youtube", "YouTube-Videos teilen", BOOL,
+        hint="Abspielseite mit Zwei-Klick: Bis zum Klick geht nichts an YouTube.",
     ),
     # --- Linksammlung -----------------------------------------------------
     "links_enabled": Spec("links", "Linksammlung erlauben", BOOL),

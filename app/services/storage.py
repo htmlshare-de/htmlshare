@@ -552,6 +552,9 @@ def write_new_version(
     ``kind="video"``: eine ``.mp4`` mit eigener Größengrenze, abgelegt als
     ``video.mp4``; ältere Versionen werden sofort gelöscht, kein
     Datenschutz-Check, kein Vorschaubild.
+    ``kind="youtube"``: ZIP aus ``youtube.build_version_zip`` (``youtube.json``,
+    ``poster.webp``, später ``video.mp4``); die geprüfte ``youtube.json`` landet
+    in ``page_versions.youtube``. Wie bei Videos bleibt nur die aktuelle Version.
     Nur für Videos: ``source_path`` statt ``content`` verschiebt eine fertige
     Datei (Ergebnis der Umwandlung, ADR 0013), ohne sie in den Speicher zu
     lesen; ``limit_bytes`` ersetzt dann die Größengrenze (Toleranz für das Ergebnis).
@@ -561,8 +564,10 @@ def write_new_version(
         raise ValueError("source_path gibt es nur für Videos.")
     from . import scorm  # spät: scorm → settings, keine Zyklen beim Import
     from . import video
+    from . import youtube
 
     scorm_manifest: dict | None = None
+    youtube_meta: dict | None = None
     if kind == "scorm":
         limit = scorm.max_upload_bytes(db)
         if len(content) > limit:
@@ -606,6 +611,9 @@ def write_new_version(
         if not video.looks_like_mp4(head):
             raise video.invalid("Die Datei ist keine MP4-Datei.")
         sanitized, is_zip = video.ENTRY_NAME, False
+    elif kind == youtube.KIND:
+        youtube_meta = youtube.meta_from_zip(content)
+        sanitized, is_zip = youtube.ENTRY_NAME, True
     else:
         if len(content) > _max_upload_bytes():
             raise AppError(413, "FILE_TOO_LARGE", "Datei überschreitet die Maximalgröße.")
@@ -619,6 +627,8 @@ def write_new_version(
         new_kind = "scorm"
     elif kind == video.KIND:
         new_kind = video.KIND
+    elif youtube_meta is not None:
+        new_kind = youtube.KIND
     else:
         new_kind = "html"
     if next_version > 1 and current_kind != new_kind:
@@ -632,6 +642,13 @@ def write_new_version(
                 "Diese Seite ist ein Video — neue Versionen müssen ebenfalls "
                 "Videos (.mp4) sein."
             )
+        elif current_kind == youtube.KIND:
+            message = (
+                "Diese Seite ist ein YouTube-Video — sie bekommt keine hochgeladene "
+                "Datei als neue Version."
+            )
+        elif new_kind == youtube.KIND:
+            message = "Ein YouTube-Video kann keine neue Version einer anderen Seite werden."
         elif new_kind == video.KIND:
             message = (
                 "Ein Video kann keine neue Version einer normalen Seite werden. "
@@ -652,6 +669,9 @@ def write_new_version(
             content, vdir, require_index=False, cap=scorm.max_upload_bytes(db) * 4
         )
         entry = scorm.first_launch_path(scorm_manifest)
+    elif youtube_meta is not None:
+        _safe_extract_zip(content, vdir, require_index=False)
+        entry = youtube.ENTRY_NAME
     elif is_zip:
         entry = _safe_extract_zip(content, vdir)
     else:
@@ -677,6 +697,7 @@ def write_new_version(
         note=note,
         source=source,
         scorm=scorm_manifest,
+        youtube=youtube_meta,
     )
     db.add(pv)
 
@@ -684,7 +705,7 @@ def write_new_version(
     page.entry_file = entry
     page.kind = new_kind
     page.storage_bytes = size
-    if new_kind == video.KIND:
+    if new_kind in (video.KIND, youtube.KIND):
         mark_preview_none(page)
         db.flush()
         _drop_inactive_versions(db, page)
@@ -724,11 +745,13 @@ def register_first_version(
     note: str | None,
     scorm_manifest: dict | None = None,
     kind: str | None = None,
+    youtube_meta: dict | None = None,
 ) -> int:
     """Registriert die per ``first_version_dir`` befüllte v1. Returns Größe in Bytes.
 
     ``scorm_manifest``: ausgewertetes Manifest — die Seite wird ein SCORM-Paket.
     ``kind="video"``: die Seite wird ein Video (Startdatei vom Aufrufer geprüft).
+    ``youtube_meta``: geprüfte ``youtube.json`` — die Seite wird ein YouTube-Video.
     """
     vdir = _version_dir(page.uuid, 1)
     size = _directory_size(vdir)
@@ -740,6 +763,7 @@ def register_first_version(
         note=note,
         source=source,
         scorm=scorm_manifest,
+        youtube=youtube_meta,
     )
     db.add(pv)
     page.active_version = 1
@@ -748,10 +772,12 @@ def register_first_version(
         page.kind = "scorm"
     elif kind == "video":
         page.kind = "video"
+    elif youtube_meta is not None:
+        page.kind = "youtube"
     else:
         page.kind = "html"
     page.storage_bytes = size
-    if page.kind == "video":
+    if page.kind in ("video", "youtube"):
         mark_preview_none(page)
     else:
         mark_preview_pending(page)
@@ -965,6 +991,13 @@ def rollback_to_version(db: Session, page: Page, version: int) -> WrittenVersion
             "VIDEO_NO_ROLLBACK",
             "Von einem Video bleibt nur die aktuelle Version erhalten. "
             "Bitte das frühere Video neu hochladen.",
+        )
+    if page.kind == "youtube":
+        raise AppError(
+            409,
+            "VIDEO_NO_ROLLBACK",
+            "Von einem YouTube-Video bleibt nur die aktuelle Version erhalten. "
+            "Ausschnitt oder Art lassen sich an der Kachel neu wählen.",
         )
     target = db.execute(
         select(PageVersion).where(

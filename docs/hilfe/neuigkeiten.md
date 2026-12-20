@@ -9,6 +9,8 @@ Hier steht, was sich in der Hilfe und in der App geändert hat. Das Neueste steh
 
 ### Lehrkräfte
 
+- **YouTube-Videos teilen.** Mit dem neuen roten YouTube-Knopf neben **Hochladen** machst du aus einer YouTube-Adresse eine eigene Seite. Deine Schüler:innen sehen zuerst Titel und Startbild von eurem Server; YouTube lädt erst, wenn sie auf **Abspielen** klicken. Eine kopierte Adresse fügst du einfach mit **Strg+V** ein ([YouTube-Videos teilen](lehrkraefte/youtube.md)).
+- **Nur einen Ausschnitt zeigen.** Start und Ende gibst du beim Anlegen an oder später an der Kachel mit ⋮ → **Ausschnitt ändern**. Der Link bleibt gleich.
 - **Speicher richtig gezählt.** Lädst du mehrere Dateien gleichzeitig hoch, zählt HTMLShare jede einzelne mit. Ist ein anderer Upload gerade sehr groß, kann es einen Moment dauern; in seltenen Fällen kommt der Hinweis, es gleich noch einmal zu versuchen.
 
 ### Administration
@@ -19,6 +21,7 @@ Hier steht, was sich in der Hilfe und in der App geändert hat. Das Neueste steh
 - **Einstellungen mit Reitern.** Die Seiten „Einstellungen“ und „System“ sind jetzt eine Seite mit sieben Reitern. Karten, die nur Superadmins ändern, tragen das Abzeichen **nur Superadmin**; Admins sehen sie nicht. Die Adresse merkt sich den Reiter ([Konfiguration](admin/konfiguration.md)).
 - **„Wartung & Banner“ ist geteilt.** Banner, Wartungs-Mail und Update-Info stehen unter Admin → **Banner und Mails** ([Banner und Mails](admin/mitteilungen.md)). Version, Updates, automatische Updates und Vorschaubilder stehen unter Admin → **Updates und Wartung** (nur Superadmin), dort jetzt auch der Schalter **Updates im Admin-Bereich anzeigen** ([Updates und Wartung](admin/wartung.md)).
 - **Alte Adressen leiten weiter.** Lesezeichen auf `/admin/system` führen zu den Einstellungen, `/admin/wartung` führt Superadmins zu „Updates und Wartung“ und alle anderen zu „Banner und Mails“.
+- **Neuer Schalter „YouTube-Videos teilen erlauben“** unter Admin → **Einstellungen**, Reiter **Funktionen**, Vorgabe aus, je Gruppe abschaltbar. Ergänzt eure Datenschutzerklärung um einen Absatz zu YouTube; eine Vorlage steht in der Hilfe [Datenschutz](admin/datenschutz.md).
 
 ## 15. Dezember 2026
 
