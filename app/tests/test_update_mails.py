@@ -22,6 +22,7 @@ KI = "0.36.0-ki-assistent"
 VIDEO = "0.40.0-videos-umwandeln"
 ANSAGE = "0.41.0-updates-mit-ansage"
 VERWALTUNG = "0.42.0-aufgeraeumte-verwaltung"
+SICHERHEIT = "0.43.0-sicherheit-im-hintergrund"
 API = "/api/v1/admin/maintenance/changelog"
 
 
@@ -335,6 +336,24 @@ def test_verwaltung_template_from_0_42(db, completed_setup, monkeypatch):
     assert 'href="https://share.schule.example/dashboard"' in html
     assert "data:image" not in html  # ohne Bild
 
+
+
+def test_sicherheit_template_from_0_43(db, completed_setup, monkeypatch):
+    """0.43.0: kurze Mail ohne Bild, ab 0.43.0 angeboten und vorausgewählt."""
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.42.0")
+    assert SICHERHEIT not in _ids(db)
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.43.0")
+    assert _ids(db)[0] == SICHERHEIT
+    _set(db, "share_host", "share.schule.example")
+    _set(db, "app_name", "Schul-Share")
+    item = next(t for t in update_mails.available(db, None) if t["id"] == SICHERHEIT)
+    assert item["betreff"] == "Neu in Schul-Share: mehr Sicherheit im Hintergrund"
+    html = update_mails.render(db, SICHERHEIT, "x", None, preview=True).html
+    assert "Für dich ändert sich nichts" in html
+    assert "zählt Schul-Share jede einzelne mit" in html
+    assert "Schul-Share prüft bei jedem Start seine Einstellungen" in html
+    assert 'href="https://share.schule.example/dashboard"' in html
+    assert "data:image" not in html
 
 def test_ansage_template_embeds_image_as_cid(db, completed_setup, monkeypatch):
     monkeypatch.setattr(version_mod, "APP_VERSION", "0.41.0")
