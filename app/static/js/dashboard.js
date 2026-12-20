@@ -148,6 +148,15 @@ function dashboard() {
     },
     maxUploadBytes: (window.MAX_UPLOAD_MB || 10) * 1024 * 1024,
 
+    // --- YouTube-Video teilen (services/youtube.py) ---
+    // page = null: neue Seite (POST /api/v1/youtube); sonst neuer Ausschnitt
+    // (PUT /api/v1/youtube/{id}). Titel und Kanal holt der Server (Vorschau).
+    ytModal: {
+      open: false, page: null, url: '', title: '', titleTouched: false,
+      start: '', end: '', folder_id: '', is_public: true,
+      found: null, looking: false, busy: false, error: '', _lookedUp: '',
+    },
+
     // --- GitHub-Modal ---
     ghOpen: false,
     gh: {
@@ -783,17 +792,136 @@ function dashboard() {
       const text = evt.clipboardData ? evt.clipboardData.getData('text/plain') : '';
       // In der Linksammlung öffnet eine eingefügte Adresse den Dialog „Link hinzufügen“.
       if (this.area === 'links') return this.lkPaste(evt, text);
+      // Eine YouTube-Adresse schlägt „YouTube-Video teilen“ vor.
+      if (window.YOUTUBE_CREATE && this._looksLikeYoutube(text)) {
+        evt.preventDefault();
+        return this.openYoutube(null, text.trim());
+      }
       if (!text || !this._looksLikeHtml(text)) return;
       evt.preventDefault();
       this.openPaste(null, text);
     },
 
     _anyModalOpen() {
-      return this.lkForm.open || this.pasteModal.open || this.updateModal.open || this.propsOpen
+      return this.lkForm.open || this.pasteModal.open || this.ytModal.open || this.updateModal.open || this.propsOpen
         || this.folderPropsOpen || this.versionsOpen || this.ghOpen
         || this.statsOpen || this.embedOpen || this.qr.open || this.folderDel.open
         || this.privacyModal.open
         || !!document.querySelector('.modal.show');
+    },
+
+    _looksLikeYoutube(text) {
+      const t = (text || '').trim();
+      if (!t || t.length > 2000 || /\s/.test(t)) return false;
+      return /^(https?:\/\/)?(www\.|m\.|music\.)?(youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(t);
+    },
+
+    // --- YouTube-Seiten -------------------------------------------------
+    youtubeClip(p) {
+      const y = p && p.youtube;
+      if (!y || !(y.start_s || y.end_s)) return '';
+      const fmt = (s) => {
+        s = Math.max(0, Math.floor(s || 0));
+        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+      };
+      return `${fmt(y.start_s)}–${y.end_s ? fmt(y.end_s) : 'Ende'}`;
+    },
+
+    youtubeBadgeTitle(p) {
+      const y = p.youtube || {};
+      let t = 'YouTube-Video – Schüler:innen sehen zuerst eine Seite dieses Servers, YouTube lädt erst nach dem Klick.';
+      if (y.title) t += `\nVideo: ${y.title}`;
+      if (y.channel) t += ` (${y.channel})`;
+      const clip = this.youtubeClip(p);
+      if (clip) t += `\nAusschnitt: ${clip}`;
+      return t;
+    },
+
+    openYoutube(p = null, url = '') {
+      const y = (p && p.youtube) || {};
+      const clipStr = (s) => (s ? this.youtubeClip({ youtube: { start_s: s, end_s: null } }).split('–')[0] : '');
+      this.ytModal = {
+        open: true, page: p, url: url || '', title: '', titleTouched: false,
+        start: p ? clipStr(y.start_s) : '', end: p ? clipStr(y.end_s) : '',
+        folder_id: p ? '' : (this.filter.folder_id !== null && this.filter.folder_id !== undefined ? String(this.filter.folder_id) : ''),
+        is_public: true, found: null, looking: false, busy: false, error: '', _lookedUp: '',
+      };
+      if (!p) {
+        this.$nextTick(() => { if (this.$refs.ytUrl) this.$refs.ytUrl.focus(); });
+        if (url) this.ytLookup();
+      }
+    },
+
+    closeYoutube() {
+      if (this.ytModal.busy) return;
+      this.ytModal = { ...this.ytModal, open: false };
+    },
+
+    async ytLookup() {
+      const m = this.ytModal;
+      const url = (m.url || '').trim();
+      if (!url || url === m._lookedUp) return;
+      m._lookedUp = url;
+      m.looking = true;
+      m.error = '';
+      m.found = null;
+      try {
+        const r = await HS.fetch('/api/v1/youtube/preview', { method: 'POST', json: { url } });
+        const j = await r.json().catch(() => ({}));
+        if (url !== (this.ytModal.url || '').trim()) return;
+        if (!r.ok) {
+          m.error = (j.error && j.error.message) || 'Das Video wurde nicht gefunden.';
+          return;
+        }
+        m.found = j.data;
+        if (!m.titleTouched && j.data.title) m.title = j.data.title;
+        if (!m.start && j.data.start_s) m.start = this.youtubeClip({ youtube: { start_s: j.data.start_s } }).split('–')[0];
+      } catch (e) {
+        m.error = 'Netzwerk-Fehler bei der Suche nach dem Video.';
+      } finally {
+        m.looking = false;
+      }
+    },
+
+    async submitYoutube() {
+      const m = this.ytModal;
+      if (m.busy) return;
+      if (!m.page && !(m.url || '').trim()) { m.error = 'Bitte die Adresse des Videos einfügen.'; return; }
+      m.busy = true;
+      m.error = '';
+      try {
+        let r;
+        if (m.page) {
+          r = await HS.fetch(`/api/v1/youtube/${m.page.id}`, {
+            method: 'PUT', json: { start: m.start || null, end: m.end || null },
+          });
+        } else {
+          r = await HS.fetch('/api/v1/youtube', {
+            method: 'POST',
+            json: {
+              url: m.url.trim(), title: (m.title || '').trim() || null,
+              start: m.start || null, end: m.end || null,
+              folder_id: m.folder_id !== '' ? Number(m.folder_id) : null,
+              is_public: !!m.is_public,
+            },
+          });
+        }
+        const j = await r.json().catch(() => ({}));
+        m.busy = false;
+        if (!r.ok) {
+          m.error = (j.error && j.error.message) || 'Speichern fehlgeschlagen.';
+          return;
+        }
+        const pid = m.page && m.page.id;
+        this.closeYoutube();
+        if (pid) await this._afterVersionUpload(pid);
+        else await this.reload();
+      } catch (e) {
+        m.busy = false;
+        m.error = 'Netzwerk-Fehler beim Speichern.';
+      }
     },
 
     _looksLikeHtml(text) {
