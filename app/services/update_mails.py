@@ -31,7 +31,9 @@ from . import transfers as transfers_service
 from . import updates as updates_service
 from . import video as video_service
 from . import video_jobs as video_jobs_service
+from . import legal as legal_service
 from . import youtube as youtube_service
+from . import ytfetch as ytfetch_service
 from .mail import Attachment, _mail_templates
 
 ROOT = Path(__file__).resolve().parent.parent / "templates" / "mail" / "updates"
@@ -114,7 +116,25 @@ def switches(db: Session, group: int | None) -> dict[str, bool]:
                 updates_service.is_enabled(db) and updates_service.auto_config(db).enabled
             ),
             "youtube": bool(youtube_service.is_enabled(db)),
+            # Offline-Kopie an und Abrufdienst wie Umwandlung eingerichtet (ADR 0014).
+            "youtube_offline": bool(
+                youtube_service.offline_enabled(db)
+                and ytfetch_service.configured()
+                and video_jobs_service.configured()
+            ),
+            # Die Nutzungsbedingungen sind (noch) die mitgelieferte Vorlage,
+            # ein Update ersetzt sie also durch die neueste Fassung.
+            "terms_template": _terms_follow_template(db),
         }
+
+
+def _terms_follow_template(db: Session) -> bool:
+    stored = settings_repo.get_scalar(db, "terms_text", "") or ""
+    if not stored:
+        return True  # wird beim ersten Aufruf mit der Vorlage gefüllt
+    version = legal_service.compute_version(stored)
+    current = legal_service.compute_version(legal_service.DEFAULT_TERMS_TEXT)
+    return version == current or version in legal_service.PREVIOUS_DEFAULT_VERSIONS
 
 
 def _subject(db: Session, template: Template) -> str:

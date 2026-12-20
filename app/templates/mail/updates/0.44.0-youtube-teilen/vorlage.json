@@ -1,0 +1,7 @@
+{
+  "titel": "0.44.0 – YouTube-Videos teilen",
+  "betreff": "Neu in {app_name}: YouTube-Videos datenschutzfreundlich teilen",
+  "ab_version": "0.44.0",
+  "braucht": ["youtube"],
+  "bilder": {"dialog": "dialog.jpg"}
+}
