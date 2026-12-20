@@ -854,6 +854,27 @@ function dashboard() {
       return this.YOUTUBE_OFFLINE_ON && (!m.page || m.offlineMode) && (m.looking || (m.found && m.found.offline));
     },
 
+    // Sekunden aus „m:ss“, „h:mm:ss“ oder einer Zahl; leer → null.
+    _ytSecs(v) {
+      const t = String(v || '').trim();
+      if (!t) return null;
+      if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return NaN;
+      return t.split(':').reduce((acc, part) => acc * 60 + Number(part), 0);
+    },
+
+    // Grenze in Minuten, wenn der gewählte Ausschnitt für die Offline-Kopie
+    // zu lang ist (Umwandlung nimmt höchstens max_clip_s), sonst 0.
+    ytOfflineClipTooLong() {
+      const m = this.ytModal;
+      const o = m.found && m.found.offline;
+      if (!o || !o.allowed || !o.max_clip_s || !o.duration_s) return 0;
+      const start = this._ytSecs(m.start) || 0;
+      const endRaw = this._ytSecs(m.end);
+      if (Number.isNaN(start) || Number.isNaN(endRaw)) return 0;  // meldet der Server
+      const end = endRaw ? Math.min(endRaw, o.duration_s) : o.duration_s;
+      return end - start > o.max_clip_s ? Math.floor(o.max_clip_s / 60) : 0;
+    },
+
     ytOfflineWanted() {
       const m = this.ytModal;
       return !!(m.found && m.found.offline && m.found.offline.allowed && (m.offlineMode || m.offline));
@@ -944,6 +965,13 @@ function dashboard() {
       if (m.offlineMode && !offline) { m.error = 'Offline vorhalten geht für dieses Video gerade nicht.'; return; }
       if (offline && !m.rights) { m.error = 'Bitte wähle, worauf du dich stützt.'; return; }
       if (offline && !m.confirm) { m.error = 'Bitte bestätige, dass du das Video so nutzen darfst.'; return; }
+      const limit = offline ? this.ytOfflineClipTooLong() : 0;
+      if (limit) {
+        m.error = m.offlineMode
+          ? `Offline vorhalten geht bis ${limit} Minuten. Ändere vorher den Ausschnitt (⋮ → Ausschnitt ändern).`
+          : `Offline vorhalten geht bis ${limit} Minuten. Wähle oben Start und Ende für einen kürzeren Ausschnitt.`;
+        return;
+      }
       m.busy = true;
       m.error = '';
       try {
