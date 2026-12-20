@@ -81,6 +81,11 @@ def outbox(monkeypatch):
 # --- Vorlagen im Repo ------------------------------------------------------------
 
 
+def test_allowed_switches_are_reported(db):
+    """Jeder Name, den ``braucht`` nennen darf, kommt auch aus ``switches()``."""
+    assert set(update_mails.SWITCHES) <= set(update_mails.switches(db, None))
+
+
 def test_every_template_in_repo_follows_the_rules():
     folders = [d for d in update_mails.ROOT.iterdir() if d.is_dir()]
     assert folders, "keine Vorlage im Repo"
