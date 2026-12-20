@@ -1198,6 +1198,11 @@ def _apply_versions(
             for f in v.files:
                 packages._extract_verified(zf, f"{v.dir}/{f.path}", vdir / f.path, f.sha256)
             manifest = packages._scorm_from_dir(db, vdir) if page.kind == "scorm" else None
+            youtube_meta = (
+                packages._youtube_from_dir(vdir, page.title, keep_offline=True)
+                if page.kind == "youtube"
+                else None
+            )
             pv = PageVersion(
                 page_id=page.id,
                 version=v.version,
@@ -1206,6 +1211,7 @@ def _apply_versions(
                 note=(v.note or None),
                 source=v.source or "import",
                 scorm=manifest,
+                youtube=youtube_meta,
             )
             if v.created_at is not None:
                 pv.created_at = v.created_at

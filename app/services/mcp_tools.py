@@ -67,7 +67,7 @@ PATCH_MAX_REPLACEMENTS = 50
 TITLE_MAX = 200
 NOTE_MAX = 200
 QUERY_MAX = 120
-PAGE_KINDS = ("html", "scorm", "video")
+PAGE_KINDS = ("html", "scorm", "video", "youtube")
 
 WRITE_TOOLS = {
     "publish_html", "update_html", "patch_html", "rollback_page",

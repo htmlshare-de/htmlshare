@@ -63,7 +63,7 @@ class Page(Base):
         CheckConstraint(
             "preview_state IN ('pending','ready','failed')", name="preview_state"
         ),
-        CheckConstraint("kind IN ('html','scorm','video')", name="kind"),
+        CheckConstraint("kind IN ('html','scorm','video','youtube')", name="kind"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -82,7 +82,9 @@ class Page(Base):
     entry_file: Mapped[str] = mapped_column(String, nullable=False, default="index.html")
     # Art der Seite: 'html' (Datei/Bündel), 'scorm' (SCORM-Paket mit
     # Abspielseite, services/scorm.py; seit Migration 0025) oder 'video'
-    # (eine ``video.mp4``, services/video.py; seit Migration 0047).
+    # (eine ``video.mp4``, services/video.py; seit Migration 0047) oder
+    # 'youtube' (``youtube.json`` mit Abspielseite, services/youtube.py; seit
+    # Migration 0057).
     kind: Mapped[str] = mapped_column(
         String, nullable=False, default="html", server_default="html"
     )
@@ -284,6 +286,9 @@ class PageVersion(Base):
     # Ausgewertetes imsmanifest.xml (services/scorm.parse_manifest), nur bei
     # Seiten der Art 'scorm'. Seit Migration 0025.
     scorm: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # Ausgewertete youtube.json (services/youtube.parse_meta), nur bei Seiten
+    # der Art 'youtube'. Seit Migration 0057.
+    youtube: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

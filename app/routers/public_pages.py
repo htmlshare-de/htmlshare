@@ -71,11 +71,16 @@ from ..services import (
     usage,
     usage_limits,
     visibility,
+    youtube as youtube_service,
 )
 from ..services.crypto import hash_ip, verify_password
-from ..services.storage import is_bundle, resolve_asset, resolve_entry_file
+from ..services.storage import active_version_dir, is_bundle, resolve_asset, resolve_entry_file
 
 router = APIRouter(include_in_schema=False)
+
+# Python 3.12 kennt .webp ohne /etc/mime.types nicht (schlankes Image) — sonst
+# gingen Startbilder der YouTube-Seiten und Bilder in Bündeln als octet-stream raus.
+mimetypes.add_type("image/webp", ".webp")
 templates = Jinja2Templates(directory="app/templates")
 
 
@@ -87,6 +92,22 @@ CSP_HEADERS = {
     # der Lehrkraft. Ändert sich hier etwas, die Tabelle dort mitpflegen.
     "Content-Security-Policy": (
         "default-src 'self' 'unsafe-inline' 'unsafe-eval' https: data: blob:"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+
+# Abspielseite einer YouTube-Seite (services/youtube.py): eigene, enge
+# Regel statt der offenen für Lehrer-HTML. Vor dem Klick lädt nichts von
+# außen; danach nur der Player von youtube-nocookie.com. Kein
+# ``frame-ancestors``: Der Einbettcode soll auch in Seiten anderer Instanzen
+# und im IServ laufen. Ohne Lehrer-HTML braucht die Seite auch im Rückfall
+# ohne pages_host keine Sandbox.
+YOUTUBE_CSP_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "media-src 'self'; font-src 'self'; frame-src " + youtube_service.NOCOOKIE_ORIGIN + "; "
+        "base-uri 'none'; form-action 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -360,6 +381,41 @@ def _signed_preview_redirect(
     )
 
 
+def _youtube_player(db: Session, page: Page) -> Response:
+    """Abspielseite einer YouTube-Seite (Zwei-Klick, services/youtube.py).
+
+    Liegt unter ``…/p/{slug}/`` (Bündel-Slash-Form), damit ``poster.webp``
+    und ``video.mp4`` relativ aufgelöst werden. Ohne auswertbare Angaben
+    bleibt nur die Startdatei.
+    """
+    meta = youtube_service.meta_of(db, page)
+    if not meta:
+        return _serve_raw(page, None, YOUTUBE_CSP_HEADERS)
+    vdir = active_version_dir(page)
+    has_poster = (vdir / youtube_service.POSTER_NAME).is_file()
+    has_video = (vdir / youtube_service.OFFLINE_NAME).is_file()
+    start, end = meta.get("start_s"), meta.get("end_s")
+    clip = ""
+    if start or end:
+        clip = f"{youtube_service.format_time(start or 0)}–{youtube_service.format_time(end) if end else 'Ende'}"
+    html = templates.get_template("pages/youtube_player.html").render(
+        title=page.title,
+        meta=meta,
+        clip=clip,
+        embed_src=youtube_service.embed_src(meta),
+        watch_url=youtube_service.watch_url(meta["video_id"], start),
+        has_poster=has_poster,
+        has_video=has_video,
+        poster_src=youtube_service.POSTER_NAME,
+        video_src=youtube_service.OFFLINE_NAME,
+    )
+    return Response(
+        content=html,
+        media_type="text/html; charset=utf-8",
+        headers=YOUTUBE_CSP_HEADERS,
+    )
+
+
 def _scorm_player(
     db: Session,
     page: Page,
@@ -423,7 +479,8 @@ def _serve_raw(
 ) -> Response:
     """Entry-Datei oder Asset ohne Access-Log ausliefern.
 
-    Mit ``db``: SCORM-Seiten bekommen statt der Startdatei die Abspielseite.
+    Mit ``db``: SCORM- und YouTube-Seiten bekommen statt der Startdatei die
+    Abspielseite.
 
     ``pdf``: „Als PDF speichern“ auch hier einsetzen, wenn die Seite den
     Knopf hat (services/page_pdf.py) — die Lehrkraft soll das Blatt in der
@@ -431,6 +488,8 @@ def _serve_raw(
     """
     if db is not None and page.kind == "scorm" and not subpath:
         return _scorm_player(db, page, storage_key=storage_key or f"pv{page.id}")
+    if db is not None and page.kind == youtube_service.KIND and not subpath:
+        return _youtube_player(db, page)
     path = resolve_entry_file(page) if not subpath else resolve_asset(page, subpath)
     mime, _ = mimetypes.guess_type(path.name)
     if path.suffix.lower() in (".html", ".htm"):
@@ -528,6 +587,13 @@ def _serve_page(
             if not subpath:
                 _record_access(db, page, share.id, request)
                 return _scorm_player(db, page, storage_key=f"s{share.id}", share=share)
+            return _serve_file(request, db, page, share.id, subpath, None)
+        if page.kind == youtube_service.KIND:
+            # Kein „Eingaben speichern“, kein PDF-Knopf; Unterpfade sind
+            # Startbild und Offline-Kopie (Teilabrufe über _serve_file).
+            if not subpath:
+                _record_access(db, page, share.id, request)
+                return _youtube_player(db, page)
             return _serve_file(request, db, page, share.id, subpath, None)
         mode = responses_service.active_mode(db, share)
         hs_tag = (

@@ -45,8 +45,9 @@ class PackagePage(_Lenient):
     # Art der Seite (seit SCORM). Fehlt bei
     # älteren Paketen; "scorm" wird beim Import neu ausgewertet. "video"
     #: Startdatei ist eine ``.mp4``; ein
-    # Import vor 0.29 lehnt ein solches Paket als ungültig ab.
-    kind: Optional[Literal["html", "scorm", "video"]] = None
+    # Import vor 0.29 lehnt ein solches Paket als ungültig ab. "youtube":
+    # Startdatei ist ``youtube.json`` (seit 0.42; ältere Importe lehnen ab).
+    kind: Optional[Literal["html", "scorm", "video", "youtube"]] = None
     # „Als PDF speichern“ war für diese Seite an.
     # Fehlt bei älteren Paketen — dann bleibt der Knopf aus.
     pdf: Optional[bool] = None

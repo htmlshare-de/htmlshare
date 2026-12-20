@@ -1,0 +1,83 @@
+/* Abspielseite einer YouTube-Seite (templates/pages/youtube_player.html).
+   Eigenständig, ohne Bootstrap: läuft auf dem pages-Host, auch im iframe
+   einer Lehrer-Seite. */
+:root {
+  --yt-bg: #f6f7f9;
+  --yt-panel: #ffffff;
+  --yt-text: #1f2328;
+  --yt-muted: #656d76;
+  --yt-border: #d0d7de;
+  --yt-accent: #0d6efd;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --yt-bg: #0d1117;
+    --yt-panel: #161b22;
+    --yt-text: #e6edf3;
+    --yt-muted: #8d96a0;
+    --yt-border: #30363d;
+    --yt-accent: #4493f8;
+  }
+}
+* { box-sizing: border-box; }
+/* Das Attribut „hidden“ muss gegen die display-Regeln unten gewinnen. */
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--yt-bg);
+  color: var(--yt-text);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.yt { max-width: 1100px; margin: 0 auto; padding: 0; }
+.yt-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  overflow: hidden;
+}
+.yt-stage iframe, .yt-video, .yt-poster {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+}
+.yt-poster { object-fit: cover; filter: brightness(.55); }
+.yt-video { background: #000; }
+.yt-consent { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.yt-box {
+  position: relative;
+  max-width: 34rem;
+  margin: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: .75rem;
+  background: rgba(0, 0, 0, .72);
+  color: #fff;
+  text-align: center;
+}
+.yt-play {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .6rem 1.4rem;
+  border: 0; border-radius: 2rem;
+  background: var(--yt-accent); color: #fff;
+  font: inherit; font-size: 1.15rem; font-weight: 600;
+  cursor: pointer;
+}
+.yt-play:focus-visible, .yt-link:focus-visible, .yt-remember input:focus-visible {
+  outline: 3px solid #fff; outline-offset: 2px;
+}
+.yt-play .bi { font-size: 1.4rem; }
+.yt-note { margin: .75rem 0 .5rem; font-size: .95rem; }
+.yt-remember { display: block; font-size: .9rem; cursor: pointer; }
+.yt-small { display: block; font-size: .8rem; opacity: .8; }
+.yt-info { padding: .75rem 1rem 1rem; background: var(--yt-panel); border-bottom: 1px solid var(--yt-border); }
+.yt-title { margin: 0 0 .25rem; font-size: 1.25rem; }
+.yt-meta, .yt-source, .yt-links { margin: .25rem 0 0; color: var(--yt-muted); font-size: .9rem; overflow-wrap: anywhere; }
+.yt-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; }
+.yt-links a, .yt-link { color: var(--yt-accent); }
+.yt-link { padding: 0; border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
+.yt-links .yt-small { display: inline; }
+@media (max-width: 480px) {
+  /* Auf dem Handy wäre 16:9 zu niedrig für den Hinweis: Bis zum Klick darf die
+     Fläche höher sein, damit nichts abgeschnitten wird und das Bild sichtbar bleibt. */
+  .yt-stage:has(.yt-consent) { aspect-ratio: auto; min-height: 17rem; }
+  .yt-box { margin: .5rem; padding: .6rem .75rem; }
+  .yt-note { font-size: .85rem; }
+  .yt-small { display: none; }
+}

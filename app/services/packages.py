@@ -60,6 +60,7 @@ from ..schemas.package import (
 from . import localtime
 from . import audit, relink, scorm as scorm_service, shares as shares_service, storage
 from . import video as video_service
+from . import youtube as youtube_service
 from .import_zip import _folder_depth, _verify_target
 
 if TYPE_CHECKING:
@@ -196,6 +197,37 @@ def _export_page(state: _ExportState, page: Page, path: str) -> dict:
         "kind": page.kind or "html",
         "pdf": bool(page.pdf_enabled),
     }
+
+
+def _youtube_from_dir(vdir: Path, title: str, *, keep_offline: bool = False) -> dict:
+    """``youtube.json`` einer importierten Seite prüfen (nicht vertrauen).
+
+    Im Postkorb reist eine Offline-Kopie nicht mit (Plan YouTube,
+    Entscheidung C): Die Empfängerin bestätigt selbst, ob sie das Video
+    offline vorhalten darf; die Seite kommt als „verweist“ an. Export und
+    eigene Sicherung (``keep_offline``) behalten eine gültige Kopie.
+    """
+    try:
+        meta = youtube_service.parse_meta((vdir / youtube_service.ENTRY_NAME).read_bytes())
+    except (AppError, OSError) as exc:
+        raise _package_invalid(f"Ungültiges YouTube-Video: {title[:80]}") from exc
+    offline = vdir / youtube_service.OFFLINE_NAME
+    if offline.exists() and keep_offline and meta["mode"] == "offline":
+        with open(offline, "rb") as fh:
+            if not video_service.looks_like_mp4(fh.read(12)):
+                raise _package_invalid(f"Kein gültiges Video: {title[:80]}")
+        return meta
+    if offline.exists():
+        offline.unlink()
+    poster = vdir / youtube_service.POSTER_NAME
+    if poster.exists():
+        try:
+            youtube_service.to_poster(poster.read_bytes())
+        except ValueError:
+            poster.unlink()
+    meta = youtube_service.parse_meta({**meta, "mode": "link"})
+    (vdir / youtube_service.ENTRY_NAME).write_bytes(youtube_service.dump_meta(meta))
+    return meta
 
 
 def _scorm_from_dir(db: Session, vdir: Path) -> dict | None:
@@ -554,12 +586,21 @@ def _plan_import(
             names = {f.path for f in node.files}
             if node.entry_file not in names:
                 raise _package_invalid(f"Einstiegsdatei fehlt: {node.title[:80]}")
-            # Eine .mp4 als Startdatei gibt es nur bei Seiten der Art „video“.
-            allowed_ext = (
-                video_service.VIDEO_EXT if node.kind == video_service.KIND else storage.ALLOWED_EXT
-            )
-            if PurePosixPath(node.entry_file).suffix.lower() not in allowed_ext:
-                raise _package_invalid(f"Einstiegsdatei hat einen unerlaubten Typ: {node.title[:80]}")
+            if node.kind == youtube_service.KIND:
+                # YouTube-Seite: genau youtube.json, dazu höchstens Startbild
+                # und Offline-Kopie — nichts anderes.
+                if node.entry_file != youtube_service.ENTRY_NAME or not names <= {
+                    youtube_service.ENTRY_NAME, youtube_service.POSTER_NAME,
+                    youtube_service.OFFLINE_NAME,
+                }:
+                    raise _package_invalid(f"Ungültiges YouTube-Video: {node.title[:80]}")
+            else:
+                # Eine .mp4 als Startdatei gibt es nur bei Seiten der Art „video“.
+                allowed_ext = (
+                    video_service.VIDEO_EXT if node.kind == video_service.KIND else storage.ALLOWED_EXT
+                )
+                if PurePosixPath(node.entry_file).suffix.lower() not in allowed_ext:
+                    raise _package_invalid(f"Einstiegsdatei hat einen unerlaubten Typ: {node.title[:80]}")
             for f in node.files:
                 _clean_relpath(f.path)
                 name = f"{node.path}/{f.path}"
@@ -714,6 +755,11 @@ def write_plan(
             with open(vdir / entry_file, "rb") as fh:
                 if not video_service.looks_like_mp4(fh.read(12)):
                     raise _package_invalid(f"Kein gültiges Video: {node.title[:80]}")
+        youtube_meta = None
+        if node.kind == youtube_service.KIND:
+            youtube_meta = _youtube_from_dir(
+                vdir, node.title, keep_offline=version_source != "transfer"
+            )
         storage.register_first_version(
             db,
             page,
@@ -722,8 +768,12 @@ def write_plan(
             note=note[:500],
             scorm_manifest=manifest,
             kind=video_service.KIND if is_video else None,
+            youtube_meta=youtube_meta,
         )
-        if node.cover:
+        if youtube_meta is not None:
+            # Das Startbild ist das Cover; ein mitgeschicktes Cover wäre dasselbe Bild.
+            youtube_service.set_cover(page, (vdir / youtube_service.POSTER_NAME).is_file())
+        elif node.cover:
             page.cover_filename = storage.save_cover_bytes(
                 page, zf.read(node.cover), PurePosixPath(node.cover).suffix.lower()
             )

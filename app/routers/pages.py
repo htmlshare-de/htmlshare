@@ -50,8 +50,12 @@ from ..services import pages as pages_service
 from ..services import scorm as scorm_service
 from ..services import video as video_service
 from ..services import video_jobs as video_jobs_service
+from ..services import youtube as youtube_service
 
 router = APIRouter(prefix="/api/v1/pages", tags=["pages"])
+
+# Seitenarten mit Einbettcode an der Kachel (und ohne Datenschutz-Bericht).
+_EMBED_KINDS = (video_service.KIND, youtube_service.KIND)
 
 
 # Whitelist erlaubter Sortier-Werte.
@@ -148,12 +152,14 @@ def _to_out(
     base.has_cover = page.cover_filename is not None
     if page.kind == "scorm":
         base.sco_count = _sco_count(page)
-    if page.kind == video_service.KIND:
+    if page.kind in (video_service.KIND, youtube_service.KIND):
+        db = object_session(page)
         if embed is None:
-            db = object_session(page)
-            embed = video_service.embed_info(db, [page]).get(page.id) if db else None
+            embed = video_service.embed_info(db, [page], _EMBED_KINDS).get(page.id) if db else None
         if embed:
             base.embed_url, base.embed_state = embed
+        if page.kind == youtube_service.KIND and db is not None:
+            base.youtube = youtube_service.meta_of(db, page)
     if page.partner_app_id is not None:
         base.partner_app_name = _partner_name(page)
     base.tags = tags
@@ -196,8 +202,8 @@ def _privacy_map(
     out: dict[int, tuple[str | None, list[str] | None, list[str] | None]] = {}
     filled = 0
     for pv in rows:
-        if by_id[pv.page_id].kind == video_service.KIND:
-            continue  # Videos haben keinen Bericht
+        if by_id[pv.page_id].kind in _EMBED_KINDS:
+            continue  # Videos und YouTube-Seiten haben keinen Bericht
         report = pv.privacy_report
         if not privacy_check.is_current(report, key) and filled < lazy_limit:
             report = storage.privacy_report_for(db, by_id[pv.page_id], pv)
@@ -217,7 +223,7 @@ def list_pages(
     folder_id: Optional[int] = Query(None),
     tag_id: Optional[int] = Query(None),
     search: Optional[str] = Query(None, max_length=120),
-    kind: Optional[Literal["html", "scorm", "video"]] = Query(
+    kind: Optional[Literal["html", "scorm", "video", "youtube"]] = Query(
         None, description="Nur Seiten dieser Art"
     ),
     deleted: bool = Query(False, description="True = Papierkorb-Ansicht"),
@@ -292,7 +298,7 @@ def list_pages(
     tag_map = _load_tags_for(db, page_ids)
     share_map = shares_service.page_share_aggregates(db, page_ids)
     privacy_map = _privacy_map(db, list(rows)) if not deleted else {}
-    embed_map = video_service.embed_info(db, list(rows))
+    embed_map = video_service.embed_info(db, list(rows), _EMBED_KINDS)
     items = [
         _to_out(
             p, tag_map.get(p.id, []), share_map.get(p.id), privacy_map.get(p.id),

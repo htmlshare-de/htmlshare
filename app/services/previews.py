@@ -285,8 +285,8 @@ def rebuild_all(db: Session) -> int:
     """Alle nicht gelöschten Seiten neu einreihen. Der Caller commitet."""
     result = db.execute(
         update(Page)
-        # Videos haben kein Vorschaubild (storage.mark_preview_none).
-        .where(Page.deleted_at.is_(None), Page.kind != "video")
+        # Videos und YouTube-Seiten haben kein Vorschaubild (storage.mark_preview_none).
+        .where(Page.deleted_at.is_(None), Page.kind.not_in(("video", "youtube")))
         .values(preview_state="pending", preview_attempts=0)
     )
     return int(result.rowcount or 0)

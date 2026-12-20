@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>{{ title }}</title>
+<link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.css">
+<link rel="stylesheet" href="/static/css/youtube-player.css">
+</head>
+<body>
+{# Abspielseite einer YouTube-Seite (services/youtube.py, routers/public_pages._youtube_player).
+   Bis zum Klick auf „Abspielen“ lädt hier nichts von YouTube: Bild, Titel und Kanal liegen
+   auf diesem Server. Kein Inline-Skript (CSP script-src 'self'). #}
+<main class="yt" id="hs-yt"
+      data-embed="{{ embed_src }}"
+      data-mode="{{ meta.mode }}"
+      data-frame-title="{{ title }}">
+  <div class="yt-stage" id="hs-yt-stage">
+    {% if meta.mode == 'offline' and has_video %}
+    <video class="yt-video" controls playsinline preload="metadata"
+           {% if has_poster %}poster="{{ poster_src }}"{% endif %}
+           src="{{ video_src }}"></video>
+    {% else %}
+    <div class="yt-consent" id="hs-yt-consent">
+      {% if has_poster %}<img class="yt-poster" src="{{ poster_src }}" alt="">{% endif %}
+      <div class="yt-box">
+        <button type="button" class="yt-play" id="hs-yt-play">
+          <i class="bi bi-play-fill" aria-hidden="true"></i><span>Abspielen</span>
+        </button>
+        <p class="yt-note">
+          Beim Abspielen lädt das Video von YouTube (Google). Google erfährt dabei deine
+          IP-Adresse und kann Werbung zeigen.
+        </p>
+        <label class="yt-remember">
+          <input type="checkbox" id="hs-yt-remember">
+          Auf diesem Gerät immer erlauben
+          <span class="yt-small">(gilt auch für alle, die dieses Gerät nach dir benutzen)</span>
+        </label>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <section class="yt-info">
+    <h1 class="yt-title">{{ title }}</h1>
+    <p class="yt-meta">
+      {% if meta.title and meta.title != title %}<span>{{ meta.title }}</span> · {% endif %}
+      {% if meta.channel %}<span>{{ meta.channel }}</span>{% endif %}
+      {% if clip %} · <span title="Ausschnitt"><i class="bi bi-scissors" aria-hidden="true"></i> {{ clip }}</span>{% endif %}
+    </p>
+    {% if meta.mode == 'offline' and has_video %}
+    <p class="yt-source">
+      Quelle: YouTube, {{ watch_url }}{% if meta.license == 'cc-by' %} · Lizenz: Creative Commons Namensnennung (CC BY){% endif %}
+    </p>
+    {% else %}
+    <p class="yt-links">
+      <a href="{{ watch_url }}" target="_blank" rel="noopener noreferrer">
+        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Auf YouTube öffnen
+      </a>
+      <button type="button" class="yt-link" id="hs-yt-revoke" hidden>Erlaubnis zurücknehmen</button>
+      <span class="yt-small" id="hs-yt-revoked" role="status" hidden>Erlaubnis zurückgenommen.</span>
+    </p>
+    {% endif %}
+  </section>
+</main>
+<script src="/static/js/youtube-player.js"></script>
+</body>
+</html>
