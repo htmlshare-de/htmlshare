@@ -755,7 +755,7 @@
                       {% if show("ui.stats") %}<li><button class="dropdown-item" @click="openStats(p)" data-hs="menu-stats"><i class="bi bi-graph-up"></i> Statistik</button></li>{% endif %}
                       <li x-show="p.kind === 'youtube'"><button class="dropdown-item" @click="openYoutube(p)" data-hs="menu-youtube-clip"
                           :disabled="youtubeOffline(p)" :title="youtubeOffline(p) ? 'Erst die Offline-Kopie löschen, dann lässt sich der Ausschnitt ändern.' : ''"><i class="bi bi-scissors"></i> Ausschnitt ändern</button></li>
-                      <li x-show="p.kind === 'youtube' && YOUTUBE_OFFLINE_ON && !youtubeOffline(p)"><button class="dropdown-item" @click="openYoutubeOffline(p)" data-hs="menu-youtube-offline"><i class="bi bi-cloud-download"></i> Offline vorhalten</button></li>
+                      <li x-show="p.kind === 'youtube' && YOUTUBE_OFFLINE_ON && !youtubeOffline(p)"><button class="dropdown-item" @click="openYoutubeOffline(p)" data-hs="menu-youtube-offline"><i class="bi bi-cloud-download"></i> Offline vorhalten <span class="badge text-bg-warning ms-1">Beta</span></button></li>
                       <li x-show="p.kind === 'youtube' && youtubeOffline(p)"><button class="dropdown-item" @click="removeYoutubeOffline(p)" data-hs="menu-youtube-offline-remove"><i class="bi bi-cloud-slash"></i> Offline-Kopie löschen</button></li>
                       <li x-show="p.kind !== 'youtube'"><button class="dropdown-item" @click="pickUpdateFile(p)"><i class="bi bi-cloud-upload"></i> Neue Version hochladen</button></li>
                       <li x-show="p.kind !== 'video' && p.kind !== 'youtube'"><button class="dropdown-item" @click="openPaste(p)"><i class="bi bi-code-slash"></i> Neue Version aus Code</button></li>
@@ -1136,6 +1136,7 @@
           <h5 class="modal-title">
             <i class="bi bi-youtube text-danger"></i>
             <span x-text="ytModal.offlineMode ? 'Offline vorhalten' : (ytModal.page ? 'Ausschnitt ändern' : 'YouTube-Video teilen')"></span>
+            <span class="badge text-bg-warning align-middle ms-1" x-show="ytModal.offlineMode" x-cloak>Beta</span>
           </h5>
           <button type="button" class="btn-close" :disabled="ytModal.busy" @click="closeYoutube()"></button>
         </div>
@@ -1217,11 +1218,15 @@
               <div>
                 <div class="form-check form-switch mb-1" x-show="!ytModal.offlineMode">
                   <input class="form-check-input" type="checkbox" role="switch" id="yt-offline" x-model="ytModal.offline">
-                  <label class="form-check-label fw-semibold" for="yt-offline">Offline vorhalten</label>
+                  <label class="form-check-label fw-semibold" for="yt-offline">Offline vorhalten</label> <span class="badge text-bg-warning align-middle ms-1" data-hs="youtube-offline-beta">Beta</span>
                 </div>
                 <p class="small text-muted mb-2">
                   Der Server lädt das Video einmal von YouTube herunter. Danach sehen deine Schüler:innen
                   es von diesem Server: ohne YouTube, ohne Werbung, auch wenn das Schulnetz YouTube sperrt.
+                </p>
+                <p class="small text-muted mb-2" data-hs="youtube-offline-beta-note">
+                  <i class="bi bi-exclamation-triangle"></i> <b>Beta:</b> Diese Funktion ist neu. Klappt das Herunterladen
+                  nicht, bleibt die Seite gleich und das Video verweist weiter auf YouTube.
                 </p>
                 <div x-show="ytModal.offline || ytModal.offlineMode">
                   <div class="alert alert-warning small py-2 mb-2" data-hs="youtube-offline-clip-limit"

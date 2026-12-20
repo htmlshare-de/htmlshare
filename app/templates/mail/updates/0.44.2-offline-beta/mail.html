@@ -1,0 +1,21 @@
+{#- Update-Info zu 0.44.2: Offline vorhalten für Nutzer:innen als Beta
+    gekennzeichnet, Höhe der Längengrenze in Dialog und Hilfe erklärt. Nur wo
+    die Offline-Kopie an ist. Inhalt freigegeben am 2026-12-20. -#}
+{% extends "mail/updates/_rahmen.html" %}
+
+{% block titel %}YouTube offline vorhalten: jetzt als Beta gekennzeichnet{% endblock %}
+{% block lead %}„Offline vorhalten“ ist neu und wird noch erprobt. Im Dialog „YouTube-Video teilen“ und im Menü an der Kachel steht deshalb jetzt <b>Beta</b> daneben.{% endblock %}
+
+{% block inhalt %}
+<tr><td style="padding:22px 28px 0;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#fff8e6;border:1px solid #f3d58a;border-radius:12px;"><tr><td style="padding:16px 18px;{{ F }}">
+  <div style="font-size:16px;font-weight:700;color:#222;">📦 Offline vorhalten <span style="font-size:12px;font-weight:700;background:#ffc107;color:#222;border-radius:6px;padding:2px 7px;">Beta</span></div>
+  <div style="font-size:14px;line-height:1.45;color:#444;margin-top:6px;">Klappt das Herunterladen einmal nicht, passiert nichts Schlimmes: Die Seite und ihr Link bleiben gleich, das Video verweist weiter auf YouTube.</div>
+</td></tr></table></td></tr>
+
+<tr><td style="padding:18px 28px 0;{{ F }}font-size:15px;font-weight:700;color:#222;">⏱️ Auch längere Videos</td></tr>
+<tr><td style="padding:4px 28px 0;{{ F }}font-size:14px;line-height:1.45;color:#444;">Wie lang eine Offline-Kopie sein darf, stellt eure Administration ein, bis zu 60 Minuten. Ist ein Video länger, zeigt der Dialog das sofort; wähle dann Start und Ende für einen Ausschnitt.</td></tr>
+
+<tr><td align="center" style="padding:22px 28px 26px;">
+  <a href="{{ url('/dashboard') }}" data-hs="update-cta" style="display:inline-block;background:#dc3545;color:#fff;text-decoration:none;{{ F }}font-size:16px;font-weight:700;padding:13px 26px;border-radius:8px;">Zum Dashboard →</a>
+</td></tr>
+{% endblock %}

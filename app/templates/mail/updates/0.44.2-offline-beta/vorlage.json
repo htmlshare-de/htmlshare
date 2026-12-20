@@ -1,0 +1,7 @@
+{
+  "titel": "0.44.2 – Offline vorhalten: Beta und längere Videos",
+  "betreff": "{app_name}: YouTube offline vorhalten ist jetzt als Beta gekennzeichnet",
+  "ab_version": "0.44.2",
+  "braucht": ["youtube_offline"],
+  "bilder": {}
+}

@@ -42,6 +42,8 @@ An der Kachel ⋮ → **Ausschnitt ändern**. Der Link bleibt gleich. Von einem 
 
 ## Offline vorhalten
 
+> **Beta:** Diese Funktion ist neu und wird noch erprobt. Klappt das Herunterladen nicht, bleibt die Seite gleich und das Video verweist weiter auf YouTube.
+
 Hat eure Administration es eingeschaltet, kann der Server ein Video **einmal von YouTube herunterladen**. Danach sehen deine Schüler:innen es direkt von eurem Server: ohne YouTube, ohne Werbung, ohne Klick auf eine Erlaubnis, und auch dann, wenn das Schulnetz YouTube sperrt.
 
 **Das darfst du nur, wenn du das Video so nutzen darfst:** Es ist dein eigenes, du hast die Erlaubnis der Rechteinhaber, oder es steht unter einer freien Lizenz (zum Beispiel Creative Commons). Ohne Erlaubnis verbieten die Nutzungsbedingungen von YouTube das Herunterladen. Für die Einhaltung aller Rechte bist du selbst verantwortlich; so steht es auch in § 2 der Nutzungsbedingungen von HTMLShare. Bist du unsicher, lass das Video einfach verlinkt.
@@ -56,7 +58,7 @@ So geht es:
 
 Oben im Dashboard siehst du dann den Fortschritt: erst **Wird von YouTube geholt**, dann **Wird umgewandelt**. Du kannst die Seite schließen; auf Wunsch kommt eine Mail, wenn die Kopie fertig ist. Bis dahin verweist die Seite weiter auf YouTube. Ist die Kopie fertig, trägt die Kachel **YouTube · offline**. **Der Link bleibt derselbe.**
 
-Hast du einen Ausschnitt gewählt, speichert der Server nur diesen Teil.
+Hast du einen Ausschnitt gewählt, speichert der Server nur diesen Teil. Wie lang eine Offline-Kopie höchstens sein darf, stellt eure Administration ein (Vorgabe 20 Minuten, bis 60 möglich). Ist ein Video länger, zeigt der Dialog das sofort; wähl dann oben Start und Ende für einen kürzeren Ausschnitt.
 
 Zurück zum Verweisen: An der Kachel ⋮ → **Offline-Kopie löschen**. Das Video lädt dann wieder von YouTube, wenn jemand auf **Abspielen** klickt.
 
