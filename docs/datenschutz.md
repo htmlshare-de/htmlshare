@@ -250,6 +250,24 @@ Adresse kennt, kann es abrufen. Sind Personen zu sehen oder zu hören, ist
 die Lehrkraft für die Einwilligung verantwortlich; die Hilfe weist darauf
 hin. Von einem Video bleibt nur die aktuelle Version gespeichert.
 
+**YouTube-Videos (Seiten der Art `youtube`, Spalte `page_versions.youtube`).**
+Mit dem Schalter `youtube_enabled` (standardmäßig aus, auch je Gruppe
+abschaltbar) legen Lehrkräfte aus einer YouTube-Adresse eine eigene Seite an.
+Gespeichert werden Video-ID, Ausschnitt (Start, Ende), Titel und Kanal des
+Videos, der Zeitpunkt des Abrufs und das Startbild (`poster.webp`). Titel,
+Kanal und Startbild holt der **Server** beim Anlegen einmal über oEmbed
+(`www.youtube.com`) und `i.ytimg.com`; Google sieht dabei die IP-Adresse des
+Servers, keine Daten der Lehrkraft. Die Abspielseite unter `/p/` lädt bis zum
+Klick auf „Abspielen“ nur Inhalte dieser Instanz (eigene CSP, `frame-src` nur
+`www.youtube-nocookie.com`). Erst nach dem Klick lädt der Browser der
+Schülerin bzw. des Schülers den Player von Google (USA); Google erhält dann
+IP-Adresse, Gerätedaten und als Herkunft die Adresse der Instanz
+(`strict-origin`, ohne Pfad). Ab diesem Punkt gelten die Bedingungen von
+Google, Werbung ist möglich. Wählt jemand „Auf diesem Gerät immer erlauben“,
+speichert nur der Browser des Geräts einen Eintrag (`localStorage`,
+Schlüssel `hs-youtube-ok`); der Server speichert nichts. Die Datenschutzerklärung
+der Instanz muss YouTube als Empfänger nennen.
+
 **Video-Umwandlung (Tabelle `video_jobs`, Volumes `video-in` und `video-out`).**
 Mit dem zweiten Schalter `video_convert_enabled` (standardmäßig aus, auch je
 Gruppe abschaltbar) laden Lehrkräfte auch `.mov` und `.m4v` hoch. Wird ein
@@ -430,6 +448,10 @@ Fehlversuche, Sperre und Zurücksetzen — nie Codes oder das Secret.
   System), Vorgabe aus; Instanzen von vor 0.38 behalten „an“ (Migration 0053).
 
 ## 7. Drittstaatentransfers
+
+- **YouTube (Google)** ist ein US-Anbieter. Daten gehen nur dorthin, wenn
+  jemand auf einer YouTube-Seite auf „Abspielen“ klickt oder es auf dem Gerät
+  dauerhaft erlaubt hat (EU-US Data Privacy Framework).
 
 - **GitHub** ist ein US-Anbieter. Falls Lehrkräfte private GitHub-Repos
   anbinden, findet Datentransfer in die USA statt (Standardvertrags-
