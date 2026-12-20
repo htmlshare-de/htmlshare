@@ -47,7 +47,7 @@ from .services import settings as settings_repo
 from .services.oauth import MCP_ALIAS_PATHS, MCP_PATH
 
 # Pfade, die immer beide Hosts erreichen dürfen.
-ALWAYS_ALLOWED_PATHS = {"/healthz"}
+ALWAYS_ALLOWED_PATHS = {"/healthz", "/readyz"}
 
 # Pfade, die auf pages.X durchgelassen werden:
 # /p/       – einzelne Seite (inkl. Asset-Subpfade und /unlock)
@@ -427,6 +427,7 @@ class TermsEnforcementMiddleware(BaseHTTPMiddleware):
 
     EXEMPT_PATTERNS = [
         re.compile(r"^/healthz$"),
+        re.compile(r"^/readyz$"),
         re.compile(r"^/auth/.*"),                          # Token-Redeem
         re.compile(r"^/setup(?:/.*)?$"),
         re.compile(r"^/api/v1/auth/.*"),

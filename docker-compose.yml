@@ -4,8 +4,17 @@
 # (Variante A) und docker-compose.tls-dateien.yml (Variante C), siehe
 # docs/selfhosting/02-tls-und-proxy.md.
 
+# Protokolle der Container: json-file mit Rotation, höchstens 5 × 10 MB je
+# Dienst. Überstimmt einen anderen Protokoll-Treiber aus der Docker-Konfiguration.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   app:
+    logging: *default-logging
     # Mit Tag (scripts/deploy.sh <version>) heißt das Image z. B.
     # <projekt>-app:v0.6.1; holt der Host fertige Images aus GHCR, setzt er
     # HTMLSHARE_APP_IMAGE=$IMAGE_BASE (Vorgabe ghcr.io/htmlshare-de/htmlshare).
@@ -32,6 +41,7 @@ services:
       MAX_VERSIONS: ${MAX_VERSIONS}
       STORAGE_QUOTA_MB: ${STORAGE_QUOTA_MB}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
       PREVIEWS_ENABLED: ${PREVIEWS_ENABLED:-true}
       RENDERER_URL: http://renderer:8000
       RENDERER_TOKEN: ${RENDERER_TOKEN:-}
@@ -63,6 +73,7 @@ services:
   # ohne Datenbank, Uploads nur lesend, keine App-Geheimnisse, kein Port
   # nach außen. Die App läuft auch ohne ihn (dann ohne automatische Bilder).
   renderer:
+    logging: *default-logging
     image: ${HTMLSHARE_RENDERER_IMAGE:-${COMPOSE_PROJECT_NAME}-renderer}:${APP_TAG:-local}
     build: ./renderer
     container_name: ${COMPOSE_PROJECT_NAME}-renderer
@@ -105,6 +116,7 @@ services:
   # Speicher begrenzt, damit die App bedienbar bleibt (kleine Server haben
   # oft nur 2 Kerne). Die App läuft auch ohne ihn.
   transcoder:
+    logging: *default-logging
     image: ${HTMLSHARE_TRANSCODER_IMAGE:-${COMPOSE_PROJECT_NAME}-transcoder}:${APP_TAG:-local}
     build: ./transcoder
     container_name: ${COMPOSE_PROJECT_NAME}-transcoder
@@ -137,6 +149,7 @@ services:
       retries: 3
 
   db:
+    logging: *default-logging
     image: postgres:16-alpine
     container_name: ${COMPOSE_PROJECT_NAME}-db
     restart: unless-stopped
@@ -156,6 +169,7 @@ services:
 
   # Taegliches pg_dump in db-backups-Volume, 30 Tage Retention.
   db-backup:
+    logging: *default-logging
     image: postgres:16-alpine
     container_name: ${COMPOSE_PROJECT_NAME}-backup
     restart: unless-stopped

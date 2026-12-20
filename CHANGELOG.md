@@ -9,6 +9,17 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 ### Added
 
 - **YouTube-Videos teilen** (Schalter `youtube_enabled`, Vorgabe aus, je Gruppe abschaltbar, Recht `feature.youtube`): Lehrkräfte machen mit dem YouTube-Knopf im Dashboard oder **Strg+V** aus einer YouTube-Adresse eine eigene Seite der neuen Art `youtube`, auf Wunsch nur einen Ausschnitt (Start und Ende). Die Abspielseite unter `/p/` zeigt Titel, Kanal und Startbild vom eigenen Server und lädt `youtube-nocookie.com` erst nach dem Klick auf „Abspielen“; „Auf diesem Gerät immer erlauben“ merkt sich der Browser. Titel und Startbild holt der Server beim Anlegen einmal. Ausschnitt ändern hält die Adresse stabil. Postkorb, Export und Sicherung nehmen YouTube-Seiten mit. Migration 0057 (Seitenart `youtube`, Spalte `page_versions.youtube`, Spalten in `video_jobs` für die spätere Offline-Kopie). Neue Adressen `POST /api/v1/youtube/preview`, `POST /api/v1/youtube`, `PUT /api/v1/youtube/{page_id}`. Neuer Rundgang-Schritt (Version 9).
+- **Startprüfung der Einstellungen** (`python -m app.doctor`, mit `--env PFAD` für die Datei): nennt Windows-Zeilenenden, Kommentare hinter Werten, Platzhalter aus `.env.example`, einen `ENCRYPTION_KEY` in falscher Form, Zeichen im Datenbank-Passwort, die die `DATABASE_URL` zerbrechen, unlesbare `TRUSTED_PROXIES` sowie fehlende oder gleiche share- und pages-Hosts, je mit Zeile und Vorschlag, nie mit dem Wert. Läuft bei jedem Start; Befunde stehen im Protokoll und für Superadmins als Karte „Startprüfung“ unter Admin → Updates und Wartung. In diesem Release startet die App trotz Fehlern.
+- **`/readyz`**: 200, wenn die Datenbank antwortet und auf dem Migrationsstand des Images steht, sonst 503 mit `DB_UNREACHABLE` oder `MIGRATION_PENDING`. `/healthz` bleibt unverändert.
+- **JSON-Protokolle** (`LOG_FORMAT=json|text`, in `docker-compose.yml` Vorgabe `json`): eine Zeile je Eintrag mit `ts`, `level`, `logger`, `msg` und `exc`; die Zugriffszeilen von Uvicorn laufen mit.
+
+### Changed
+
+- **Rotation der Container-Protokolle**: alle Dienste in `docker-compose.yml` und Caddy schreiben mit `json-file`, höchstens fünf Dateien zu 10 MB. Ein anderer Protokoll-Treiber aus der Docker-Konfiguration wird dadurch überstimmt.
+
+### Fixed
+
+- **Kontingent bei gleichzeitigen Uploads**: Uploads desselben Kontos und, bei einer Speichergrenze, derselben Gruppe werden nacheinander geprüft und gespeichert. Wartet ein Upload länger als 60 Sekunden, kommt 409 `UPLOAD_BUSY`.
 
 ## [0.42.0] — 2026-12-20
 

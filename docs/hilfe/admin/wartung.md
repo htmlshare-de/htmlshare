@@ -10,11 +10,21 @@ Unter Admin → **Updates und Wartung** siehst du als Superadmin die laufende Ve
 
 | Karte | Wer sieht sie |
 |---|---|
+| Startprüfung | Superadmin, nur wenn beim Start etwas aufgefallen ist |
 | Updates aus dem Admin-Bereich | Superadmin |
 | Version und Updates (mit Automatische Updates und Verlauf) | Superadmin, wenn „Updates im Admin-Bereich anzeigen“ eingeschaltet ist |
 | Vorschaubilder | Superadmin |
 
 Ganz oben stehen immer drei Angaben zum laufenden Stand: **Version**, **Commit** (die genaue Kennung des Programmstands) und **Datenbank-Revision**. Nenne diese Angaben, wenn du einen Fehler meldest.
+
+## Startprüfung
+
+Bei jedem Start prüft HTMLShare die Einstellungen auf dem Server, also die Datei `.env`. Ist dabei etwas aufgefallen, steht oben die Karte **Startprüfung**. Jeder Punkt nennt die Einstellung, was nicht stimmt, und einen Vorschlag. Den Wert selbst zeigt die Karte nie.
+
+- **Fehler** (rot) heißt: Das solltest du bald beheben, etwa einen Platzhalter wie `change-me-please` oder einen Schlüssel in falscher Form. Die App läuft trotzdem weiter.
+- **Warnung** (gelb) heißt: Das ist ungewöhnlich, kann aber gewollt sein, etwa ein kurzes Geheimnis.
+
+Ändern kannst du die Einstellungen nur auf dem Server, nicht in der App. Wer den Server betreut, findet die Befehle unter [Fehlersuche: Prüfen und überwachen](https://github.com/htmlshare-de/htmlshare/blob/main/docs/selfhosting/07-fehlersuche.md#prüfen-und-überwachen) in der Selbsthosting-Doku. Nach dem Ändern startet die App neu, und die Karte verschwindet, wenn alles stimmt.
 
 ## Updates aus dem Admin-Bereich
 

@@ -123,5 +123,8 @@ Ein Downgrade auf eine ältere Version ohne Sicherung gibt es nicht.
 - Den Abschnitt der Version in `CHANGELOG.md` lesen.
 - Prüfen, ob die letzte Sicherung außer Haus geklappt hat
   ([`04-backup-und-restore.md`](04-backup-und-restore.md)).
+- Die Einstellungen prüfen: `docker compose exec app python -m app.doctor`
+  muss „Keine Befunde.“ melden oder nur Warnungen, die du kennst
+  ([Prüfen und überwachen](07-fehlersuche.md#prüfen-und-überwachen)).
 - Nicht während des Unterrichts: Die App ist beim Neustart einige Sekunden
   bis Minuten nicht erreichbar.
