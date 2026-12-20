@@ -1,0 +1,30 @@
+{# Schalter „Updates aus dem Admin-Bereich“ (system.settings), auf /admin/updates.
+   Eigene kleine Komponente, gespeichert wie alle Einstellungen über PUT /api/v1/admin/settings. #}
+<div class="card mb-3" id="updates-schalter" data-hs="updates-settings"
+     x-data="{ on: {{ 'true' if updates_enabled else 'false' }}, err: '', busy: false,
+               async save() {
+                 this.err = ''; this.busy = true;
+                 const r = await HS.fetch('/api/v1/admin/settings', { method: 'PUT', json: { updates_ui_enabled: this.on } });
+                 this.busy = false;
+                 if (r.ok) { location.reload(); return; }
+                 const j = await r.json().catch(() => ({}));
+                 this.err = (j.error && j.error.message) || 'Speichern fehlgeschlagen.';
+               } }">
+  <div class="card-body">
+    <h2 class="h5"><i class="bi bi-arrow-repeat"></i> Updates aus dem Admin-Bereich</h2>
+    <p class="small text-muted">
+      Zeigt auf dieser Seite die Karte „Version und Updates“:
+      laufende Version, verfügbare Versionen mit Release-Text und den Verlauf. Ein Update
+      anstoßen kann jeder Superadmin (ernannt im Benutzer-Bereich oder auf dem Server mit
+      <code>python -m app.cli grant-superadmin &lt;E-Mail&gt;</code>), und jedes Update verlangt
+      einen frischen Code aus der Authenticator-App. Ausgeführt wird es vom Update-Dienst
+      auf dem Server; ohne ihn bleibt die Karte bei „Kein Update-Dienst eingerichtet“.
+    </p>
+    <div class="form-check form-switch mb-3">
+      <input class="form-check-input" type="checkbox" role="switch" id="updatesUiOn" x-model="on">
+      <label class="form-check-label" for="updatesUiOn">Updates im Admin-Bereich anzeigen</label>
+    </div>
+    <div class="alert alert-danger py-2 small" x-show="err" x-text="err" style="display:none;"></div>
+    <button class="btn btn-primary" :disabled="busy" @click="save()">Speichern</button>
+  </div>
+</div>

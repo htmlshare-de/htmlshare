@@ -1143,22 +1143,60 @@ def admin_terms(
     )
 
 
-@router.get("/admin/wartung", response_class=HTMLResponse)
+@router.get("/admin/wartung", include_in_schema=False)
 def admin_wartung(
-    request: Request,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[CurrentUser, Depends(require_permission(("admin.communication", "system.maintenance")))],
 ):
-    """Banner-Editor + Mail-Broadcast-Maske."""
+    """Früher „Wartung & Banner“, seit 0.42.0 zwei Seiten: Updates zuerst,
+    wer dort nichts sieht, landet bei „Banner und Mails“."""
+    perms = permissions_svc.effective(db, user.user)
+    if admin_nav_svc.updates_page_visible(perms, updates_on=updates_svc.is_enabled(db)):
+        return RedirectResponse(url="/admin/updates", status_code=301)
+    return RedirectResponse(url="/admin/mitteilungen", status_code=301)
+
+
+def _updates_page_user(
+    user: Annotated[CurrentUser, Depends(require_permission(("system.updates", "system.maintenance", "system.settings")))],
+    db: Annotated[Session, Depends(get_db)],
+) -> CurrentUser:
+    perms = permissions_svc.effective(db, user.user)
+    if not admin_nav_svc.updates_page_visible(perms, updates_on=updates_svc.is_enabled(db)):
+        raise NotFound("page", "Diese Seite gibt es hier nicht.")
+    return user
+
+
+@router.get("/admin/updates", response_class=HTMLResponse)
+def admin_updates(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser, Depends(_updates_page_user)],
+):
+    """Updates und Wartung: Version, Updates, Zeitplan, Verlauf, Vorschaubilder."""
     return templates.TemplateResponse(
         "admin/wartung.html",
         {
             **_ctx(request, db, user.user),
             "user": user.user,
+            "wartung_page": "updates",
             "build_info": version_info.info(db),
             # Karte „Version und Updates“
             "updates_enabled": updates_svc.is_enabled(db),
         },
+    )
+
+
+@router.get("/admin/mitteilungen", response_class=HTMLResponse)
+def admin_messages(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser, Depends(require_permission("admin.communication"))],
+):
+    """Banner und Mails: In-App-Banner, Wartungs-Mail, Update-Info."""
+    return templates.TemplateResponse(
+        "admin/wartung.html",
+        {**_ctx(request, db, user.user), "user": user.user, "wartung_page": "messages",
+         "updates_enabled": updates_svc.is_enabled(db)},
     )
 
 
