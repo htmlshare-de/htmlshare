@@ -1224,6 +1224,13 @@
                   es von diesem Server: ohne YouTube, ohne Werbung, auch wenn das Schulnetz YouTube sperrt.
                 </p>
                 <div x-show="ytModal.offline || ytModal.offlineMode">
+                  <div class="alert alert-warning small py-2 mb-2" data-hs="youtube-offline-clip-limit"
+                       x-show="ytOfflineClipTooLong()" x-cloak>
+                    <i class="bi bi-scissors"></i>
+                    Gespeichert werden höchstens <span x-text="ytOfflineClipTooLong()"></span> Minuten.
+                    <span x-show="!ytModal.offlineMode">Wähle oben Start und Ende für einen kürzeren Ausschnitt.</span>
+                    <span x-show="ytModal.offlineMode">Ändere vorher den Ausschnitt (⋮ → <b>Ausschnitt ändern</b>).</span>
+                  </div>
                   <div class="row g-2 mb-2">
                     <div class="col-md-5">
                       <label class="form-label small mb-1" for="yt-preset">Größe</label>

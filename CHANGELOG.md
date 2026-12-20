@@ -6,6 +6,10 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+### Fixed
+
+- **YouTube offline vorhalten, lange Videos:** Ist ein Video länger, als die Video-Umwandlung annimmt (`video_convert_max_minutes`, Vorgabe 20), warnte der Dialog erst nach dem Anlegen der Seite. Die Vorschau liefert jetzt `max_clip_s`; der Dialog zeigt die Grenze sofort und legt nichts an, solange der Ausschnitt zu lang ist. Kann der Transcoder nicht schneiden, ist ein solches Video gar nicht offline wählbar.
+
 ## [0.44.0] — 2026-12-20
 
 ### Added

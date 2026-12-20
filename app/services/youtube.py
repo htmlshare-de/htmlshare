@@ -604,18 +604,28 @@ def offline_preview(db: Session, user: User, video_id: str) -> dict | None:
         return {"allowed": False, "reason": "Der Abrufdienst für YouTube ist zurzeit nicht erreichbar."}
     except ytfetch.Rejected as exc:
         return {"allowed": False, "reason": exc.message, "code": exc.code}
+    from . import video_jobs
+
     duration = data.get("duration_s")
     too_long = bool(duration and duration > max_source_seconds(db))
+    # Gespeichert wird höchstens so viel, wie die Umwandlung annimmt; länger
+    # geht nur als Ausschnitt, und den muss der Transcoder schneiden können.
+    max_clip = video_jobs.max_seconds(db)
+    clip_ok = transcoder_can_clip()
+    no_clip = bool(duration and duration > max_clip and not clip_ok)
     return {
-        "allowed": not too_long and not data.get("is_live") and bool(data.get("heights")),
+        "allowed": (not too_long and not no_clip and not data.get("is_live")
+                    and bool(data.get("heights"))),
         "reason": (f"Das Video ist länger als {max_source_seconds(db) // 60} Minuten." if too_long
+                   else f"Das Video ist länger als {max_clip // 60} Minuten." if no_clip
                    else "Live-Übertragungen lassen sich nicht offline vorhalten." if data.get("is_live")
                    else None if data.get("heights")
                    else "YouTube bietet dieses Video nicht in einem passenden Format an."),
         "duration_s": duration,
+        "max_clip_s": max_clip,
         "license": data.get("license") or "youtube",
         "heights": data.get("heights") or [],
-        "clip_ok": transcoder_can_clip(),
+        "clip_ok": clip_ok,
         "confirm_text": CONFIRM_TEXT,
     }
 

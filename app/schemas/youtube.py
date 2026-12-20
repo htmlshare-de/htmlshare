@@ -20,6 +20,7 @@ class YoutubeOfflineInfo(BaseModel):
     reason: str | None = None
     code: str | None = None
     duration_s: int | None = None
+    max_clip_s: int | None = None  # höchstens so viel wird gespeichert (Umwandlung)
     license: str | None = None
     heights: list[int] = []
     clip_ok: bool | None = None

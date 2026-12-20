@@ -159,6 +159,22 @@ def test_preview_refuses_too_long_video(client, on):
     assert off["allowed"] is False and "60 Minuten" in off["reason"]
 
 
+def test_preview_names_the_clip_limit_of_the_conversion(client, on, monkeypatch):
+    """Länger als die Umwandlung annimmt (Vorgabe 20 Minuten): erlaubt, aber nur
+    als Ausschnitt; die Vorschau nennt die Grenze, damit der Dialog vor dem
+    Anlegen warnt (Fund 2026-12-20: Meldung kam erst nach dem Anlegen)."""
+    on[1].info["duration_s"] = 30 * 60
+    off = client.post("/api/v1/youtube/preview",
+                      json={"url": f"https://youtu.be/{VID}"}).json()["data"]["offline"]
+    assert off["allowed"] is True
+    assert off["max_clip_s"] == 20 * 60
+    # Ohne Schnitt im Transcoder geht ein so langes Video gar nicht.
+    monkeypatch.setattr(video_jobs, "service_status", lambda: {"status": "ok", "features": []})
+    off = client.post("/api/v1/youtube/preview",
+                      json={"url": f"https://youtu.be/{VID}"}).json()["data"]["offline"]
+    assert off["allowed"] is False and "20 Minuten" in off["reason"]
+
+
 def test_confirmation_and_basis_are_required(client, on):
     page = _create(client).json()["data"]
     r = _offline(client, page["id"], confirm=False)
@@ -401,4 +417,7 @@ def test_dashboard_flag(client, completed_setup, svc, yt_net):  # noqa: F811
     _switches(client, offline=False)
     assert "window.YOUTUBE_OFFLINE = false" in client.get("/dashboard").text
     _switches(client, offline=True)
-    assert "window.YOUTUBE_OFFLINE = true" in client.get("/dashboard").text
+    html = client.get("/dashboard").text
+    assert "window.YOUTUBE_OFFLINE = true" in html
+    # Hinweis auf die Höchstlänge steht im Dialog, bevor die Seite angelegt wird.
+    assert 'data-hs="youtube-offline-clip-limit"' in html and "ytOfflineClipTooLong()" in html
