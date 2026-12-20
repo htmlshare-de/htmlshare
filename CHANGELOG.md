@@ -10,7 +10,7 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ### Added
 
-- **Update-Info „Lange YouTube-Videos offline vorhalten“** (Vorlage `0.44.1-lange-videos-offline`, nur wo die Offline-Kopie an ist).
+- **Update-Info „Lange YouTube-Videos offline vorhalten“** (Vorlage `0.44.1-lange-videos-offline`, nur wo die Offline-Kopie an ist). Vorlagen dürfen dafür `youtube_offline` unter `braucht` nennen.
 
 ### Fixed
 
