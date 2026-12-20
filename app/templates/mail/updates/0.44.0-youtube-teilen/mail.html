@@ -1,0 +1,71 @@
+{#- Update-Info zu 0.44.0: YouTube-Videos teilen (Etappe 1) und offline
+    vorhalten (Etappe 2, ADR 0014), Nutzungsbedingungen § 2. Inhalt freigegeben am
+    2026-12-20.
+    Bild: Dialog „YouTube-Video teilen“ auf einer Demo-Instanz mit einem
+    Creative-Commons-Video (Big Buck Bunny, Blender Foundation). -#}
+{% extends "mail/updates/_rahmen.html" %}
+
+{% macro grund(icon, titel, text) -%}
+<tr><td width="56" valign="top" style="padding:8px 0;"><div style="width:44px;height:44px;line-height:44px;text-align:center;font-size:22px;background:#fdecec;border-radius:12px;">{{ icon }}</div></td>
+<td valign="middle" style="{{ F }}padding:8px 0;"><div style="font-weight:700;font-size:15px;color:#9b1c1c;">{{ titel }}</div><div style="font-size:14px;line-height:1.45;color:#444;">{{ text }}</div></td></tr>
+{%- endmacro %}
+
+{% macro schritt(n, titel, text) -%}
+<td width="33%" valign="top" align="center" style="padding:4px 6px;{{ F }}">
+<div style="width:40px;height:40px;line-height:40px;border-radius:20px;background:#dc3545;color:#fff;font-weight:700;font-size:18px;margin:0 auto;">{{ n }}</div>
+<div style="font-weight:700;font-size:14px;color:#222;margin-top:8px;">{{ titel }}</div>
+<div style="font-size:12.5px;line-height:1.4;color:#666;margin-top:2px;">{{ text }}</div></td>
+{%- endmacro %}
+
+{% macro pfeil() -%}
+<td width="1" valign="top" style="padding-top:12px;color:#e3b6b6;font-size:18px;{{ F }}">›</td>
+{%- endmacro %}
+
+{% macro neu(icon, titel, text) -%}
+<tr><td width="36" valign="top" style="font-size:20px;padding:5px 0;">{{ icon }}</td>
+<td style="{{ F }}font-size:14px;line-height:1.45;color:#333;padding:5px 0;"><b>{{ titel }}</b> – {{ text }}</td></tr>
+{%- endmacro %}
+
+{% block titel %}YouTube-Videos datenschutzfreundlich teilen{% endblock %}
+{% block lead %}Aus einer YouTube-Adresse wird eine eigene Seite. Deine Schüler:innen sehen zuerst Titel und Startbild von {{ app_name }}; YouTube lädt erst, wenn sie auf „Abspielen“ klicken.{% endblock %}
+
+{% block inhalt %}
+<tr><td style="padding:22px 28px 0;"><img src="{{ bild('dialog') }}" width="544" alt="Der Dialog „YouTube-Video teilen“: Adresse des Videos, darunter der erkannte Titel, Start 0:10 und Ende 0:40 für einen Ausschnitt." style="display:block;width:100%;height:auto;border:1px solid #dde3ea;border-radius:10px;"></td></tr>
+<tr><td style="padding:6px 28px 0;{{ F }}font-size:12px;color:#888;">So sieht das aus (Beispiel mit einem frei lizenzierten Video)</td></tr>
+
+<tr><td style="padding:20px 28px 4px;{{ F }}font-size:18px;font-weight:700;color:#222;">Warum sich das lohnt</td></tr>
+<tr><td style="padding:0 28px 4px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+{{ grund("🔒", "Erst der Klick lädt YouTube", "Bis dahin erfährt Google nichts von deinen Schüler:innen. Wer will, erlaubt es auf dem eigenen Gerät dauerhaft.") }}
+{{ grund("✂️", "Nur den Ausschnitt zeigen", "Start und Ende angeben, etwa 0:10 bis 0:40. Änderst du den Ausschnitt später, bleibt der Link gleich.") }}
+{{ grund("📋", "In Sekunden angelegt", "Adresse kopieren und im Dashboard Strg+V drücken, oder den roten YouTube-Knopf neben „Hochladen“ nehmen.") }}
+</table></td></tr>
+
+{%- if on.youtube_offline %}
+<tr><td style="padding:18px 28px 0;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#fff8e6;border:1px solid #f3d58a;border-radius:12px;"><tr><td style="padding:16px 18px;{{ F }}">
+  <div style="font-size:16px;font-weight:700;color:#222;">📦 Offline vorhalten <span style="font-size:12px;font-weight:700;background:#ffc107;color:#222;border-radius:6px;padding:2px 7px;">Beta</span></div>
+  <div style="font-size:14px;line-height:1.45;color:#444;margin-top:6px;">Darfst du ein Video so nutzen, weil es dein eigenes ist, du die Erlaubnis der Rechteinhaber hast oder es unter einer freien Lizenz steht, holt {{ app_name }} es auf Wunsch einmal herunter. Deine Schüler:innen sehen es dann ohne YouTube und ohne Werbung, auch wenn das Schulnetz YouTube sperrt.</div>
+  <div style="font-size:13px;line-height:1.45;color:#7a5b00;margin-top:6px;">Für die Rechte bist du selbst verantwortlich. Bist du unsicher, lass das Video verlinkt.</div>
+</td></tr></table></td></tr>
+{%- endif %}
+
+<tr><td style="padding:18px 28px 0;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#fdf3f3;border-radius:12px;"><tr><td style="padding:18px 12px 16px;">
+  <div style="{{ F }}font-size:16px;font-weight:700;color:#222;text-align:center;margin-bottom:12px;">In drei Schritten zum Video</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+  {{ schritt(1, "Kopieren", "die Adresse des Videos bei YouTube") }}{{ pfeil() }}
+  {{ schritt(2, "Einfügen", "im Dashboard mit Strg+V oder dem YouTube-Knopf") }}{{ pfeil() }}
+  {{ schritt(3, "Teilen", "den Link wie bei jeder anderen Seite") }}
+  </tr></table>
+</td></tr></table></td></tr>
+
+<tr><td align="center" style="padding:22px 28px 26px;">
+  <a href="{{ url('/dashboard') }}" data-hs="update-cta" style="display:inline-block;background:#dc3545;color:#fff;text-decoration:none;{{ F }}font-size:16px;font-weight:700;padding:13px 26px;border-radius:8px;">YouTube-Video teilen →</a>
+</td></tr>
+
+{%- if on.terms_template %}
+<tr><td style="padding:0 28px;"><div style="border-top:1px solid #eee;"></div></td></tr>
+<tr><td style="padding:16px 28px 4px;{{ F }}font-size:15px;font-weight:700;color:#222;">Außerdem neu</td></tr>
+<tr><td style="padding:0 28px 20px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+{{ neu("📜", "Nutzungsbedingungen ergänzt", "§ 2 sagt jetzt ausdrücklich: Für die Einhaltung aller Rechte an deinen Inhalten bist du verantwortlich, auch bei fremdem Material. Beim nächsten Aufruf stimmst du einmal neu zu.") }}
+</table></td></tr>
+{%- endif %}
+{% endblock %}

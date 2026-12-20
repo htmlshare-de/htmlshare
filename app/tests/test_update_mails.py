@@ -23,6 +23,7 @@ VIDEO = "0.40.0-videos-umwandeln"
 ANSAGE = "0.41.0-updates-mit-ansage"
 VERWALTUNG = "0.42.0-aufgeraeumte-verwaltung"
 SICHERHEIT = "0.43.0-sicherheit-im-hintergrund"
+YOUTUBE = "0.44.0-youtube-teilen"
 API = "/api/v1/admin/maintenance/changelog"
 
 
@@ -354,6 +355,55 @@ def test_sicherheit_template_from_0_43(db, completed_setup, monkeypatch):
     assert "Schul-Share prüft bei jedem Start seine Einstellungen" in html
     assert 'href="https://share.schule.example/dashboard"' in html
     assert "data:image" not in html
+
+def test_youtube_template_only_where_youtube_is_on(db, completed_setup, monkeypatch):
+    """0.44.0: nur mit YouTube-Schalter, Bild als Anhang, Offline-Kasten und
+    Hinweis auf die Nutzungsbedingungen nur, wo sie stimmen."""
+    from app.services import legal, ytfetch
+
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.44.0")
+    assert YOUTUBE not in _ids(db)
+    _set(db, "youtube_enabled", True)
+    assert _ids(db)[0] == YOUTUBE
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.43.0")
+    assert YOUTUBE not in _ids(db)
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.44.0")
+
+    _set(db, "share_host", "share.schule.example")
+    _set(db, "app_name", "Schul-Share")
+    item = next(t for t in update_mails.available(db, None) if t["id"] == YOUTUBE)
+    assert item["betreff"] == "Neu in Schul-Share: YouTube-Videos datenschutzfreundlich teilen"
+    html = update_mails.render(db, YOUTUBE, "x", None, preview=True).html
+    assert "YouTube lädt erst, wenn sie auf „Abspielen“ klicken" in html
+    assert "Nur den Ausschnitt zeigen" in html
+    assert 'href="https://share.schule.example/dashboard"' in html
+    assert "data:image/jpeg" in html  # Vorschau mit eingebettetem Bild
+    assert "Offline vorhalten" not in html  # Offline-Kopie aus
+    # Noch keine Nutzungsbedingungen gespeichert: Vorlage kommt, Hinweis passt.
+    assert "Nutzungsbedingungen ergänzt" in html
+
+    sent = update_mails.render(db, YOUTUBE, "x", None, preview=False)
+    assert [a.cid for a in sent.inline] and "cid:" in sent.html
+
+    # Offline-Kasten nur mit Schalter, Abrufdienst und Umwandlung.
+    _set(db, "youtube_offline_enabled", True)
+    monkeypatch.setattr(video_jobs, "configured", lambda: True)
+    monkeypatch.setattr(ytfetch, "configured", lambda: False)
+    assert "Offline vorhalten" not in update_mails.render(
+        db, YOUTUBE, "x", None, preview=True
+    ).html
+    monkeypatch.setattr(ytfetch, "configured", lambda: True)
+    html = update_mails.render(db, YOUTUBE, "x", None, preview=True).html
+    assert "Offline vorhalten" in html and "Für die Rechte bist du selbst verantwortlich" in html
+
+    # Angepasste Nutzungsbedingungen: kein Versprechen über § 2.
+    _set(db, "terms_text", "Hausordnung der Schule")
+    assert "Nutzungsbedingungen ergänzt" not in update_mails.render(
+        db, YOUTUBE, "x", None, preview=True
+    ).html
+    _set(db, "terms_text", legal.DEFAULT_TERMS_TEXT)
+    assert update_mails.switches(db, None)["terms_template"] is True
+
 
 def test_ansage_template_embeds_image_as_cid(db, completed_setup, monkeypatch):
     monkeypatch.setattr(version_mod, "APP_VERSION", "0.41.0")
