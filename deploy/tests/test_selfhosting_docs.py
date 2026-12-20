@@ -47,7 +47,9 @@ def _known_variables() -> set[str]:
 
 def _error_codes() -> set[str]:
     codes: set[str] = set()
-    for f in (REPO / "app").rglob("*.py"):
+    # App und die mitgelieferten Dienste (ytfetch, transcoder) melden Fehlercodes.
+    files = [f for d in ("app", "ytfetch", "transcoder") for f in (REPO / d).rglob("*.py")]
+    for f in files:
         if "tests" not in f.parts:
             codes |= set(re.findall(r"\"([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\"", _read(f)))
     return codes
