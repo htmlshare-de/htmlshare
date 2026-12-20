@@ -7,8 +7,13 @@ Hier steht, was sich in der Hilfe und in der App geändert hat. Das Neueste steh
 
 ## 20. Dezember 2026
 
+### Lehrkräfte
+
+- **Speicher richtig gezählt.** Lädst du mehrere Dateien gleichzeitig hoch, zählt HTMLShare jede einzelne mit. Ist ein anderer Upload gerade sehr groß, kann es einen Moment dauern; in seltenen Fällen kommt der Hinweis, es gleich noch einmal zu versuchen.
+
 ### Administration
 
+- **Neue Karte „Startprüfung“.** Bei jedem Start prüft HTMLShare die Einstellungen auf dem Server. Fällt dabei etwas auf, etwa ein Platzhalter aus der Beispiel-Datei, steht für Superadmins oben unter Admin → **Updates und Wartung** die Karte **Startprüfung** mit einem Vorschlag. Die App läuft trotzdem weiter ([Updates und Wartung](admin/wartung.md)).
 - **Admin-Menü neu gegliedert.** Das Menü **Admin** ist jetzt ein Aufklappmenü mit fünf Abschnitten: **Personen**, **Gruppe**, **Aufsicht**, **Mitteilungen** und **Instanz**. Abschnitte, in denen du nichts siehst, fehlen ([Hilfe für die Administration](admin/index.md)).
 - **Neue Startseite „Übersicht“.** Unter Admin → **Übersicht** zeigt je Abschnitt eine Kachel, was gerade ansteht: aktive und bald ablaufende Konten, offene Meldungen, Traffic, erreichte Zugriffsgrenzen, Banner, Version und neue Updates. Warnungen sind hervorgehoben. Admins einer Gruppe sehen die Zahlen ihrer Gruppe.
 - **Einstellungen mit Reitern.** Die Seiten „Einstellungen“ und „System“ sind jetzt eine Seite mit sieben Reitern. Karten, die nur Superadmins ändern, tragen das Abzeichen **nur Superadmin**; Admins sehen sie nicht. Die Adresse merkt sich den Reiter ([Konfiguration](admin/konfiguration.md)).
