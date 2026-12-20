@@ -140,6 +140,8 @@ BODIES = {
     "PUT /api/v1/admin/groups/{group_id}/iserv": lambda w: {"json": {"listed_on_login": True}},
     "PUT /api/v1/admin/groups/{group_id}/settings": lambda w: {"json": {"values": {}}},
     "DELETE /api/v1/folders/{fid}": lambda w: {"json": {}},
+    # Die Seite in A ist HTML: Die Kontrolle endet mit 409 KIND_MISMATCH, also am Objekt.
+    "PUT /api/v1/youtube/{page_id}": lambda w: {"json": {"start": 5}},
 }
 
 # Vorbereitung durch die Besitzerin, damit der Fall etwas beweist

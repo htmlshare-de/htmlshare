@@ -399,4 +399,4 @@ def test_tile_menu_hides_versions_and_github_for_videos(client, completed_setup)
     html = client.get("/").text
     for marker in ('data-hs="menu-versions"', 'data-hs="menu-github"'):
         line = next(ln for ln in html.splitlines() if marker in ln)
-        assert """x-show="p.kind !== 'video'\"""" in line, marker
+        assert """x-show="p.kind !== 'video' && p.kind !== 'youtube'\"""" in line, marker
