@@ -2,7 +2,9 @@
 #
 # 1. Tag und CHANGELOG prüfen
 # 2. Tests (ci.yml)
-# 3. Images bauen → ghcr.io/<owner>/<repo>[-renderer]:<tag>
+# 3. Images bauen → ghcr.io/<owner>/<repo>[-renderer|-transcoder|-ytfetch]:<tag>
+#    (ytfetch bei einer Version ohne -rc auch :api1, das rollende Image;
+#    wöchentlich neu gebaut von ytfetch-weekly.yml)
 # 4. GitHub-Release anlegen (Vorabversion bei -rcN), Text aus dem CHANGELOG
 #
 # Tags sind seit 0.14.0 nicht mehr signiert. Wer einen Tag v* anlegen darf,
@@ -95,6 +97,19 @@ jobs:
           context: ./transcoder
           push: true
           tags: ghcr.io/${{ github.repository }}-transcoder:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.check.outputs.version }}
+      - name: Abrufdienst YouTube
+        uses: docker/build-push-action@v6
+        with:
+          context: ./ytfetch
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}-ytfetch:${{ github.ref_name }}
+            ${{ needs.check.outputs.prerelease == 'false' && format('ghcr.io/{0}-ytfetch:api1', github.repository) || '' }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.licenses=AGPL-3.0-or-later

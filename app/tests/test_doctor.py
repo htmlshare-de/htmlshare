@@ -188,3 +188,13 @@ def test_env_from_stdin(tmp_path):
     )
     assert r.returncode == 1, r.stderr
     assert b"ENCRYPTION_KEY" in r.stdout and b"zzzz" not in r.stdout
+
+
+def test_ytfetch_profile_needs_token(tmp_path):
+    text = CLEAN + "COMPOSE_PROFILES=youtube-offline\nYTFETCH_TOKEN=\n"
+    assert (doctor.WARNUNG, "YTFETCH_TOKEN") in _keys(doctor.check_file(_env(tmp_path, text)))
+    text = CLEAN + "COMPOSE_PROFILES=youtube-offline\nYTFETCH_TOKEN=c0ffee\n"
+    assert (doctor.WARNUNG, "YTFETCH_TOKEN") not in _keys(doctor.check_file(_env(tmp_path, text)))
+    # Ohne Profil ist ein leeres Token in Ordnung.
+    text = CLEAN + "YTFETCH_TOKEN=\n"
+    assert (doctor.WARNUNG, "YTFETCH_TOKEN") not in _keys(doctor.check_file(_env(tmp_path, text)))

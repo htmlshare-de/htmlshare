@@ -10,7 +10,7 @@
 #   - /etc/htmlshare-updater/<instanz>.conf (nur neu)
 #   - /var/lib/htmlshare-updater/<instanz>/{queue,requests,logs}, /var/backups/htmlshare/<instanz>
 #   - /usr/local/bin/htmlshare-updater, /usr/local/lib/htmlshare-updater/*
-#   - systemd-Units (Path, Refresh-Timer; Auto-Timer nur mit --auto)
+#   - systemd-Units (Path, Refresh-Timer, ytfetch-Timer; Auto-Timer nur mit --auto)
 #   - Besitz des Checkouts → htmlupd; Deploy-Key → ~htmlupd/.ssh
 #   - .env: HTMLSHARE_INSTANCE, UPDATE_QUEUE_HOST_DIR
 # Danach muss die App einmal neu starten (Bind-Mount): sudo -u htmlupd sh scripts/deploy.sh --rebuild
@@ -130,13 +130,15 @@ env_set UPDATE_QUEUE_HOST_DIR "$QUEUE_DIR"
 for u in "$SRC"/systemd/*; do
     install -m 0644 "$u" /etc/systemd/system/
 done
-for unit in htmlshare-updater@ htmlshare-updater-refresh@ htmlshare-updater-auto@; do
+for unit in htmlshare-updater@ htmlshare-updater-refresh@ htmlshare-updater-auto@ htmlshare-updater-ytfetch@; do
     d=/etc/systemd/system/$unit$INSTANCE.service.d
     install -d -m 0755 "$d"
     printf '[Service]\nReadWritePaths=%s\n' "$STACK_DIR" > "$d/stack.conf"
 done
 systemctl daemon-reload
 systemctl enable --now "htmlshare-updater@$INSTANCE.path" "htmlshare-updater-refresh@$INSTANCE.timer" >/dev/null
+# Läuft immer; ohne Profil youtube-offline tut er nichts.
+systemctl enable --now "htmlshare-updater-ytfetch@$INSTANCE.timer" >/dev/null
 if [ "$(. "$CONF"; echo "${AUTO_UPDATE:-0}")" = 1 ]; then
     systemctl enable --now "htmlshare-updater-auto@$INSTANCE.timer" >/dev/null
 else

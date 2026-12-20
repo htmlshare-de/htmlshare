@@ -79,7 +79,8 @@ BACKUP_DIR=/var/backups/htmlshare/$INSTANCE
 KEEP_BACKUPS=10
 PULL_IMAGES=0
 # Fertige Images (mit PULL_IMAGES=1): <IMAGE_BASE>:<tag>, <IMAGE_BASE>-renderer:<tag>
-# und <IMAGE_BASE>-transcoder:<tag>.
+# und <IMAGE_BASE>-transcoder:<tag>; mit Profil youtube-offline dazu
+# <IMAGE_BASE>-ytfetch:api1 (rollend, docs/adr/0014).
 IMAGE_BASE=ghcr.io/htmlshare-de/htmlshare
 HEALTH_TIMEOUT=180
 # shellcheck disable=SC1090
@@ -201,13 +202,21 @@ start_stack() {
         HTMLSHARE_APP_IMAGE=$IMAGE_BASE
         HTMLSHARE_RENDERER_IMAGE=$IMAGE_BASE-renderer
         HTMLSHARE_TRANSCODER_IMAGE=$IMAGE_BASE-transcoder
-        export HTMLSHARE_APP_IMAGE HTMLSHARE_RENDERER_IMAGE HTMLSHARE_TRANSCODER_IMAGE
-        if docker compose pull --quiet app renderer transcoder; then
+        HTMLSHARE_YTFETCH_IMAGE=$IMAGE_BASE-ytfetch
+        export HTMLSHARE_APP_IMAGE HTMLSHARE_RENDERER_IMAGE HTMLSHARE_TRANSCODER_IMAGE HTMLSHARE_YTFETCH_IMAGE
+        services="app renderer transcoder"
+        # ytfetch nur, wenn sein Profil an ist: Ein ausdrücklich genannter
+        # Dienst würde sonst trotz Profil mitgezogen.
+        if docker compose config --services 2>/dev/null | grep -qx ytfetch; then
+            services="$services ytfetch"
+        fi
+        # shellcheck disable=SC2086
+        if docker compose pull --quiet $services; then
             docker compose up -d --no-build
             return
         fi
         log "Images unter $IMAGE_BASE nicht erreichbar — baue lokal aus dem Tag"
-        unset HTMLSHARE_APP_IMAGE HTMLSHARE_RENDERER_IMAGE HTMLSHARE_TRANSCODER_IMAGE
+        unset HTMLSHARE_APP_IMAGE HTMLSHARE_RENDERER_IMAGE HTMLSHARE_TRANSCODER_IMAGE HTMLSHARE_YTFETCH_IMAGE
     fi
     docker compose up -d --build
 }

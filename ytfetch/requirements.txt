@@ -1,0 +1,9 @@
+fastapi==0.143.0
+uvicorn==0.54.0
+httpx==0.28.1
+# Bringt das passende yt-dlp-ejs mit. Der Wochenbau ersetzt die Version über
+# das Build-Argument YTDLP_VERSION (Dockerfile), ohne diese Datei zu ändern.
+yt-dlp[default]==2026.12.12
+
+# --- Tests ---
+pytest==8.3.3
