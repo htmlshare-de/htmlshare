@@ -54,6 +54,8 @@ class Settings(BaseSettings):
 
     # Logging
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    # json im Betrieb (docker-compose.yml), text in Entwicklung und Tests.
+    log_format: Literal["json", "text"] = "text"
 
 
 @lru_cache

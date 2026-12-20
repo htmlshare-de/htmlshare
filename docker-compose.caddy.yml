@@ -34,6 +34,11 @@ services:
 
   caddy:
     image: caddy:2.11.9-alpine
+    logging:  # wie x-logging in docker-compose.yml
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     container_name: ${COMPOSE_PROJECT_NAME}-caddy
     restart: unless-stopped
     depends_on:

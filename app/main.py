@@ -49,6 +49,7 @@ class CacheAwareStaticFiles(StaticFiles):
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("font/woff2", ".woff2")
 
+from . import logging_setup
 from .config import get_settings
 from .services.usage import UsageMiddleware
 from .middleware import (
@@ -105,7 +106,7 @@ from .routers import (
 )
 
 settings = get_settings()
-logging.basicConfig(level=settings.log_level)
+logging_setup.configure(settings.log_level, settings.log_format)
 
 
 # --- Scheduler -----------------------------------------------------------
