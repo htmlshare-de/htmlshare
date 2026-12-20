@@ -181,6 +181,9 @@ ROUTES: dict[str, str] = {
     "POST /api/v1/youtube/preview": OWN,
     "POST /api/v1/youtube": OWN,
     "PUT /api/v1/youtube/{page_id}": OWN,
+    # Offline-Kopie (ADR 0014): nur am eigenen Video
+    "POST /api/v1/youtube/{page_id}/offline": OWN,
+    "DELETE /api/v1/youtube/{page_id}/offline": OWN,
 
     # Sicherungen (routers/backups.py, backup_links.py)
     "GET /api/v1/me/backups": OWN,

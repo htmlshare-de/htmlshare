@@ -11,14 +11,21 @@
   <p>Hallo {{ first_name or "zusammen" }},</p>
 
   <p>
+    {% if youtube %}
+    „{{ title }}“ ließ sich in {{ app_name }} nicht offline vorhalten. Das Video bleibt verlinkt;
+    deine Schüler:innen sehen es weiter über YouTube.
+    {% else %}
     dein Video „{{ title }}“ konnte in {{ app_name }} nicht umgewandelt werden.
+    {% endif %}
   </p>
   {% if error %}
   <p style="background: #f8d7da; border: 1px solid #f1aeb5; padding: 0.75em; border-radius: 4px;">{{ error }}</p>
   {% endif %}
 
   <p>
-    {% if can_retry %}
+    {% if youtube %}
+    Du kannst es später in der Ablage noch einmal versuchen (Menü am Video: „Offline vorhalten“).
+    {% elif can_retry %}
     Das Original liegt noch {{ keep_hours }}&nbsp;Stunden auf dem Server. In der Ablage kannst du
     es mit einer anderen Größe noch einmal versuchen.
     {% else %}
@@ -33,7 +40,7 @@
 
   <hr style="border: none; border-top: 1px solid #eee; margin: 2em 0 1em;">
   <p style="color: #888; font-size: 0.85em;">
-    Diese Mail kam, weil du beim Hochladen „Per Mail Bescheid geben“ angekreuzt hast.
+    Diese Mail kam, weil du „Per Mail Bescheid geben“ angekreuzt hast.
   </p>
 </body>
 </html>

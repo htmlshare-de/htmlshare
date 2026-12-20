@@ -126,6 +126,11 @@ SPECS: dict[str, Spec] = {
         "youtube", "YouTube-Videos teilen", BOOL,
         hint="Abspielseite mit Zwei-Klick: Bis zum Klick geht nichts an YouTube.",
     ),
+    "youtube_offline_enabled": Spec(
+        "youtube", "YouTube-Videos offline vorhalten", BOOL,
+        hint="Der Server lädt ein Video nach Bestätigung der Rechte herunter. "
+             "Wirkt nur, wenn YouTube-Videos an sind und der Dienst ytfetch läuft.",
+    ),
     # --- Linksammlung -----------------------------------------------------
     "links_enabled": Spec("links", "Linksammlung erlauben", BOOL),
     "links_max_per_account": Spec("links", "Links je Konto", INT, 10, 5000),
@@ -231,6 +236,9 @@ INSTANCE_ONLY = frozenset(
         # Gruppe gibt es nur den Schalter video_convert_enabled (SPECS).
         "video_convert_max_input_mb", "video_convert_max_minutes", "video_convert_parallel",
         "video_convert_threads", "video_convert_work_max_mb",
+        # Offline-Kopie von YouTube: Grenzen gehören der Instanz; je Gruppe
+        # gibt es nur den Schalter youtube_offline_enabled (SPECS).
+        "youtube_max_source_minutes", "youtube_max_download_mb",
         # Ausnahmeliste interner IServer (services/safe_fetch.py)
         "iserv_internal_hosts",
         # Fristen der Einladungs- und Rücksetz-Links

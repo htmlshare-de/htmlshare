@@ -2,13 +2,15 @@
 
 Hallo {{ first_name or "zusammen" }},
 
-dein Video „{{ title }}“ ist in {{ app_name }} fertig umgewandelt ({{ size }}).
-Es liegt jetzt in deiner Ablage; den Einbettcode findest du dort am Video.
+{% if youtube %}die Offline-Kopie von „{{ title }}“ ist in {{ app_name }} fertig ({{ size }}).
+Deine Schüler:innen sehen das Video jetzt von diesem Server, ohne YouTube.
+Der Link bleibt derselbe.{% else %}dein Video „{{ title }}“ ist in {{ app_name }} fertig umgewandelt ({{ size }}).
+Es liegt jetzt in deiner Ablage; den Einbettcode findest du dort am Video.{% endif %}
 
 Zur Ablage (nach der Anmeldung):
 {{ dashboard_url }}
 
 ---
-Diese Mail kam, weil du beim Hochladen „Per Mail Bescheid geben“ angekreuzt hast.
-Die Originaldatei wurde nach der Umwandlung gelöscht.
+Diese Mail kam, weil du „Per Mail Bescheid geben“ angekreuzt hast.
+{% if not youtube %}Die Originaldatei wurde nach der Umwandlung gelöscht.{% endif %}
 {% endautoescape %}

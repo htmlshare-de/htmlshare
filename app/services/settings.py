@@ -116,6 +116,11 @@ DEFAULTS: dict[str, Any] = {
     # YouTube-Seiten (services/youtube.py): Abspielseite mit Zwei-Klick.
     # Aus, bis ein Superadmin es einschaltet; je Gruppe abweichend.
     "youtube_enabled": False,
+    # Offline-Kopie (ADR 0014): Server lädt das Video nach Bestätigung der
+    # Rechte. Aus, bis ein Superadmin es einschaltet; je Gruppe abweichend.
+    "youtube_offline_enabled": False,
+    "youtube_max_source_minutes": 60,
+    "youtube_max_download_mb": 1500,
     # Datenschutz-Check nach jedem Upload (services/privacy_check.py). An:
     # Er ruft nichts ab, speichert nichts Personenbezogenes und blockiert
     # nichts. Zusatz-Hosts gelten wie share_host/pages_host als eigen

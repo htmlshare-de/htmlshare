@@ -2,6 +2,8 @@
 
 Ablauf eines Auftrags (``VideoJob.status``):
 
+``fetching`` → nur Offline-Kopie von YouTube (``origin='youtube'``, ADR 0014):
+               der Dienst ytfetch holt das Video nach ``IN_DIR/<uuid>.orig``
 ``uploaded`` → Original liegt in ``IN_DIR/<uuid>.orig``, noch nicht geprüft
 ``probed``   → Länge, Größe, Codecs bekannt; wartet auf die Wahl der Größe
 ``queued``   → wartet in der Schlange auf den Umwandlungsdienst
@@ -51,7 +53,7 @@ IN_DIR = WORK_DIR / "in"
 OUT_DIR = WORK_DIR / "out"
 
 EXTENSIONS = (".mov", ".mp4", ".m4v")
-OPEN_STATUSES = ("uploaded", "probed", "queued", "running")
+OPEN_STATUSES = ("fetching", "uploaded", "probed", "queued", "running")
 FINAL_STATUSES = ("done", "failed", "cancelled")
 SOURCES = ("web", "api", "mcp")
 # „Pfeil“ der Herkunft auf die Quelle der Seitenversion (page_versions.source).
@@ -106,6 +108,9 @@ FPS_MAX = 30
 # --- Meldungen ---------------------------------------------------------------
 MSG_STUCK = "Die Umwandlung ist mehrmals abgebrochen. Bitte versuche es später noch einmal."
 MSG_SWITCHED_OFF = "Die Umwandlung wurde inzwischen abgeschaltet."
+MSG_OFFLINE_OFF = "Offline vorhalten wurde inzwischen abgeschaltet. Das Video bleibt verlinkt."
+MSG_FETCH_STUCK = "Der Abruf von YouTube ist mehrmals abgebrochen. Bitte versuche es später noch einmal."
+MSG_FETCH_TIMEOUT = "Der Abrufdienst für YouTube hat den Auftrag nicht angenommen. Das Video bleibt verlinkt."
 MSG_PAGE_GONE = "Das Video, das ersetzt werden sollte, gibt es nicht mehr."
 MSG_TOO_LARGE = "Das umgewandelte Video ist größer als erlaubt. Bitte wähle eine kleinere Größe."
 MSG_OUTPUT = "Die Umwandlung hat keine gültige Datei ergeben."
@@ -465,13 +470,25 @@ def _open_job(db: Session, user_id: int) -> VideoJob | None:
 
 
 def originals_bytes(db: Session) -> int:
-    """Summe der Originale, die noch im Arbeits-Volume liegen."""
-    return int(db.execute(
+    """Summe der Originale, die noch im Arbeits-Volume liegen.
+
+    Ein laufender Abruf von YouTube zählt mit der Grenze für Downloads: Wie
+    groß er wird, weiß erst ytfetch.
+    """
+    stored = int(db.execute(
         select(func.coalesce(func.sum(VideoJob.original_bytes), 0)).where(
             VideoJob.original_deleted_at.is_(None),
-            VideoJob.status.notin_(("done", "cancelled")),
+            VideoJob.status.notin_(("done", "cancelled", "fetching")),
         )
     ).scalar_one())
+    fetching = int(db.execute(
+        select(func.count()).select_from(VideoJob).where(VideoJob.status == "fetching")
+    ).scalar_one())
+    if not fetching:
+        return stored
+    from . import youtube
+
+    return stored + fetching * youtube.max_download_bytes(db)
 
 
 def disk_free_bytes() -> int:
@@ -525,7 +542,7 @@ async def receive_upload(
     if folder_id is not None:
         pages_service.verify_folder(db, folder_id, user.id)
     if page_id is not None:
-        _own_video_page(db, user, page_id)
+        _target_page(db, user, page_id, video.KIND)
     from . import throttle
 
     throttle.hit_budget(db, "budget_uploads", user)
@@ -599,15 +616,52 @@ async def receive_upload(
     return job
 
 
-def _own_video_page(db: Session, user: User, page_id: int) -> Page:
+def _target_kind(job: VideoJob) -> str:
+    """Art der Seite, die das Ergebnis bekommt: Video oder YouTube (Offline-Kopie)."""
+    return "youtube" if job.origin == "youtube" else video.KIND
+
+
+def _target_page(db: Session, user: User, page_id: int, kind: str) -> Page:
     page = db.get(Page, page_id)
     if page is None or page.user_id != user.id or page.deleted_at is not None:
         raise AppError(404, "NOT_FOUND", "Seite nicht gefunden.", field="page_id")
-    if page.kind != video.KIND:
+    if page.kind != kind:
         raise AppError(409, "KIND_MISMATCH",
-                       "Nur ein Video kann eine neue Version aus einer Umwandlung bekommen.",
+                       "Nur ein Video kann eine neue Version aus einer Umwandlung bekommen."
+                       if kind == video.KIND else "Diese Seite ist kein YouTube-Video.",
                        field="page_id")
     return page
+
+
+def _own_video_page(db: Session, user: User, page_id: int) -> Page:
+    return _target_page(db, user, page_id, video.KIND)
+
+
+def _require_may_run(db: Session, user: User, job: VideoJob) -> None:
+    """Upload: Umwandlung erlaubt. Offline-Kopie: Offline vorhalten erlaubt (ADR 0014)."""
+    if job.origin != "youtube":
+        require_allowed(db, user)
+        return
+    from . import youtube
+
+    problem = youtube.offline_check(db, user, clip=bool(job.clip_start_s or job.clip_end_s))
+    if problem is not None:
+        raise youtube._offline_error(*problem)
+
+
+def _clip_probe(job: VideoJob, info: dict) -> dict:
+    """Offline-Kopie mit Ausschnitt: Länge im Ergebnis = Länge des Ausschnitts.
+
+    Damit rechnen Größenwahl, Grenze der Länge und Fortschritt mit dem
+    Teil, der wirklich umgewandelt wird. Die ganze Länge bleibt in
+    ``source_duration_s``.
+    """
+    if job.origin != "youtube":
+        return info
+    full = float(info.get("duration_s") or 0)
+    start = float(job.clip_start_s or 0)
+    end = min(float(job.clip_end_s), full) if job.clip_end_s else full
+    return {**info, "duration_s": round(max(0.0, end - start), 3), "source_duration_s": full}
 
 
 def _set_failed(db: Session, job: VideoJob, code: str, message: str, *, keep_original: bool) -> None:
@@ -654,12 +708,20 @@ def probe_job(db: Session, job: VideoJob) -> None:
         _set_failed(db, job, "INPUT_MISSING", MSG_OUTPUT, keep_original=False)
         db.commit()
         return
+    info = _clip_probe(job, info)
     job.probe = info
     job.probed_at = _now()
+    if float(info.get("duration_s") or 0) <= 0:
+        _set_failed(db, job, "START_AFTER_END",
+                    "Der Ausschnitt beginnt hinter dem Ende des Videos.", keep_original=False)
+        db.commit()
+        return
     if float(info.get("duration_s") or 0) > max_seconds(db) + 0.5:
         minutes = max_seconds(db) // 60
         _set_failed(db, job, "VIDEO_TOO_LONG",
-                    f"Das Video ist länger als {minutes} Minuten. Bitte kürze es vorher.",
+                    f"Das Video ist länger als {minutes} Minuten. Bitte kürze es vorher."
+                    if job.origin != "youtube" else
+                    f"Der Ausschnitt ist länger als {minutes} Minuten. Wähle einen kürzeren.",
                     keep_original=False)
         db.commit()
         return
@@ -691,7 +753,7 @@ def start(
     request=None,
 ) -> VideoJob:
     """Wahl aus dem Dialog: ``probed → queued``."""
-    require_allowed(db, user)
+    _require_may_run(db, user, job)
     if job.user_id != user.id:
         raise AppError(404, "NOT_FOUND", "Auftrag nicht gefunden.")
     if job.status != "probed":
@@ -699,9 +761,12 @@ def start(
     if folder_id is not None:
         pages_service.verify_folder(db, folder_id, user.id)
     if page_id is not None:
-        _own_video_page(db, user, page_id)
+        _target_page(db, user, page_id, _target_kind(job))
     chosen, mb = resolve_target(db, user, job, preset=preset, target_mb=target_mb)
     params = plan_params(job.probe or {}, mb)
+    if job.origin == "youtube":
+        # Lizenz und ganze Länge aus dem Abruf (``youtube.start_offline``).
+        params.update({k: (job.params or {}).get(k) for k in ("license", "source_duration_s")})
     job.preset, job.target_mb, job.params = chosen, mb, params
     if title is not None and title.strip():
         job.title = title.strip()[:200]
@@ -732,6 +797,8 @@ def cancel(db: Session, user: User, job: VideoJob, *, request=None) -> VideoJob:
             _call("DELETE", f"/jobs/{job.uuid}")
         except (TranscoderUnavailable, TranscoderRejected):
             log.warning("Abbrechen beim Dienst gescheitert (%s); Takt räumt auf", job.uuid)
+    if job.status == "fetching":
+        _forget_fetch(job)
     job.status = "cancelled"
     job.finished_at = _now()
     job.eta_s = None
@@ -746,7 +813,7 @@ def cancel(db: Session, user: User, job: VideoJob, *, request=None) -> VideoJob:
 def retry(db: Session, user: User, job: VideoJob, *, preset: str | None = None,
           target_mb: int | None = None, request=None) -> VideoJob:
     """Aus ``failed`` mit neuer Größe zurück in die Schlange, solange das Original da ist."""
-    require_allowed(db, user)
+    _require_may_run(db, user, job)
     if job.user_id != user.id:
         raise AppError(404, "NOT_FOUND", "Auftrag nicht gefunden.")
     if job.status != "failed" or job.probe is None:
@@ -823,6 +890,9 @@ def disturbed(job: VideoJob) -> bool:
     ref = job.progress_at or job.started_at or job.created_at
     if job.status == "uploaded":
         ref = job.created_at
+    elif job.status == "fetching":
+        if job.progress_at is None:
+            ref = job.created_at
     elif job.status != "running":
         return False
     return ref is not None and _now() - ref > DISTURBED_AFTER
@@ -834,6 +904,7 @@ def view(db: Session, job: VideoJob, *, with_suggestions: bool = False) -> dict:
         "id": str(job.uuid),
         "status": job.status,
         "source": job.source,
+        "origin": job.origin,
         "title": job.title,
         "original_name": job.original_name,
         "original_bytes": job.original_bytes,
@@ -883,7 +954,19 @@ def _finish(db: Session, job: VideoJob, size: int | None) -> None:
     limit = int(video.max_upload_bytes(db) * SIZE_TOLERANCE)
     source = _VERSION_SOURCE[job.source]
     try:
-        if job.wants_version:
+        if job.origin == "youtube":
+            from . import youtube
+
+            if job.target_page_id is None:
+                raise AppError(404, "VIDEO_PAGE_GONE", MSG_PAGE_GONE)
+            page = _target_page(db, user, job.target_page_id, "youtube")
+            storage.check_quota(
+                db, user.id, storage.effective_quota_mb(db, user),
+                max(0, result.stat().st_size - (page.storage_bytes or 0)), budget=False,
+            )
+            youtube.write_offline_version(db, page, job, result, limit_bytes=limit, source=source)
+            action = "page.version.uploaded"
+        elif job.wants_version:
             if job.target_page_id is None:
                 raise AppError(404, "VIDEO_PAGE_GONE", MSG_PAGE_GONE)
             page = _own_video_page(db, user, job.target_page_id)
@@ -933,7 +1016,7 @@ def _finish(db: Session, job: VideoJob, size: int | None) -> None:
     _remove_original(job)
     audit.write(db, action=action, actor_user_id=user.id, target_type="page", target_id=page.id,
                 group_id=user.group_id,
-                payload={"kind": video.KIND, "via": "video_job", "job": str(job.uuid)})
+                payload={"kind": page.kind, "via": "video_job", "job": str(job.uuid)})
     audit.write(db, action="video_job.done", actor_user_id=user.id, target_type="video_job",
                 target_id=job.id, group_id=user.group_id,
                 payload={"page_id": page.id, "bytes": page.storage_bytes,
@@ -977,6 +1060,122 @@ def _poll_running(db: Session, job: VideoJob) -> None:
     _forget(job)
 
 
+# --- Abruf von YouTube (ADR 0014) ---------------------------------------------------
+
+def _fetch_attempts(job: VideoJob) -> int:
+    return int((job.params or {}).get("fetch_attempts") or 0)
+
+
+def _forget_fetch(job: VideoJob) -> None:
+    from . import ytfetch
+
+    try:
+        ytfetch.call("DELETE", f"/jobs/{job.uuid}")
+    except (ytfetch.Unavailable, ytfetch.Rejected):
+        pass
+
+
+def _fetch_failed(db: Session, job: VideoJob, code: str, message: str) -> None:
+    _set_failed(db, job, code, message, keep_original=False)
+    _forget_fetch(job)
+
+
+def _start_fetching(db: Session) -> int:
+    """Wartende Abrufe an ytfetch geben (``progress_at`` leer = noch nicht gestartet)."""
+    from . import youtube, ytfetch
+
+    started = 0
+    for job_id in db.execute(
+        select(VideoJob.id).where(VideoJob.status == "fetching", VideoJob.progress_at.is_(None))
+        .order_by(VideoJob.created_at.asc(), VideoJob.id.asc()).limit(5)
+    ).scalars().all():
+        job = db.execute(
+            select(VideoJob).where(VideoJob.id == job_id).with_for_update(skip_locked=True)
+        ).scalar_one_or_none()
+        if job is None or job.status != "fetching" or job.progress_at is not None:
+            db.commit()
+            continue
+        if not _user_may_convert(db, job):
+            _fetch_failed(db, job, "YOUTUBE_OFFLINE_DISABLED", MSG_OFFLINE_OFF)
+            db.commit()
+            continue
+        if _fetch_attempts(job) >= MAX_ATTEMPTS:
+            _fetch_failed(db, job, "YOUTUBE_FETCH_STUCK", MSG_FETCH_STUCK)
+            db.commit()
+            continue
+        payload = {
+            "job": str(job.uuid), "video_id": job.youtube_id,
+            "max_height": youtube.FETCH_HEIGHTS.get(job.preset or "mittel", 720),
+            "max_bytes": youtube.max_download_bytes(db),
+            "max_seconds": youtube.max_source_seconds(db),
+        }
+        try:
+            ytfetch.call("POST", "/jobs", payload, timeout=ytfetch.INFO_TIMEOUT)
+        except ytfetch.Unavailable:
+            db.rollback()
+            break
+        except ytfetch.Rejected as exc:
+            if exc.code == "BUSY":
+                db.rollback()
+                break
+            if exc.code != "JOB_RUNNING":  # läuft schon (nach Neustart der App) — weiter abfragen
+                _fetch_failed(db, job, exc.code, exc.message)
+                db.commit()
+                continue
+        job.params = {**(job.params or {}), "fetch_attempts": _fetch_attempts(job) + 1}
+        job.progress, job.progress_at = 0, _now()
+        if _fetch_attempts(job) == 1:
+            audit.write(db, action="video_job.fetch_started", actor_user_id=job.user_id,
+                        target_type="video_job", target_id=job.id, group_id=job.group_id,
+                        payload={"video_id": job.youtube_id})
+        db.commit()
+        started += 1
+    return started
+
+
+def _poll_fetching(db: Session, job: VideoJob) -> None:
+    """Fortschritt des Abrufs; fertig → ``uploaded`` (dann prüft der Takt wie bei Uploads)."""
+    from . import ytfetch
+
+    try:
+        state = ytfetch.call("GET", f"/jobs/{job.uuid}")
+    except ytfetch.Unavailable:
+        return
+    except ytfetch.Rejected as exc:
+        log.warning("ytfetch lehnt Statusabfrage ab (%s): %s", job.uuid, exc.code)
+        return
+    now = _now()
+    if state is None:
+        # Dienst neu gestartet: von vorn (``_start_fetching`` zählt die Versuche).
+        job.progress, job.progress_at = 0, None
+        return
+    if state.get("state") == "running":
+        total = int(state.get("total_bytes") or 0)
+        done = int(state.get("bytes") or 0)
+        progress = int(min(99, done / total * 100)) if total > 0 else 0
+        if progress != job.progress or now - (job.progress_at or now) >= PROGRESS_WRITE_EVERY:
+            job.progress, job.progress_at = progress, now
+        return
+    if state.get("state") == "done":
+        size = int(state.get("size") or 0)
+        if not in_path(job).is_file() or size <= 0:
+            _fetch_failed(db, job, "INPUT_MISSING", MSG_OUTPUT)
+            return
+        job.original_bytes = in_path(job).stat().st_size
+        job.status, job.progress, job.progress_at, job.eta_s = "uploaded", 0, None, None
+        from . import usage
+
+        usage.add("bytes_in", job.original_bytes, user_id=job.user_id)
+        audit.write(db, action="video_job.fetched", actor_user_id=job.user_id,
+                    target_type="video_job", target_id=job.id, group_id=job.group_id,
+                    payload={"bytes": job.original_bytes})
+        _forget_fetch(job)
+        return
+    err = state.get("error") or {}
+    _fetch_failed(db, job, str(err.get("code") or "FETCH_FAILED"),
+                  str(err.get("message") or "Das Video ließ sich nicht von YouTube holen."))
+
+
 def _forget(job: VideoJob) -> None:
     try:
         _call("DELETE", f"/jobs/{job.uuid}")
@@ -986,7 +1185,13 @@ def _forget(job: VideoJob) -> None:
 
 def _user_may_convert(db: Session, job: VideoJob) -> bool:
     user = db.get(User, job.user_id)
-    return user is not None and user.deleted_at is None and allowed(db, user)
+    if user is None or user.deleted_at is not None:
+        return False
+    if job.origin == "youtube":
+        from . import youtube
+
+        return youtube.offline_check(db, user, clip=bool(job.clip_start_s or job.clip_end_s)) is None
+    return allowed(db, user)
 
 
 def _start_queued(db: Session) -> int:
@@ -1004,7 +1209,10 @@ def _start_queued(db: Session) -> int:
         if job is None:
             break
         if not _user_may_convert(db, job):
-            _set_failed(db, job, "VIDEO_CONVERT_DISABLED", MSG_SWITCHED_OFF, keep_original=False)
+            _set_failed(db, job, "YOUTUBE_OFFLINE_DISABLED" if job.origin == "youtube"
+                        else "VIDEO_CONVERT_DISABLED",
+                        MSG_OFFLINE_OFF if job.origin == "youtube" else MSG_SWITCHED_OFF,
+                        keep_original=False)
             db.commit()
             continue
         if job.wants_version and job.target_page_id is None:
@@ -1018,6 +1226,12 @@ def _start_queued(db: Session) -> int:
             "fps_max": params.get("fps_max", FPS_MAX), "threads": threads(db),
             "max_seconds": max_seconds(db),
         }
+        if job.origin == "youtube":
+            # Ausschnitt: ab ``start_s`` so lang wie der Ausschnitt (ADR 0014).
+            clip = float((job.probe or {}).get("duration_s") or 0)
+            payload["max_seconds"] = max(1, min(max_seconds(db), int(-(-clip // 1))))
+            if job.clip_start_s:
+                payload["start_s"] = int(job.clip_start_s)
         try:
             _call("POST", "/jobs", payload)
         except TranscoderUnavailable:
@@ -1059,6 +1273,14 @@ def _housekeeping(db: Session) -> None:
         job.status, job.finished_at = "cancelled", now
         job.error_code, job.error = "VIDEO_CHOICE_TIMEOUT", "Es wurde keine Größe gewählt."
         _remove_original(job)
+    # Abrufe, die ytfetch nie angenommen hat (Dienst lange weg).
+    for job in db.execute(
+        select(VideoJob).where(
+            VideoJob.status == "fetching", VideoJob.progress_at.is_(None),
+            VideoJob.created_at < now - CHOICE_WAIT,
+        )
+    ).scalars().all():
+        _set_failed(db, job, "YOUTUBE_FETCH_TIMEOUT", MSG_FETCH_TIMEOUT, keep_original=False)
     for job in db.execute(
         select(VideoJob).where(
             VideoJob.status == "failed", VideoJob.original_deleted_at.is_(None),
@@ -1078,10 +1300,23 @@ def _housekeeping(db: Session) -> None:
         select(VideoJob.uuid).where(VideoJob.status == "running")
     ).scalars()}
     cutoff = time.time() - 3600
+    work = IN_DIR / ".ytfetch"
+    if work.is_dir():
+        fetching = {str(u) for u in db.execute(
+            select(VideoJob.uuid).where(VideoJob.status == "fetching")
+        ).scalars()}
+        for item in work.iterdir():
+            try:
+                if item.name not in fetching and item.stat().st_mtime < cutoff:
+                    shutil.rmtree(item, ignore_errors=True)
+            except OSError:
+                continue
     for folder, suffix, keep in ((IN_DIR, ".orig", needed), (OUT_DIR, ".mp4", running)):
         if not folder.is_dir():
             continue
         for item in folder.iterdir():
+            if not item.is_file():
+                continue
             name = item.name.split(".", 1)[0]
             try:
                 if name not in keep and item.stat().st_mtime < cutoff:
@@ -1109,7 +1344,7 @@ def tick() -> dict:
     Uploads prüfen, wartende starten, Mails senden, aufräumen. Höchstens
     ``TICK_MAX_SECONDS`` je Lauf, eine Advisory-Sperre für alle Prozesse.
     """
-    result = {"polled": 0, "probed": 0, "started": 0}
+    result = {"polled": 0, "probed": 0, "started": 0, "fetching": 0}
     if not configured():
         return result
     with SessionLocal() as db:
@@ -1144,6 +1379,22 @@ def tick() -> dict:
                     db.commit()
                     group_settings.apply(db, None)
                     result["polled"] += 1
+                # Abrufe von YouTube (ADR 0014): erst abfragen, dann neue
+                # starten. Fertige werden ``uploaded`` und gleich unten geprüft.
+                for job_id in db.execute(
+                    select(VideoJob.id).where(VideoJob.status == "fetching",
+                                              VideoJob.progress_at.is_not(None))
+                    .order_by(VideoJob.id)
+                ).scalars().all():
+                    if time.monotonic() > deadline:
+                        break
+                    job = db.get(VideoJob, job_id)
+                    if job is None or job.status != "fetching":
+                        continue
+                    _poll_fetching(db, job)
+                    db.commit()
+                    result["polled"] += 1
+                result["fetching"] = _start_fetching(db)
                 # Nur fertig hochgeladene Originale: ``original_bytes`` (sonst
                 # 0) setzt der Upload erst nach dem letzten Byte. Sonst prüfte
                 # der Takt eine halbe Datei, hielte sie für kaputt und löschte sie.
@@ -1162,7 +1413,7 @@ def tick() -> dict:
         finally:
             lock_conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": ADVISORY_LOCK_KEY})
             lock_conn.commit()
-    if result["started"] or result["probed"]:
+    if result["started"] or result["probed"] or result["fetching"]:
         log.info("Video-Umwandlung: %s", result)
     return result
 
@@ -1206,8 +1457,12 @@ def render_mail(db: Session, user: User, job: VideoJob) -> tuple[str, str, str]:
     app_name = settings_repo.get_scalar(db, "app_name", "HTMLShare") or "HTMLShare"
     share_host = settings_repo.get_scalar(db, "share_host", "") or ""
     ok = job.status == "done"
-    subject = (f"Dein Video „{job.title}“ ist fertig" if ok
-               else f"Dein Video „{job.title}“ ließ sich nicht umwandeln")
+    if job.origin == "youtube":
+        subject = (f"Die Offline-Kopie von „{job.title}“ ist fertig" if ok
+                   else f"„{job.title}“ ließ sich nicht offline vorhalten")
+    else:
+        subject = (f"Dein Video „{job.title}“ ist fertig" if ok
+                   else f"Dein Video „{job.title}“ ließ sich nicht umwandeln")
     ctx = {
         "subject": subject,
         "first_name": user.first_name,
@@ -1216,6 +1471,7 @@ def render_mail(db: Session, user: User, job: VideoJob) -> tuple[str, str, str]:
         "size": _fmt_mb(job.result_bytes),
         "error": job.error or "",
         "can_retry": job.original_deleted_at is None and job.probe is not None,
+        "youtube": job.origin == "youtube",
         "keep_hours": int(ORIGINAL_KEEP.total_seconds() // 3600),
         "dashboard_url": f"https://{share_host}/dashboard" if share_host else "/dashboard",
     }

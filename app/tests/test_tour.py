@@ -63,7 +63,7 @@ def _set_transfers(db, enabled: bool) -> None:
 
 def _set_features(
     db, *, privacy=True, reminders=False, smtp=True, tokens=True, mcp=False, scorm=False,
-    links=False, video=False, convert=False, youtube=False,
+    links=False, video=False, convert=False, youtube=False, youtube_offline=False,
 ) -> None:
     """Schalter der Schritte seit Version 4 (Datenschutz-Check, Erinnerung, MCP)."""
     from app.services import settings as settings_repo
@@ -84,12 +84,13 @@ def _set_features(
     settings_repo.set_value(db, "video_enabled", video)
     settings_repo.set_value(db, "video_convert_enabled", convert)
     settings_repo.set_value(db, "youtube_enabled", youtube)
+    settings_repo.set_value(db, "youtube_offline_enabled", youtube_offline)
     db.commit()
 
 
 ALL_ON = dict(
     privacy=True, reminders=True, smtp=True, tokens=True, mcp=True, scorm=True,
-    links=True, video=True, convert=True, youtube=True,
+    links=True, video=True, convert=True, youtube=True, youtube_offline=True,
 )
 
 
@@ -482,3 +483,13 @@ def test_v9_step_follows_switch(client, completed_setup, db, previews_on, featur
     fresh = [s["id"] for s in cfg["steps"] if not s["frame"] and s["since"] > cfg["seen"]]
     assert fresh == expected
     assert ('id="hilfe-youtube"' in client.get("/hilfe").text) == bool(expected)
+
+
+def test_youtube_step_mentions_offline_only_when_on():
+    """Der Schritt nennt „offline vorhalten“ nur, wenn die Offline-Kopie erlaubt ist (ADR 0014)."""
+    def text(**kw):
+        steps = tour.steps_for(transfers_enabled=True, previews_enabled=True, youtube_enabled=True, **kw)
+        return next(s for s in steps if s.id == "youtube").text
+
+    assert "offline vorhalten" in text(youtube_offline_enabled=True)
+    assert "offline" not in text(youtube_offline_enabled=False)

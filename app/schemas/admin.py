@@ -140,6 +140,9 @@ class AppSettingsOut(BaseModel):
     video_convert_threads: int = 1
     # --- YouTube-Seiten (services/youtube.py) ---
     youtube_enabled: bool = False
+    youtube_offline_enabled: bool = False
+    youtube_max_source_minutes: int = 60
+    youtube_max_download_mb: int = 1500
     video_convert_work_max_mb: int = 2000
     # --- Linksammlung (services/links.py) ---
     links_enabled: bool = False
@@ -295,6 +298,9 @@ class AppSettingsUpdate(BaseModel):
     video_convert_threads: int | None = None
     video_convert_work_max_mb: int | None = None
     youtube_enabled: bool | None = None
+    youtube_offline_enabled: bool | None = None
+    youtube_max_source_minutes: int | None = None
+    youtube_max_download_mb: int | None = None
     links_enabled: bool | None = None
     links_max_per_account: int | None = None
     privacy_check_enabled: bool | None = None

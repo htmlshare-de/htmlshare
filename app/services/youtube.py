@@ -101,6 +101,107 @@ def require_allowed(db: Session, user: User) -> None:
         )
 
 
+# --- Offline-Kopie (Art B, ADR 0014) ------------------------------------------------
+
+RIGHTS_BASES = ("own", "permission", "license")
+RIGHTS_LABELS = {
+    "own": "mein eigenes Video",
+    "permission": "Erlaubnis der Rechteinhaber",
+    "license": "freie Lizenz",
+}
+# Fester Text im Dialog und im Audit-Protokoll (Plan §10.5).
+CONFIRM_TEXT = (
+    "Ich darf dieses Video so nutzen: Es ist mein eigenes, ich habe die Erlaubnis der "
+    "Rechteinhaber, oder es steht unter einer freien Lizenz, die das erlaubt."
+)
+# Größenwahl → höchste Auflösung, die ytfetch holt (Entscheidung J).
+FETCH_HEIGHTS = {"klein": 480, "mittel": 720, "gross": 1080}
+LIMITS = {
+    "youtube_max_source_minutes": (1, 360),
+    "youtube_max_download_mb": (50, 5000),
+}
+_MB = 1024 * 1024
+
+
+def _limit(db: Session, key: str) -> int:
+    low, high = LIMITS[key]
+    try:
+        value = int(settings_repo.get_scalar(db, key, settings_repo.DEFAULTS[key]))
+    except (TypeError, ValueError):
+        value = int(settings_repo.DEFAULTS[key])
+    return max(low, min(high, value))
+
+
+def max_source_seconds(db: Session) -> int:
+    return _limit(db, "youtube_max_source_minutes") * 60
+
+
+def max_download_bytes(db: Session) -> int:
+    return _limit(db, "youtube_max_download_mb") * _MB
+
+
+def offline_enabled(db: Session) -> bool:
+    """YouTube **und** Offline-Kopie an (für die gerade gelesene Gruppe)."""
+    return is_enabled(db) and bool(settings_repo.get_scalar(db, "youtube_offline_enabled", False))
+
+
+def transcoder_can_clip() -> bool:
+    """Kann der Umwandlungsdienst Ausschnitte (``start_s``, Entscheidung I)?"""
+    from . import video_jobs
+
+    health = video_jobs.service_status() if video_jobs.configured() else None
+    return "start_s" in ((health or {}).get("features") or [])
+
+
+def offline_check(db: Session, user: User, *, clip: bool = False) -> tuple[str, str] | None:
+    """``None``, wenn das Konto jetzt offline vorhalten darf, sonst ``(code, Meldung)``.
+
+    Die Codes ``YOUTUBE_OFFLINE_DISABLED`` und ``PERMISSION_DENIED`` blendet
+    die Oberfläche ganz aus; die übrigen (Dienst fehlt) zeigt sie als Grund.
+    """
+    from . import video_jobs, ytfetch
+
+    with group_settings.scope_user(db, user):
+        if not offline_enabled(db):
+            return "YOUTUBE_OFFLINE_DISABLED", "Offline vorhalten ist hier nicht eingeschaltet."
+        if not (permissions.feature_on(db, user, "feature.youtube")
+                and permissions.feature_on(db, user, "feature.youtube_offline")):
+            return "PERMISSION_DENIED", "Offline vorhalten ist für dein Konto nicht freigegeben."
+    if not video_jobs.configured():
+        return "YOUTUBE_OFFLINE_UNAVAILABLE", "Der Umwandlungsdienst ist nicht eingerichtet."
+    state = ytfetch.status()
+    if not state["configured"] or not state["reachable"]:
+        return "YOUTUBE_OFFLINE_UNAVAILABLE", "Der Abrufdienst für YouTube ist zurzeit nicht erreichbar."
+    if not state["compatible"]:
+        return "YOUTUBE_OFFLINE_UNAVAILABLE", "Der Abrufdienst passt nicht zu dieser Version."
+    if clip and not transcoder_can_clip():
+        return ("YOUTUBE_OFFLINE_NO_CLIP",
+                "Für einen Ausschnitt braucht der Umwandlungsdienst ein Update. "
+                "Ohne Ausschnitt geht es.")
+    return None
+
+
+def offline_allowed(db: Session, user: User) -> bool:
+    return offline_check(db, user) is None
+
+
+def offline_permitted(db: Session, user: User) -> bool:
+    """Schalter und Rechte erlauben die Offline-Kopie (ohne die Dienste zu fragen).
+
+    Für das Dashboard: zeigt die Menüpunkte. Ob ytfetch läuft, sagt erst der
+    Dialog (``offline_preview``).
+    """
+    with group_settings.scope_user(db, user):
+        return (offline_enabled(db)
+                and permissions.feature_on(db, user, "feature.youtube")
+                and permissions.feature_on(db, user, "feature.youtube_offline"))
+
+
+def _offline_error(code: str, message: str) -> AppError:
+    status = 403 if code in ("YOUTUBE_OFFLINE_DISABLED", "PERMISSION_DENIED") else 503
+    return AppError(status, code, message)
+
+
 # --- Adressen und Zeiten ----------------------------------------------------------
 
 def _invalid_url() -> AppError:
@@ -468,15 +569,54 @@ def _clip(start, end) -> tuple[int | None, int | None]:
     return (start_s or None), end_s
 
 
-def preview(url: str) -> dict:
-    """Für den Dialog: ID, Startzeit aus der Adresse, Titel und Kanal (ohne Bild)."""
+def preview(url: str, *, db: Session | None = None, user: User | None = None) -> dict:
+    """Für den Dialog: ID, Startzeit aus der Adresse, Titel und Kanal (ohne Bild).
+
+    Mit ``db`` und ``user`` dazu ``offline``: ob das Konto offline vorhalten
+    darf, und wenn ja Länge, Lizenz und Auflösungen (eine Frage an ytfetch).
+    """
     video_id, start = parse_url(url)
     info = fetch_info(video_id, with_poster=False)
-    return {
+    result = {
         "video_id": video_id,
         "start_s": start,
         "title": info.title,
         "channel": info.channel,
+    }
+    if db is not None and user is not None:
+        result["offline"] = offline_preview(db, user, video_id)
+    return result
+
+
+def offline_preview(db: Session, user: User, video_id: str) -> dict | None:
+    """Angaben für den Teil „Offline vorhalten“ im Dialog; ``None`` blendet ihn aus."""
+    from . import ytfetch
+
+    problem = offline_check(db, user)
+    if problem is not None:
+        code, message = problem
+        if code in ("YOUTUBE_OFFLINE_DISABLED", "PERMISSION_DENIED"):
+            return None
+        return {"allowed": False, "reason": message}
+    try:
+        data = ytfetch.info(video_id)
+    except ytfetch.Unavailable:
+        return {"allowed": False, "reason": "Der Abrufdienst für YouTube ist zurzeit nicht erreichbar."}
+    except ytfetch.Rejected as exc:
+        return {"allowed": False, "reason": exc.message, "code": exc.code}
+    duration = data.get("duration_s")
+    too_long = bool(duration and duration > max_source_seconds(db))
+    return {
+        "allowed": not too_long and not data.get("is_live") and bool(data.get("heights")),
+        "reason": (f"Das Video ist länger als {max_source_seconds(db) // 60} Minuten." if too_long
+                   else "Live-Übertragungen lassen sich nicht offline vorhalten." if data.get("is_live")
+                   else None if data.get("heights")
+                   else "YouTube bietet dieses Video nicht in einem passenden Format an."),
+        "duration_s": duration,
+        "license": data.get("license") or "youtube",
+        "heights": data.get("heights") or [],
+        "clip_ok": transcoder_can_clip(),
+        "confirm_text": CONFIRM_TEXT,
     }
 
 
@@ -542,10 +682,15 @@ def update_clip(db: Session, user: User, page: Page, *, start=None, end=None, so
     start_s, end_s = _clip(start, end)
     check_clip(start_s, end_s, current.get("duration_s"))
     if current.get("mode") == "offline":
-        # Etappe 2: Ein neuer Ausschnitt braucht eine neue Offline-Kopie.
+        # Ein neuer Ausschnitt braucht eine neue Offline-Kopie.
         raise AppError(
             409, "YOUTUBE_OFFLINE_CLIP",
             "Lösch erst die Offline-Kopie; danach lässt sich der Ausschnitt ändern.",
+        )
+    if open_job_for(db, page) is not None:
+        raise AppError(
+            409, "YOUTUBE_OFFLINE_RUNNING",
+            "Für dieses Video läuft gerade eine Offline-Kopie. Warte, bis sie fertig ist.",
         )
     vdir = storage.active_version_dir(page)
     poster_path = vdir / POSTER_NAME
@@ -569,3 +714,187 @@ def set_cover(page: Page, has_poster: bool) -> None:
     if own:
         return
     page.cover_filename = f"v{page.active_version}/{POSTER_NAME}" if has_poster else None
+
+
+# --- Offline-Kopie: Auftrag, Ergebnis, Löschen ---------------------------------------
+
+def open_job_for(db: Session, page: Page):
+    """Offener Auftrag, der für diese Seite eine Offline-Kopie macht."""
+    from sqlalchemy import select
+
+    from ..models import VideoJob
+    from . import video_jobs
+
+    return db.execute(
+        select(VideoJob).where(
+            VideoJob.origin == "youtube", VideoJob.target_page_id == page.id,
+            VideoJob.status.in_(video_jobs.OPEN_STATUSES),
+        ).limit(1)
+    ).scalar_one_or_none()
+
+
+def start_offline(
+    db: Session,
+    user: User,
+    page: Page,
+    *,
+    preset: str,
+    rights_basis: str,
+    confirm: bool,
+    notify_mail: bool = False,
+    source: str = "web",
+    request=None,
+):
+    """Offline-Kopie beauftragen: ``VideoJob(origin='youtube', status='fetching')``.
+
+    Prüft Bestätigung, Grundlage, Schalter, Dienste, Länge, Platz und den
+    einen offenen Auftrag je Konto (Entscheidung E). Schreibt das Audit
+    ``youtube.offline_confirmed`` und commitet.
+    """
+    import uuid as uuid_pkg
+
+    from sqlalchemy.exc import IntegrityError
+
+    from ..models import VideoJob
+    from . import audit, throttle, video_jobs, ytfetch
+
+    if page.kind != KIND:
+        raise AppError(409, "KIND_MISMATCH", "Diese Seite ist kein YouTube-Video.")
+    require_allowed(db, user)
+    current = meta_of(db, page)
+    if current is None:
+        raise AppError(409, "YOUTUBE_META_INVALID", "Die YouTube-Angaben dieser Seite fehlen.")
+    if current.get("mode") == "offline":
+        raise AppError(409, "YOUTUBE_ALREADY_OFFLINE", "Dieses Video ist schon offline vorgehalten.")
+    if not confirm:
+        raise AppError(422, "YOUTUBE_CONFIRM_REQUIRED",
+                       "Bitte bestätige, dass du das Video so nutzen darfst.", field="confirm")
+    if rights_basis not in RIGHTS_BASES:
+        raise AppError(422, "YOUTUBE_RIGHTS_INVALID", "Bitte wähle, worauf du dich stützt.",
+                       field="rights_basis")
+    if preset not in FETCH_HEIGHTS:
+        raise AppError(422, "VIDEO_PRESET_INVALID", "Unbekannte Größe.", field="preset")
+    start_s, end_s = current.get("start_s"), current.get("end_s")
+    problem = offline_check(db, user, clip=bool(start_s or end_s))
+    if problem is not None:
+        raise _offline_error(*problem)
+    if video_jobs._open_job(db, user.id) is not None:
+        raise AppError(409, "VIDEO_JOB_OPEN",
+                       "Es läuft schon ein Video-Auftrag von dir. Warte, bis er fertig ist.")
+    try:
+        info = ytfetch.info(current["video_id"])
+    except ytfetch.Unavailable as exc:
+        raise AppError(503, "YOUTUBE_OFFLINE_UNAVAILABLE",
+                       "Der Abrufdienst für YouTube ist zurzeit nicht erreichbar.") from exc
+    except ytfetch.Rejected as exc:
+        raise AppError(422, exc.code, exc.message) from exc
+    if info.get("is_live"):
+        raise AppError(422, "VIDEO_LIVE", "Live-Übertragungen lassen sich nicht offline vorhalten.")
+    if not info.get("heights"):
+        raise AppError(422, "NO_H264", "YouTube bietet dieses Video nicht in einem passenden Format an.")
+    duration = info.get("duration_s")
+    if duration and duration > max_source_seconds(db):
+        raise AppError(422, "YOUTUBE_TOO_LONG",
+                       f"Das Video ist länger als {max_source_seconds(db) // 60} Minuten.")
+    check_clip(start_s, end_s, duration)
+    if duration:
+        clip_len = (min(end_s, duration) if end_s else duration) - (start_s or 0)
+        if clip_len > video_jobs.max_seconds(db):
+            raise AppError(
+                422, "VIDEO_TOO_LONG",
+                f"Der Ausschnitt ist länger als {video_jobs.max_seconds(db) // 60} Minuten. "
+                "Wähle einen kürzeren Ausschnitt.",
+            )
+    expected = max_download_bytes(db)
+    video_jobs.IN_DIR.mkdir(parents=True, exist_ok=True)
+    if video_jobs.disk_free_bytes() < expected + video_jobs.DISK_RESERVE_BYTES:
+        raise AppError(503, "VIDEO_NO_DISK", "Auf dem Server ist zurzeit zu wenig Platz. Bitte später.")
+    if video_jobs.originals_bytes(db) + expected > video_jobs.work_max_bytes(db):
+        raise AppError(503, "VIDEO_WORK_FULL",
+                       "Zurzeit werden zu viele Videos umgewandelt. Bitte versuche es später.")
+    throttle.hit_budget(db, "budget_uploads", user)
+
+    job = VideoJob(
+        uuid=uuid_pkg.uuid4(), user_id=user.id, group_id=user.group_id, source=source,
+        origin="youtube", status="fetching", youtube_id=current["video_id"],
+        clip_start_s=start_s, clip_end_s=end_s, rights_basis=rights_basis, preset=preset,
+        target_page_id=page.id, wants_version=True, title=(page.title or "YouTube-Video")[:200],
+        is_public=True, original_name=f"youtube-{current['video_id']}.mp4",
+        notify_mail=notify_mail,
+        # Merkt sich, was ytfetch über das Video wusste; ``start`` behält es.
+        params={"license": info.get("license") or "youtube", "source_duration_s": duration},
+    )
+    db.add(job)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise AppError(409, "VIDEO_JOB_OPEN",
+                       "Es läuft schon ein Video-Auftrag von dir. Warte, bis er fertig ist.") from exc
+    audit.write(
+        db, action="youtube.offline_confirmed", actor_user_id=user.id, target_type="page",
+        target_id=page.id, request=request, group_id=user.group_id,
+        payload={"video_id": current["video_id"], "rights_basis": rights_basis,
+                 "license": info.get("license") or "youtube", "job": str(job.uuid),
+                 "confirm_text": CONFIRM_TEXT},
+    )
+    db.commit()
+    return job
+
+
+def write_offline_version(db: Session, page: Page, job, result_path, *, limit_bytes: int,
+                          source: str = "upload"):
+    """Fertige Umwandlung als neue Version: ``video.mp4`` + ``youtube.json`` + Startbild.
+
+    Ausschnitt und Lizenz kommen aus dem Auftrag, damit Datei und Angaben
+    zusammenpassen. Der Caller schreibt Audit und commitet.
+    """
+    from . import storage
+
+    current = meta_of(db, page)
+    if current is None:
+        raise AppError(409, "YOUTUBE_META_INVALID", "Die YouTube-Angaben dieser Seite fehlen.")
+    params = job.params or {}
+    vdir = storage.active_version_dir(page)
+    poster_path = vdir / POSTER_NAME
+    poster = poster_path.read_bytes() if poster_path.is_file() else None
+    duration = params.get("source_duration_s") or current.get("duration_s")
+    meta = parse_meta({
+        **current, "mode": "offline", "start_s": job.clip_start_s, "end_s": job.clip_end_s,
+        "license": params.get("license") if params.get("license") in LICENSES else "youtube",
+        "duration_s": int(duration) if duration else None,
+    })
+    written = storage.write_new_version(
+        db, page, content=build_version_zip(meta, poster), upload_filename="youtube.zip",
+        source=source, note="Offline-Kopie", kind=KIND, source_path=result_path,
+        limit_bytes=limit_bytes,
+    )
+    set_cover(page, poster is not None)
+    return written
+
+
+def remove_offline(db: Session, user: User, page: Page, *, source: str = "upload"):
+    """Offline-Kopie löschen: neue Version „verweist“, ohne ``video.mp4``.
+
+    Liefert ``storage.WrittenVersion``. Der Caller schreibt Audit und commitet.
+    """
+    from . import storage
+
+    if page.kind != KIND:
+        raise AppError(409, "KIND_MISMATCH", "Diese Seite ist kein YouTube-Video.")
+    require_allowed(db, user)
+    current = meta_of(db, page)
+    if current is None:
+        raise AppError(409, "YOUTUBE_META_INVALID", "Die YouTube-Angaben dieser Seite fehlen.")
+    if current.get("mode") != "offline":
+        raise AppError(409, "YOUTUBE_NOT_OFFLINE", "Dieses Video ist nicht offline vorgehalten.")
+    vdir = storage.active_version_dir(page)
+    poster_path = vdir / POSTER_NAME
+    poster = poster_path.read_bytes() if poster_path.is_file() else None
+    meta = parse_meta({**current, "mode": "link"})
+    written = storage.write_new_version(
+        db, page, content=build_version_zip(meta, poster), upload_filename="youtube.zip",
+        source=source, note="Offline-Kopie gelöscht", kind=KIND,
+    )
+    set_cover(page, poster is not None)
+    return written

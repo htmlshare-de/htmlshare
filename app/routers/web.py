@@ -246,6 +246,8 @@ def _ui_flags(db: Session, user: User, ctx: dict, visible: set[str]) -> dict:
         # YouTube-Seiten (services/youtube.py): Knopf „YouTube“ und Dialog.
         "youtube_create": "ui.youtube" in visible and youtube_svc.allowed(db, user),
     }
+    # Offline-Kopie (ADR 0014): Menüpunkte an YouTube-Kacheln und im Dialog.
+    flags["youtube_offline"] = flags["youtube_create"] and youtube_svc.offline_permitted(db, user)
     if ctx["transfers_enabled"] and not flags["transfers_send"]:
         flags["nav_postkorb"] = transfers_svc.pending_count(db, user.id) > 0
     # „KI & Verbindungen“: die KI-Karte zählt nur, wenn MCP für das Konto an

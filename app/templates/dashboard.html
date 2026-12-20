@@ -39,7 +39,7 @@
                     x-text="vjLabel(j)"></span>
             </div>
             <div class="progress mt-1" style="height: .5rem;" role="progressbar" aria-label="Umwandlung"
-                 x-show="j.status === 'running' || j.status === 'queued'"
+                 x-show="j.status === 'running' || j.status === 'queued' || j.status === 'fetching'"
                  :aria-valuenow="j.progress" aria-valuemin="0" aria-valuemax="100">
               <div class="progress-bar" :class="{ 'progress-bar-striped progress-bar-animated': j.status === 'queued' }"
                    :style="`width: ${j.status === 'queued' ? 100 : j.progress}%`"></div>
@@ -50,7 +50,7 @@
           <button type="button" class="btn btn-sm btn-primary" x-show="j.status === 'failed' && j.can_retry"
                   @click="vjOpenDialog(j, 'retry')">Nochmal mit anderer Größe</button>
           <button type="button" class="btn btn-sm btn-outline-secondary"
-                  x-show="['uploaded', 'probed', 'queued', 'running'].includes(j.status)"
+                  x-show="['fetching', 'uploaded', 'probed', 'queued', 'running'].includes(j.status)"
                   @click="vjCancel(j)">Abbrechen</button>
           <button type="button" class="btn btn-sm btn-outline-secondary"
                   x-show="['done', 'failed', 'cancelled'].includes(j.status)"
@@ -715,7 +715,7 @@
                   <span class="badge text-bg-info flex-shrink-0" x-show="p.kind === 'video'" x-cloak
                         title="Video – per Einbettcode in eine Seite einbauen"><i class="bi bi-film"></i> Video</span>
                   <span class="badge text-bg-danger flex-shrink-0" x-show="p.kind === 'youtube'" x-cloak data-hs="youtube-badge"
-                        :title="youtubeBadgeTitle(p)"><i class="bi bi-youtube"></i> YouTube<template x-if="youtubeClip(p)"><span> · <i class="bi bi-scissors"></i></span></template></span>
+                        :title="youtubeBadgeTitle(p)"><i class="bi bi-youtube"></i> YouTube<template x-if="youtubeClip(p)"><span> · <i class="bi bi-scissors"></i></span></template><template x-if="youtubeOffline(p)"><span data-hs="youtube-offline-badge"> · offline</span></template></span>
                   <span class="badge text-bg-light border flex-shrink-0" x-show="p.partner_app_name" x-cloak
                         :title="`Gesendet aus ${p.partner_app_name} — Freigabe stellst du hier ein`"
                         x-text="`aus ${p.partner_app_name}`" data-hs="partner-badge"></span>
@@ -753,7 +753,10 @@
                       {% if show("ui.shares") %}<li x-show="pageIsPublic(p) && p.kind !== 'video'"><button class="dropdown-item" @click="openEmbed(p)"><i class="bi bi-code-square"></i> Einbetten</button></li>{% endif %}
                       <li x-show="p.kind === 'video'"><button class="dropdown-item" @click="copyEmbedCode(p)" data-hs="menu-video-embed"><i class="bi bi-film"></i> Einbettcode kopieren</button></li>
                       {% if show("ui.stats") %}<li><button class="dropdown-item" @click="openStats(p)" data-hs="menu-stats"><i class="bi bi-graph-up"></i> Statistik</button></li>{% endif %}
-                      <li x-show="p.kind === 'youtube'"><button class="dropdown-item" @click="openYoutube(p)" data-hs="menu-youtube-clip"><i class="bi bi-scissors"></i> Ausschnitt ändern</button></li>
+                      <li x-show="p.kind === 'youtube'"><button class="dropdown-item" @click="openYoutube(p)" data-hs="menu-youtube-clip"
+                          :disabled="youtubeOffline(p)" :title="youtubeOffline(p) ? 'Erst die Offline-Kopie löschen, dann lässt sich der Ausschnitt ändern.' : ''"><i class="bi bi-scissors"></i> Ausschnitt ändern</button></li>
+                      <li x-show="p.kind === 'youtube' && YOUTUBE_OFFLINE_ON && !youtubeOffline(p)"><button class="dropdown-item" @click="openYoutubeOffline(p)" data-hs="menu-youtube-offline"><i class="bi bi-cloud-download"></i> Offline vorhalten</button></li>
+                      <li x-show="p.kind === 'youtube' && youtubeOffline(p)"><button class="dropdown-item" @click="removeYoutubeOffline(p)" data-hs="menu-youtube-offline-remove"><i class="bi bi-cloud-slash"></i> Offline-Kopie löschen</button></li>
                       <li x-show="p.kind !== 'youtube'"><button class="dropdown-item" @click="pickUpdateFile(p)"><i class="bi bi-cloud-upload"></i> Neue Version hochladen</button></li>
                       <li x-show="p.kind !== 'video' && p.kind !== 'youtube'"><button class="dropdown-item" @click="openPaste(p)"><i class="bi bi-code-slash"></i> Neue Version aus Code</button></li>
                       <li x-show="p.kind !== 'video' && p.kind !== 'youtube'"><button class="dropdown-item" @click="openVersions(p)" data-hs="menu-versions"><i class="bi bi-clock-history"></i> Versionen</button></li>
@@ -1132,7 +1135,7 @@
         <div class="modal-header">
           <h5 class="modal-title">
             <i class="bi bi-youtube text-danger"></i>
-            <span x-text="ytModal.page ? 'Ausschnitt ändern' : 'YouTube-Video teilen'"></span>
+            <span x-text="ytModal.offlineMode ? 'Offline vorhalten' : (ytModal.page ? 'Ausschnitt ändern' : 'YouTube-Video teilen')"></span>
           </h5>
           <button type="button" class="btn-close" :disabled="ytModal.busy" @click="closeYoutube()"></button>
         </div>
@@ -1153,9 +1156,14 @@
               <span x-text="ytModal.found?.title"></span><span x-show="ytModal.found?.channel"> · <span x-text="ytModal.found?.channel"></span></span>
             </div>
           </div>
-          <div class="alert alert-info py-2 small" x-show="ytModal.page">
+          <div class="alert alert-info py-2 small" x-show="ytModal.page && !ytModal.offlineMode">
             <i class="bi bi-info-circle"></i>
             Neuer Ausschnitt für <strong x-text="ytModal.page?.title"></strong>. Der Link bleibt gleich.
+          </div>
+          <div class="alert alert-info py-2 small" x-show="ytModal.offlineMode">
+            <i class="bi bi-info-circle"></i>
+            Offline-Kopie für <strong x-text="ytModal.page?.title"></strong>. Der Link bleibt gleich.
+            <span x-show="youtubeClip(ytModal.page)">Gespeichert wird nur der Ausschnitt <span x-text="youtubeClip(ytModal.page)"></span>.</span>
           </div>
           <div class="row g-2 mb-3" x-show="!ytModal.page">
             <div class="col-md-8">
@@ -1174,7 +1182,7 @@
               </select>
             </div>
           </div>
-          <div class="row g-2 align-items-end">
+          <div class="row g-2 align-items-end" x-show="!ytModal.offlineMode">
             <div class="col-6 col-md-3">
               <label class="form-label small mb-1" for="yt-start">Start (mm:ss)</label>
               <input type="text" class="form-control" id="yt-start" maxlength="10" inputmode="numeric"
@@ -1192,14 +1200,83 @@
               </div>
             </div>
           </div>
-          <div class="form-text">Leer lassen für das ganze Video.<span x-show="!ytModal.page"> Eine Startzeit aus der Adresse (<code>t=</code>) wird übernommen.</span></div>
+          <div class="form-text" x-show="!ytModal.offlineMode">Leer lassen für das ganze Video.<span x-show="!ytModal.page"> Eine Startzeit aus der Adresse (<code>t=</code>) wird übernommen.</span></div>
+
+          <!-- Offline vorhalten (ADR 0014) -->
+          <div class="border rounded p-3 mt-3" data-hs="youtube-offline" x-show="ytOfflineVisible()" x-cloak>
+            <div class="small text-muted" x-show="ytModal.looking && ytModal.offlineMode">
+              <span class="spinner-border spinner-border-sm"></span> Frage YouTube nach dem Video …
+            </div>
+            <template x-if="ytModal.found?.offline && !ytModal.found.offline.allowed">
+              <p class="small text-muted mb-0" data-hs="youtube-offline-reason">
+                <i class="bi bi-cloud-slash"></i> Offline vorhalten geht für dieses Video gerade nicht:
+                <span x-text="ytModal.found.offline.reason"></span>
+              </p>
+            </template>
+            <template x-if="ytModal.found?.offline?.allowed">
+              <div>
+                <div class="form-check form-switch mb-1" x-show="!ytModal.offlineMode">
+                  <input class="form-check-input" type="checkbox" role="switch" id="yt-offline" x-model="ytModal.offline">
+                  <label class="form-check-label fw-semibold" for="yt-offline">Offline vorhalten</label>
+                </div>
+                <p class="small text-muted mb-2">
+                  Der Server lädt das Video einmal von YouTube herunter. Danach sehen deine Schüler:innen
+                  es von diesem Server: ohne YouTube, ohne Werbung, auch wenn das Schulnetz YouTube sperrt.
+                </p>
+                <div x-show="ytModal.offline || ytModal.offlineMode">
+                  <div class="row g-2 mb-2">
+                    <div class="col-md-5">
+                      <label class="form-label small mb-1" for="yt-preset">Größe</label>
+                      <select class="form-select form-select-sm" id="yt-preset" x-model="ytModal.preset">
+                        <option value="klein">Klein (480p)</option>
+                        <option value="mittel">Mittel (720p)</option>
+                        <option value="gross">Groß (1080p)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="small mb-1">Ich darf das Video offline vorhalten, weil es …</div>
+                  <div class="mb-2" role="radiogroup" aria-label="Grundlage">
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="yt-rights" id="yt-rights-own" value="own" x-model="ytModal.rights">
+                      <label class="form-check-label small" for="yt-rights-own">mein eigenes Video ist</label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="yt-rights" id="yt-rights-permission" value="permission" x-model="ytModal.rights">
+                      <label class="form-check-label small" for="yt-rights-permission">ich die Erlaubnis der Rechteinhaber habe</label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="yt-rights" id="yt-rights-license" value="license" x-model="ytModal.rights">
+                      <label class="form-check-label small" for="yt-rights-license">es unter einer freien Lizenz steht
+                        <span class="badge text-bg-success ms-1" x-show="ytModal.found?.offline?.license === 'cc-by'">Creative Commons erkannt</span></label>
+                    </div>
+                  </div>
+                  <div class="alert alert-warning py-2 small" x-show="(ytModal.start || ytModal.end || youtubeClip(ytModal.page)) && ytModal.found?.offline?.clip_ok === false">
+                    Ein Ausschnitt geht offline erst nach einem Update des Umwandlungsdienstes. Ohne Ausschnitt geht es.
+                  </div>
+                  <div class="form-check mb-1">
+                    <input class="form-check-input" type="checkbox" id="yt-confirm" x-model="ytModal.confirm" data-hs="youtube-offline-confirm">
+                    <label class="form-check-label small" for="yt-confirm" x-text="ytModal.found?.offline?.confirm_text"></label>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="yt-notify" x-model="ytModal.notify">
+                    <label class="form-check-label small" for="yt-notify">Per Mail Bescheid geben, wenn die Kopie fertig ist</label>
+                  </div>
+                  <p class="small text-muted mt-2 mb-0">
+                    Ohne Erlaubnis ist das Herunterladen von YouTube nicht erlaubt. Für die Einhaltung
+                    aller Rechte bist du verantwortlich (Nutzungsbedingungen). Wenn du unsicher bist,
+                    lass das Video verlinkt.
+                  </p>
+                </div>
+              </div>
+            </template>
+          </div>
           <div class="alert alert-danger py-2 small mt-3 mb-0" x-show="ytModal.error" x-text="ytModal.error"></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" :disabled="ytModal.busy" @click="closeYoutube()">Abbrechen</button>
           <button type="button" class="btn btn-danger" :disabled="ytModal.busy" @click="submitYoutube()" data-hs="youtube-submit">
             <span class="spinner-border spinner-border-sm" x-show="ytModal.busy"></span>
-            <span x-text="ytModal.page ? 'Speichern' : 'Seite anlegen'"></span>
+            <span x-text="ytModal.offlineMode ? 'Offline vorhalten' : (ytModal.page ? 'Speichern' : 'Seite anlegen')"></span>
           </button>
         </div>
       </div>
@@ -1977,6 +2054,7 @@
   window.DASHBOARD_SORT = {{ dashboard_sort | tojson }};
   window.MAX_UPLOAD_MB  = {{ settings.max_upload_mb | tojson }};
   window.YOUTUBE_CREATE = {{ (youtube_create or false) | tojson }};
+  window.YOUTUBE_OFFLINE = {{ (youtube_offline or false) | tojson }};
   window.SIDEBAR_COLLAPSED = {{ sidebar_collapsed | tojson }};
   window.SHOW_PREVIEWS = {{ show_previews | tojson }};
   window.PREVIEWS_ENABLED = {{ previews_enabled | tojson }};

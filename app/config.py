@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     transcoder_url: str = "http://transcoder:8000"
     transcoder_token: str = ""
 
+    # Abrufdienst für die Offline-Kopie von YouTube-Videos (Container
+    # `ytfetch`, Profil `youtube-offline`, ADR 0014). Ohne Token gibt es nur
+    # die Abspielseite mit Zwei-Klick.
+    ytfetch_url: str = "http://ytfetch:8000"
+    ytfetch_token: str = ""
+
     # Logging
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # json im Betrieb (docker-compose.yml), text in Entwicklung und Tests.

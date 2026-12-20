@@ -108,6 +108,7 @@ from ..services import (
     video as video_service,
     video_jobs as video_jobs_service,
     youtube as youtube_service,
+    ytfetch as ytfetch_service,
     shares as shares_service,
     permissions as permissions_service,
     settings as settings_repo,
@@ -1349,6 +1350,15 @@ VIDEO_CONVERT_LIMITS = {
     "video_convert_work_max_mb": (*_VJ["video_convert_work_max_mb"], "Der Platz für Originale (MB)"),
 }
 
+# Offline-Kopie von YouTube (services/youtube.py, ADR 0014)
+YOUTUBE_LIMITS = {
+    "youtube_max_source_minutes": (*youtube_service.LIMITS["youtube_max_source_minutes"],
+                                   "Die Länge eines YouTube-Videos (Minuten)"),
+    "youtube_max_download_mb": (*youtube_service.LIMITS["youtube_max_download_mb"],
+                                "Die Größe eines Downloads von YouTube (MB)"),
+}
+
+
 def _allowed_setting_owners(db: Session, user: CurrentUser) -> set[str]:
     """Welche Eigentümer-Rechte das Konto für Einstellungen hat.
 
@@ -1491,6 +1501,9 @@ def get_settings_view(
             video_convert_threads=video_jobs_service.threads(db),
             video_convert_work_max_mb=video_jobs_service.work_max_bytes(db) // (1024 * 1024),
             youtube_enabled=youtube_service.is_enabled(db),
+            youtube_offline_enabled=bool(settings_repo.get_scalar(db, "youtube_offline_enabled", False)),
+            youtube_max_source_minutes=youtube_service.max_source_seconds(db) // 60,
+            youtube_max_download_mb=youtube_service.max_download_bytes(db) // (1024 * 1024),
             links_enabled=links_service.is_enabled(db),
             links_max_per_account=links_service.max_per_account(db),
             privacy_check_enabled=privacy_check.is_enabled(db),
@@ -1885,8 +1898,8 @@ def update_settings(
             low, high, label = BACKUP_LIMITS[field]
             if not (low <= int(value) <= high):
                 raise ValidationError(f"{label} muss zwischen {low} und {high} liegen.", field=field)
-        if field in VIDEO_CONVERT_LIMITS:
-            low, high, label = VIDEO_CONVERT_LIMITS[field]
+        if field in VIDEO_CONVERT_LIMITS or field in YOUTUBE_LIMITS:
+            low, high, label = (VIDEO_CONVERT_LIMITS | YOUTUBE_LIMITS)[field]
             if not (low <= int(value) <= high):
                 raise ValidationError(f"{label} muss zwischen {low} und {high} liegen.", field=field)
         if field in RESPONSES_LIMITS:
@@ -2817,6 +2830,9 @@ def video_jobs_status(
             "service_max_parallel": (health or {}).get("max_parallel"),
             **video_jobs_service.stats(db),
             "work_max_mb": video_jobs_service.work_max_bytes(db) // (1024 * 1024),
+            "service_features": (health or {}).get("features") or [],
+            # Abrufdienst der Offline-Kopie von YouTube (ADR 0014)
+            "ytfetch": ytfetch_service.status(),
         }
     )
 

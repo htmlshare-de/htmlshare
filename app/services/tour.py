@@ -342,8 +342,19 @@ STEPS: tuple[TourStep, ...] = (
             "Mit diesem Knopf machst du aus einer YouTube-Adresse eine eigene "
             "Seite, auf Wunsch nur mit einem Ausschnitt. Deine Schüler:innen "
             "sehen zuerst Titel und Startbild von diesem Server. YouTube lädt "
-            "erst, wenn sie auf „Abspielen“ klicken. Eine kopierte Adresse "
-            "fügst du auch einfach mit Strg + V ein."
+            "erst, wenn sie auf „Abspielen“ klicken. Darfst du das Video "
+            "nutzen, kann der Server es auch offline vorhalten: dann kommt es "
+            "ganz ohne YouTube. Eine kopierte Adresse fügst du auch einfach "
+            "mit Strg + V ein."
+        ),
+        text_without=(
+            ("youtube_offline", (
+                "Mit diesem Knopf machst du aus einer YouTube-Adresse eine eigene "
+                "Seite, auf Wunsch nur mit einem Ausschnitt. Deine Schüler:innen "
+                "sehen zuerst Titel und Startbild von diesem Server. YouTube lädt "
+                "erst, wenn sie auf „Abspielen“ klicken. Eine kopierte Adresse "
+                "fügst du auch einfach mit Strg + V ein."
+            )),
         ),
         since=9,
         requires="youtube",
@@ -375,7 +386,7 @@ STEPS: tuple[TourStep, ...] = (
 
 FEATURES = (
     "transfers", "previews", "privacy_check", "reminders", "mcp", "scorm", "links", "video",
-    "video_convert", "youtube",
+    "video_convert", "youtube", "youtube_offline",
 )
 
 
@@ -391,6 +402,7 @@ def steps_for(
     video_enabled: bool = False,
     video_convert_enabled: bool = False,
     youtube_enabled: bool = False,
+    youtube_offline_enabled: bool = False,
     ui_visible: set[str] | frozenset[str] | None = None,
 ) -> list[TourStep]:
     """Schritte, deren Feature-Schalter aktiv ist — mit passender Textfassung.
@@ -411,6 +423,7 @@ def steps_for(
         "video": video_enabled,
         "video_convert": video_convert_enabled,
         "youtube": youtube_enabled,
+        "youtube_offline": youtube_offline_enabled,
     }
     def on(key: str) -> bool:
         if key.startswith("ui."):
@@ -445,15 +458,18 @@ def features_from_db(db, user=None) -> dict[str, bool]:
       eingerichtet, Schalter der Gruppe, Rechte des Kontos), sonst nur der
       Schalter und der Dienst
     - YouTube-Seiten: mit ``user`` ``youtube.allowed``, sonst ``youtube_enabled``
+    - Offline-Kopie: mit ``user`` ``youtube.offline_permitted``, sonst der Schalter
     """
     from . import links, mail, mcp_tools, privacy_check, reminders, scorm, video, video_jobs, youtube
 
     if user is not None:
         convert = video_jobs.allowed(db, user)
         yt = youtube.allowed(db, user)
+        yt_offline = yt and youtube.offline_permitted(db, user)
     else:
         convert = video_jobs.configured() and video_jobs.is_enabled(db)
         yt = youtube.is_enabled(db)
+        yt_offline = yt and youtube.offline_enabled(db)
 
     return {
         "privacy_check_enabled": privacy_check.is_enabled(db),
@@ -465,6 +481,7 @@ def features_from_db(db, user=None) -> dict[str, bool]:
         "video_enabled": video.is_enabled(db),
         "video_convert_enabled": convert,
         "youtube_enabled": yt,
+        "youtube_offline_enabled": yt_offline,
     }
 
 
@@ -497,6 +514,7 @@ def client_config(
     video_enabled: bool = False,
     video_convert_enabled: bool = False,
     youtube_enabled: bool = False,
+    youtube_offline_enabled: bool = False,
     ui_visible: set[str] | frozenset[str] | None = None,
 ) -> dict:
     """Payload für ``window.TOUR`` im Dashboard."""
@@ -511,6 +529,7 @@ def client_config(
         video_enabled=video_enabled,
         video_convert_enabled=video_convert_enabled,
         youtube_enabled=youtube_enabled,
+        youtube_offline_enabled=youtube_offline_enabled,
         ui_visible=ui_visible,
     )
     payload = []
