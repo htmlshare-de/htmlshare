@@ -6,6 +6,17 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+## [0.44.2] — 2026-12-20
+
+### Added
+
+- **Update-Info „Offline vorhalten: Beta und längere Videos“** (Vorlage `0.44.2-offline-beta`, nur wo die Offline-Kopie an ist).
+
+### Changed
+
+- **YouTube offline vorhalten als Beta gekennzeichnet:** Schalter im Dialog „YouTube-Video teilen“, Dialogkopf und Menüeintrag ⋮ → **Offline vorhalten** tragen ein Beta-Abzeichen; ein Hinweis im Dialog erklärt, dass Seite und Link bei einem Fehlschlag gleich bleiben. Hilfe „YouTube“ mit Beta-Hinweis und der einstellbaren Höchstlänge (Vorgabe 20, bis 60 Minuten).
+- **Update-Info 0.44.1:** nennt keine feste Minutenzahl mehr, weil die Höchstlänge einstellbar ist.
+
 ## [0.44.1] — 2026-12-20
 
 ### Added

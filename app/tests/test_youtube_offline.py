@@ -421,3 +421,5 @@ def test_dashboard_flag(client, completed_setup, svc, yt_net):  # noqa: F811
     assert "window.YOUTUBE_OFFLINE = true" in html
     # Hinweis auf die Höchstlänge steht im Dialog, bevor die Seite angelegt wird.
     assert 'data-hs="youtube-offline-clip-limit"' in html and "ytOfflineClipTooLong()" in html
+    # Für Nutzer:innen als Beta gekennzeichnet (Schalter, Hinweis, Menü).
+    assert 'data-hs="youtube-offline-beta"' in html and 'data-hs="youtube-offline-beta-note"' in html
