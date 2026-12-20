@@ -11,6 +11,8 @@ die Format-Version, nicht über diese Werte.
 from __future__ import annotations
 
 import os
+from functools import lru_cache
+from pathlib import Path
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -41,6 +43,17 @@ def alembic_revision(db: Session) -> str | None:
     except Exception:  # noqa: BLE001 — Tabelle fehlt nur vor der ersten Migration
         db.rollback()
         return None
+
+
+@lru_cache(maxsize=1)
+def alembic_head() -> str | None:
+    """Kopf der Migrationen im Image (``app/alembic``), einmal gelesen."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    cfg = Config()
+    cfg.set_main_option("script_location", str(Path(__file__).resolve().parent / "alembic"))
+    return ScriptDirectory.from_config(cfg).get_current_head()
 
 
 def info(db: Session | None = None) -> dict:
