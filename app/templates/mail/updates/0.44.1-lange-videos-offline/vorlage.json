@@ -1,0 +1,6 @@
+{
+  "titel": "0.44.1 – Lange YouTube-Videos offline vorhalten",
+  "betreff": "{app_name}: Hinweis bei langen YouTube-Videos",
+  "ab_version": "0.44.1",
+  "braucht": ["youtube_offline"]
+}

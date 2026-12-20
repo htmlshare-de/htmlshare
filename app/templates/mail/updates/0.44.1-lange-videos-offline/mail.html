@@ -1,0 +1,19 @@
+{#- Update-Info zu 0.44.1: Fehlerbehebung beim Offline-Vorhalten langer
+    YouTube-Videos (Grenze der Video-Umwandlung). Nur wo die Offline-Kopie an ist. Inhalt freigegeben am
+    2026-12-20. -#}
+{% extends "mail/updates/_rahmen.html" %}
+
+{% block titel %}Lange YouTube-Videos: Hinweis kommt jetzt vorher{% endblock %}
+{% block lead %}Beim Offline-Vorhalten eines YouTube-Videos speichert {{ app_name }} nur einen begrenzten Ausschnitt (in der Regel höchstens 20 Minuten). Bisher kam der Hinweis darauf erst, nachdem die Seite angelegt war. Jetzt zeigt der Dialog die Grenze gleich.{% endblock %}
+
+{% block inhalt %}
+<tr><td style="padding:22px 28px 0;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#fff8e6;border:1px solid #f3d58a;border-radius:12px;"><tr><td style="padding:16px 18px;{{ F }}">
+  <div style="font-size:16px;font-weight:700;color:#222;">✂️ Bei langen Videos einen Ausschnitt wählen</div>
+  <div style="font-size:14px;line-height:1.45;color:#444;margin-top:6px;">Ist ein Video länger, wähle im Dialog „YouTube-Video teilen“ <b>Start</b> und <b>Ende</b>. Solange der Ausschnitt zu lang ist, steht ein gelber Hinweis im Dialog und es wird nichts angelegt.</div>
+  <div style="font-size:13px;line-height:1.45;color:#7a5b00;margin-top:6px;">Verlinken ohne Offline-Kopie geht wie bisher bei jeder Länge.</div>
+</td></tr></table></td></tr>
+
+<tr><td align="center" style="padding:22px 28px 26px;">
+  <a href="{{ url('/dashboard') }}" data-hs="update-cta" style="display:inline-block;background:#dc3545;color:#fff;text-decoration:none;{{ F }}font-size:16px;font-weight:700;padding:13px 26px;border-radius:8px;">Zum Dashboard →</a>
+</td></tr>
+{% endblock %}
