@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Admin — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+{# Startseite des Admin-Bereichs: je Abschnitt des Menüs eine Kachel
+   (Gliederung aus services/admin_nav.py, Zahlen aus services/admin_overview.py). #}
+<main class="container py-4" style="max-width: 1100px;" data-hs="admin-overview">
+  <h1 class="h3 mb-2"><i class="bi bi-grid"></i> Übersicht</h1>
+  <p class="text-body-secondary mb-4" data-hs="admin-overview-hint">
+    Hier siehst du, was in {{ app_name }} gerade ansteht.
+    {% if groups_enabled and not instance_wide %}Alle Zahlen gelten für deine Gruppe {{ own_group_name }}.{% endif %}
+  </p>
+
+  <div class="row g-3">
+    {% for section in admin_sections %}
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card h-100" data-hs="admin-tile-{{ section.key }}">
+        <div class="card-body">
+          <h2 class="h5 card-title"><i class="bi {{ section.icon }}"></i>
+            {% if section.key == "group" and not instance_wide %}Meine Gruppe{% else %}{{ section.label }}{% endif %}</h2>
+          {% set facts = tiles.get(section.key, []) %}
+          {% if facts %}
+          <ul class="list-unstyled small mb-3" data-hs="admin-tile-facts">
+            {% for f in facts %}
+            <li class="{% if f.tone == 'warn' %}text-warning-emphasis fw-semibold{% elif f.tone == 'muted' %}text-body-secondary{% endif %}">
+              {% if f.tone == 'warn' %}<i class="bi bi-exclamation-circle"></i>{% else %}<i class="bi bi-dot"></i>{% endif %} {{ f.text }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          <div class="d-flex flex-wrap gap-2">
+            {% for e in section.entries %}
+            <a class="btn btn-sm btn-outline-primary" href="{{ e.href }}" data-hs="admin-tile-link-{{ e.key }}"><i class="bi {{ e.icon }}"></i> {{ e.label }}</a>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}

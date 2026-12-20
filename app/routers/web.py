@@ -20,10 +20,14 @@ from ..deps import (
     CurrentUser,
     get_expired_user_optional,
     get_optional_user,
+    require_admin,
     require_admin_role,
     require_permission,
 )
+from ..exceptions import NotFound
 from ..models import Group, User
+from ..services import admin_nav as admin_nav_svc
+from ..services import admin_overview as admin_overview_svc
 from ..services import account_expiry as account_expiry_svc
 from ..services import api_tokens as api_tokens_svc
 from ..services import backups as backups_svc
@@ -166,6 +170,15 @@ def _ctx(
         ctx.update(_ui_flags(db, user, ctx, visible))
     ctx["role_labels"] = permissions_svc.ROLE_LABELS
     ctx.update(_groups_ctx(db, user))
+    # Admin-Menü und Startseite /admin: dieselbe Gliederung (services/admin_nav.py).
+    ctx["admin_sections"] = []
+    if user is not None and permissions_svc.is_staff(user.role):
+        ctx["admin_sections"] = admin_nav_svc.sections(
+            perm_set,
+            groups_on=ctx["groups_enabled"],
+            instance_wide=ctx["instance_wide"],
+            updates_on=updates_svc.is_enabled(db),
+        )
     # Rote Markierung „Sicherung abholen“ in der Navigation:
     # fertige automatische Sicherung, noch nicht heruntergeladen.
     ctx["backup_pickup"] = backups_svc.unfetched_backup(db, user) is not None
@@ -871,6 +884,20 @@ def _admin_contact_hint(db: Session) -> str:
     from .admin import admin_contact_hint
 
     return admin_contact_hint(db)
+
+
+@router.get("/admin", response_class=HTMLResponse)
+def admin_overview(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser, Depends(require_admin)],
+):
+    """Startseite des Admin-Bereichs: Kacheln je Abschnitt des Menüs."""
+    ctx = _ctx(request, db, user.user)
+    return templates.TemplateResponse(
+        "admin/index.html",
+        {**ctx, "user": user.user, "tiles": admin_overview_svc.tiles(db, user, ctx["perms"])},
+    )
 
 
 @router.get("/admin/users", response_class=HTMLResponse)

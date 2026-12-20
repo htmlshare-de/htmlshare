@@ -207,7 +207,8 @@ def _alerts_hit(db: Session, gid: int | None, user_ids: list[int]) -> int:
     return int(db.execute(q).scalar_one())
 
 
-def _month_traffic(db: Session, gid: int | None, user_id: int | None = None) -> int:
+def month_traffic(db: Session, gid: int | None, user_id: int | None = None) -> int:
+    """Ausgelieferte Bytes seit Monatsanfang (Ortszeit), ohne den Zähler im Speicher."""
     q = select(func.coalesce(func.sum(UsageDaily.value), 0)).where(
         UsageDaily.metric == "bytes_out", UsageDaily.day >= usage_limits.month_start()
     )
@@ -235,7 +236,7 @@ def overview(db: Session, range_key: str, gid: int | None, *, per_group: bool) -
             user_mb = int(settings_repo.get_scalar(db, usage_limits.USER_KEY, 0) or 0)
     else:
         group_mb, user_mb = 0, usage_limits.values(db)[usage_limits.USER_KEY]
-    month = {"used_bytes": _month_traffic(db, gid), "limit_mb": group_mb}
+    month = {"used_bytes": month_traffic(db, gid), "limit_mb": group_mb}
 
     if per_group:
         sums = _sums_by(db, UsageDaily.group_id, win, None)
@@ -315,7 +316,7 @@ def user_detail(db: Session, range_key: str, user: User) -> dict:
         if page is None:
             continue
         titles.append({"page_id": pid, "title": page.title, "deleted": page.deleted_at is not None, **s})
-    month_used = _month_traffic(db, None, user.id)
+    month_used = month_traffic(db, None, user.id)
     return {
         "range": win.key,
         "since_yesterday": win.since_yesterday,
