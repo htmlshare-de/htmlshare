@@ -6,6 +6,16 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+### Added
+
+- **Übersicht im Admin-Bereich** (`/admin`): eine Kachel je Abschnitt des Menüs mit den Zahlen, die gerade zählen: aktive und bald ablaufende Konten, Gruppen oder Speicher der eigenen Gruppe, offene Meldungen, Traffic im Monat, erreichte Zugriffsgrenzen, Banner, Version und anstehende Updates. Gruppen-Admins sehen nur Zahlen ihrer Gruppe. Fehlt eine Quelle, fällt nur diese Zahl weg.
+
+### Changed
+
+- **Admin-Menü neu gegliedert**: ein Menü mit den Abschnitten Personen, Gruppe, Aufsicht, Mitteilungen und Instanz (Gliederung in `services/admin_nav.py`). Abschnitte ohne Eintrag fehlen.
+- **Einstellungen und System sind eine Seite** mit sieben Reitern (Allgemein, Anmeldung und Konten, Funktionen, Speicher und Grenzen, Mail, Sicherung und Fristen, API und KI). Jede Karte zeigt sich nach dem Recht, dem ihre Einstellungen gehören; Karten für Superadmins tragen das Abzeichen „nur Superadmin“. `?reiter=` und Anker wie `#zugriffsgrenzen` öffnen den passenden Reiter. `/admin/system` leitet mit 301 auf `/admin/settings` um.
+- **Wartung ist geteilt**: „Banner und Mails“ (`/admin/mitteilungen`: In-App-Banner, Wartungs-Mail, Update-Info) und „Updates und Wartung“ (`/admin/updates`, nur Superadmins: Version, Updates, Zeitplan, Verlauf, Vorschaubilder und der Schalter „Updates aus dem Admin-Bereich“). `/admin/wartung` leitet je nach Rechten auf eine der beiden um. Links in Mails und Hinweisen zeigen auf die neuen Adressen.
+
 ## [0.41.0] — 2026-12-19
 
 ### Added
