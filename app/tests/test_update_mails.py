@@ -430,7 +430,7 @@ def test_inline_needs_cid_and_no_text_body(db):
 
 
 def test_admin_page_offers_template_choice(admin):
-    html = admin.get("/admin/wartung").text
+    html = admin.get("/admin/mitteilungen").text
     assert 'data-hs="changelog-template"' in html
     assert 'data-hs="changelog-body"' in html
     assert "/api/v1/admin/maintenance/changelog/templates" in html

@@ -720,8 +720,11 @@ def test_instance_wide_admin_is_superadmin_only_with_groups(client, completed_se
     assert admin.get("/admin/nutzungsbedingungen").status_code == 403
     assert admin.get("/admin/settings").status_code == 403
     assert admin.get("/admin/permissions").status_code == 403
-    page = admin.get("/admin/wartung")
+    page = admin.get("/admin/mitteilungen")
     assert page.status_code == 200 and "In-App-Banner" not in page.text
+    # Die alte Adresse führt den Gruppen-Admin dorthin (ohne Updates-Rechte).
+    r = admin.get("/admin/wartung", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/admin/mitteilungen"
     assert "/admin/nutzungsbedingungen" not in admin.get("/admin/users").text
     assert settings_repo.get_scalar(db, "app_name") == "Vorher"
 
@@ -729,7 +732,7 @@ def test_instance_wide_admin_is_superadmin_only_with_groups(client, completed_se
     assert client.put("/api/v1/permissions/matrix", json={**matrix_body, "granted": True}).status_code == 200
     assert client.put("/api/v1/admin/settings", json={"app_name": "Nachher"}).status_code == 204
     assert client.put("/api/v1/admin/maintenance/banner", json={"text": ""}).status_code == 204
-    assert "In-App-Banner" in client.get("/admin/wartung").text
+    assert "In-App-Banner" in client.get("/admin/mitteilungen").text
     r = admin.post("/api/v1/admin/maintenance/changelog/preview",
                    json={"subject": "Neu im Mai", "body": "Eine Zeile"})
     assert r.status_code == 200, r.text
@@ -866,7 +869,7 @@ def test_first_enable_needs_a_name(client, completed_setup):
 
 def test_pages_render_with_and_without_groups(client, completed_setup, db, login):
     urls = ["/admin/users", "/admin/gruppen", "/admin/einladungen", "/admin/audit",
-            "/admin/wartung", "/profil"]
+            "/admin/wartung", "/admin/mitteilungen", "/admin/updates", "/admin", "/profil"]
     for url in urls:
         r = client.get(url)
         assert r.status_code == 200, (url, r.status_code)

@@ -261,12 +261,12 @@ def test_switch_off_gives_404(client, completed_setup, db, clock, queue):
         kwargs = {"json": {"target": "v0.6.1"}} if method == "post" else {}
         r = getattr(client, method)(path, **kwargs)
         assert r.status_code == 404 and _err(r) == "UPDATE_DISABLED", (method, path)
-    assert 'data-hs="updates-card"' not in client.get("/admin/wartung").text
+    assert 'data-hs="updates-card"' not in client.get("/admin/updates").text
     # Der Schalter in den Einstellungen.
     assert client.put("/api/v1/admin/settings", json={"updates_ui_enabled": True}).status_code == 204
     assert client.get("/api/v1/admin/settings").json()["data"]["updates_ui_enabled"] is True
     assert client.get(BASE).status_code == 200
-    assert 'data-hs="updates-card"' in client.get("/admin/wartung").text
+    assert 'data-hs="updates-card"' in client.get("/admin/updates").text
 
 
 def test_teacher_and_bearer_are_rejected(client, completed_setup, db, clock, queue):
@@ -307,7 +307,7 @@ def test_admin_without_right_is_rejected(client, completed_setup, db, clock, que
         assert r.status_code == 403 and _err(r) == "PERMISSION_DENIED"
         r = c.post(BASE, json={"target": "v0.6.1", "code": "123456"})
         assert r.status_code == 403 and _err(r) == "PERMISSION_DENIED"
-        assert 'data-hs="updates-card"' not in c.get("/admin/wartung").text
+        assert 'data-hs="updates-card"' not in c.get("/admin/updates").text
     finally:
         c.__exit__(None, None, None)
     assert not (queue / "request.json").exists()
@@ -507,7 +507,7 @@ def test_overview_lists_targets_newest_first(client, ready, db, clock):
     assert by_tag["v0.8.0"]["step_required"] == "v0.7.0" and by_tag["v0.8.0"]["allowed"] is False
     # Release-Text unverändert als Text; die Karte zeigt ihn nur per x-text.
     assert by_tag["v0.6.1"]["notes"].endswith("<script>alert(1)</script>")
-    page = client.get("/admin/wartung").text
+    page = client.get("/admin/updates").text
     assert 'x-text="t.notes"' in page and "x-html" not in page
 
 

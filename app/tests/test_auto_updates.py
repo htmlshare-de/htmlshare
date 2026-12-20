@@ -331,7 +331,7 @@ def test_overview_and_card(client, ready, db, clock):
     auto = client.get(BASE).json()["data"]["auto"]
     assert auto["enabled"] is False and auto["waiting"] == "disabled"
     assert auto["available"] is True and auto["time"] == "16:00"
-    html = client.get("/admin/wartung").text
+    html = client.get("/admin/updates").text
     assert 'data-hs="updates-auto"' in html and "/api/v1/admin/updates/auto" in html
     _auto(db, min_age_days=2)
     auto = client.get(BASE).json()["data"]["auto"]

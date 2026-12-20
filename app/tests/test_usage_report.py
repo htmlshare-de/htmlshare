@@ -270,8 +270,8 @@ def test_page_and_nav_entry(world):
     assert page.status_code == 200
     assert 'data-hs="statistics-page"' in page.text
     assert "nicht dafür gedacht, die Arbeit" in page.text
-    assert 'data-hs="nav-statistics"' in page.text
-    assert 'data-hs="nav-statistics"' not in world["teacher_a_client"].get("/dashboard").text
+    assert 'data-hs="nav-admin-entry-statistics"' in page.text
+    assert 'data-hs="nav-admin-entry-statistics"' not in world["teacher_a_client"].get("/dashboard").text
 
 
 def test_without_groups_table_per_user(client, completed_setup, db):
