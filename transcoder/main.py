@@ -69,6 +69,10 @@ HDR_TRANSFERS = {"smpte2084", "arib-std-b67"}
 HEIGHTS = (360, 480, 720, 1080)
 AUDIO_RATES = (0, 64, 96, 128)
 
+# Was dieser Dienst über die erste Fassung hinaus kann; die App fragt es in
+# ``/healthz`` ab, bevor sie es benutzt.
+FEATURES = ("start_s",)
+
 # Nur diese Eingaben liest ffmpeg; ``enable_drefs`` bleibt aus (Vorgabe),
 # damit eine MOV-Datei nicht auf weitere Dateien verweisen kann.
 _INPUT_GUARD = ["-protocol_whitelist", "file", "-f", "mov"]
@@ -97,6 +101,8 @@ class JobIn(BaseModel):
     tonemap: bool | None = None
     # Obergrenze für die Länge des Ergebnisses (``-t``), in Sekunden.
     max_seconds: int = Field(..., ge=1, le=6 * 60 * 60)
+    # Beginn im Original (``-ss`` vor ``-i``), für Ausschnitte (ADR 0014).
+    start_s: int = Field(0, ge=0, le=6 * 60 * 60)
 
 
 @dataclass
@@ -305,6 +311,10 @@ def build_command(job: str, params: JobIn, info: dict) -> list[str]:
     with_audio = info["audio_codec"] is not None and params.audio_kbps > 0
     if with_audio:
         cmd += ["-c:a", AUDIO_DECODERS[info["audio_codec"]]]
+    if params.start_s > 0:
+        # Vor ``-i``: springt schnell zur Stelle; weil neu kodiert wird, ist
+        # der Schnitt trotzdem bildgenau.
+        cmd += ["-ss", str(params.start_s)]
     cmd += ["-i", str(in_path(job)),
             "-map", "0:v:0"]
     if with_audio:
@@ -430,7 +440,8 @@ def _view(job: Job) -> dict:
 
 @app.get("/healthz")
 async def healthz() -> dict:
-    return {"status": "ok", "running": _running(), "max_parallel": MAX_PARALLEL}
+    return {"status": "ok", "running": _running(), "max_parallel": MAX_PARALLEL,
+            "features": list(FEATURES)}
 
 
 @app.post("/probe")
@@ -458,7 +469,10 @@ async def start_job(payload: JobIn, x_transcoder_token: str | None = Header(defa
     info = await probe(job_id)
     out_path(job_id).unlink(missing_ok=True)
     part_path(job_id).unlink(missing_ok=True)
-    job = Job(job=job_id, duration_s=min(info["duration_s"], float(payload.max_seconds)))
+    if payload.start_s >= info["duration_s"]:
+        raise TranscodeError(422, "START_AFTER_END", "Der Beginn liegt hinter dem Ende des Videos.")
+    rest = info["duration_s"] - payload.start_s
+    job = Job(job=job_id, duration_s=min(rest, float(payload.max_seconds)))
     state.jobs[job_id] = job
     job.task = asyncio.create_task(_work(job, build_command(job_id, payload, info)))
     return _view(job)
