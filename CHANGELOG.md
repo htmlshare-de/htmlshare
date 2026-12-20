@@ -6,8 +6,11 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+## [0.42.0] — 2026-12-20
+
 ### Added
 
+- **Update-Info „Aufgeräumte Verwaltung“** (Vorlage `0.42.0-aufgeraeumte-verwaltung`): kurze Mail ohne Bild. Lehrkräfte erfahren, dass sich für sie nichts ändert und die Verwaltung neu geordnet ist.
 - **Übersicht im Admin-Bereich** (`/admin`): eine Kachel je Abschnitt des Menüs mit den Zahlen, die gerade zählen: aktive und bald ablaufende Konten, Gruppen oder Speicher der eigenen Gruppe, offene Meldungen, Traffic im Monat, erreichte Zugriffsgrenzen, Banner, Version und anstehende Updates. Gruppen-Admins sehen nur Zahlen ihrer Gruppe. Fehlt eine Quelle, fällt nur diese Zahl weg.
 
 ### Changed
