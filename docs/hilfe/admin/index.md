@@ -25,6 +25,8 @@ Das Menü **Admin** ist ein einziges Aufklappmenü. Ganz oben steht **Übersicht
 
 Admin → **Übersicht** ist die Startseite des Admin-Bereichs. Oben steht „Hier siehst du, was in HTMLShare gerade ansteht.“ Darunter gibt es eine Kachel je Abschnitt. Jede Kachel nennt ein paar Zahlen und hat Knöpfe zu den Seiten des Abschnitts. Was Aufmerksamkeit braucht, ist hervorgehoben, zum Beispiel offene Meldungen oder Konten, die bald ablaufen.
 
+![Startseite „Übersicht“ mit den Kacheln Personen, Gruppe, Aufsicht, Mitteilungen und Instanz; hervorgehoben sind ein bald ablaufendes Konto und erreichte Zugriffsgrenzen](../bilder/admin/index-1.png)
+
 | Kachel | Was sie zeigt |
 |---|---|
 | **Personen** | aktive Konten und befristete Konten, die bald ablaufen. Wie weit sie vorausschaut, bestimmt **Hinweis Tage vorher** in der Karte „Befristete Konten“ ([Konfiguration](konfiguration.md)). |

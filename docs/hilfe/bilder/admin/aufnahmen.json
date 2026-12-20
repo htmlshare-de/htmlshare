@@ -2,7 +2,7 @@
   {
     "datei": "index-1.png",
     "route": "/admin",
-    "beschreibung": "Startseite „Übersicht“ des Admin-Bereichs eines Superadmins: Hinweis „Hier siehst du, was in … gerade ansteht.“, je eine Kachel für Personen, Gruppe, Aufsicht, Mitteilungen und Instanz mit Zahlen und Knöpfen; eine Warnung (zum Beispiel „Kein Mailversand eingerichtet“) ist hervorgehoben. Noch nicht aufgenommen.",
+    "beschreibung": "Startseite „Übersicht“ des Admin-Bereichs eines Superadmins: Hinweis „Hier siehst du, was in … gerade ansteht.“, je eine Kachel für Personen, Gruppe, Aufsicht, Mitteilungen und Instanz mit Zahlen und Knöpfen; eine Warnung (zum Beispiel „Kein Mailversand eingerichtet“) ist hervorgehoben.",
     "schritte": ["Als Superadmin anmelden", "/admin öffnen", "Warten, bis alle Kacheln zu sehen sind", "Seite aufnehmen (ohne geöffnetes Menü)"],
     "selektoren": ["[data-hs=\"admin-overview\"]", "[data-hs=\"admin-overview-hint\"]", "[data-hs=\"admin-tile-people\"]", "[data-hs=\"admin-tile-instance\"]", "[data-hs=\"admin-tile-facts\"]"],
     "hervorheben": "[data-hs=\"admin-tile-instance\"]"

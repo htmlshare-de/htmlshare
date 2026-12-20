@@ -379,7 +379,7 @@ def admin(demo: Demo, browser) -> None:
     f.wait(3.5)
 
     f.say("Einstellungen: Funktionen der Instanz ein- und ausschalten")
-    f.goto(SHARE + "/admin/settings", "input[x-model='form.app_name']", 0.8)
+    f.goto(SHARE + "/admin/settings?reiter=allgemein", "input[x-model='form.app_name']", 0.8)
     f.wait(2.0)
     for heading in ("Versand an Kolleg", "Eingaben speichern", "Datenschutz-Check"):
         p.evaluate(
@@ -390,14 +390,14 @@ def admin(demo: Demo, browser) -> None:
         f.wait(2.6)
 
     f.say("System: Zwei-Faktor-Anmeldung, Mail und Sicherungen")
-    f.goto(SHARE + "/admin/system", "#zwei-faktor", 0.8)
+    f.goto(SHARE + "/admin/settings?reiter=anmeldung", "#zwei-faktor", 0.8)
     p.evaluate("document.querySelector('#zwei-faktor').scrollIntoView({behavior: 'smooth', block: 'center'})")
     f.wait(1.5)
     f.move("#zwei-faktor")
     f.wait(4.0)
 
     f.say("Wartung: Banner und Info-Mail vor einem Update")
-    f.goto(SHARE + "/admin/wartung", "input[x-model='banner.text']", 0.8)
+    f.goto(SHARE + "/admin/mitteilungen", "input[x-model='banner.text']", 0.8)
     field = p.locator("input[x-model='banner.text']")
     f.scroll(260, 0.8)
     f.move(field)
