@@ -53,6 +53,15 @@ Plattform übernimmt keine inhaltliche Verantwortung für die von dir
 bereitgestellten Inhalte und ist nicht verpflichtet, diese vor der
 Veröffentlichung zu prüfen.
 
+Du bist dafür verantwortlich, dass bei deinen Inhalten alle Rechte
+eingehalten werden, insbesondere Urheber-, Nutzungs- und Lizenzrechte,
+Persönlichkeitsrechte und der Datenschutz. Das gilt auch für fremdes
+Material, das du einbindest, verlinkst, an andere weitergibst oder vom
+Server abrufen lässt, zum Beispiel ein YouTube-Video, das du offline
+vorhältst. Kläre vorher, ob du es so nutzen darfst: weil es dein eigenes
+ist, weil du die Erlaubnis der Rechteinhaber hast oder weil eine freie
+Lizenz es erlaubt.
+
 § 3 Unzulässige Inhalte
 Du verpflichtest dich, keine Inhalte zu veröffentlichen, die
 
@@ -122,6 +131,7 @@ Es gilt deutsches Recht.
 # Version des bisherigen Texts hier ergänzen.
 PREVIOUS_DEFAULT_VERSIONS = frozenset({
     "v-27209275",  # bis v0.11.0: ohne § 4 „Fremde Skripte“
+    "v-3d23eec3",  # bis v0.43.0: § 2 ohne Absatz zur Einhaltung aller Rechte
 })
 
 
