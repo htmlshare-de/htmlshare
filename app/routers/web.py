@@ -1062,36 +1062,27 @@ def admin_audit(
 def admin_settings(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
-    user: Annotated[CurrentUser, Depends(require_permission("admin.settings"))],
+    user: Annotated[CurrentUser, Depends(require_permission(("admin.settings", "system.settings")))],
 ):
-    return templates.TemplateResponse(
-        "admin/settings.html",
-        {
-            **_ctx(request, db, user.user),
-            "user": user.user,
-            "settings_page": "instance",
-            "public_help_videos": help_svc.public_videos(),
-        },
-    )
+    """Einstellungen mit sieben Reitern. Jede Karte zeigt sich nach dem Recht,
+    dem ihre Einstellungen gehören (``admin.settings`` oder ``system.settings``)."""
+    ctx = _ctx(request, db, user.user)
+    extra = {"public_help_videos": help_svc.public_videos()}
+    if "system.settings" in ctx["perms"]:
+        # Karte „Hilfe öffentlich zeigen“: was gerade dazugehören würde
+        extra["help_public_pages"] = help_svc.public_summary(db)
+    return templates.TemplateResponse("admin/settings.html", {**ctx, "user": user.user, **extra})
 
 
-@router.get("/admin/system", response_class=HTMLResponse)
+@router.get("/admin/system", include_in_schema=False)
 def admin_system(
-    request: Request,
-    db: Annotated[Session, Depends(get_db)],
     user: Annotated[CurrentUser, Depends(require_permission("system.settings"))],
 ):
-    """System-Einstellungen (nur Superadmin)."""
-    return templates.TemplateResponse(
-        "admin/settings.html",
-        {
-            **_ctx(request, db, user.user),
-            "user": user.user,
-            "settings_page": "system",
-            # Karte „Hilfe öffentlich zeigen“: was gerade dazugehören würde
-            "help_public_pages": help_svc.public_summary(db),
-        },
-    )
+    """Früher eigene Seite „System“, seit 0.42.0 Teil der Einstellungen.
+
+    Der Browser behält einen Anker (``#zugriffsgrenzen``) über die Weiterleitung.
+    """
+    return RedirectResponse(url="/admin/settings", status_code=301)
 
 
 @router.get("/admin/partner", response_class=HTMLResponse)

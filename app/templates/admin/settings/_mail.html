@@ -1,0 +1,89 @@
+{# Einstellungen, Reiter „mail“. Teil von admin/settings.html (eine Alpine-Komponente adminSettings()). #}
+  {% if can('system.settings') %}
+  <!-- Mail -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">SMTP-Mailversand <span class="badge text-bg-secondary fw-normal ms-1" data-hs="superadmin-only">nur Superadmin</span></h2>
+      <p class="small text-muted">
+        Status: <span x-show="form.mail_configured" class="badge text-bg-success">konfiguriert</span>
+        <span x-show="!form.mail_configured" class="badge text-bg-warning">nicht konfiguriert</span>
+      </p>
+      <div class="row g-2">
+        <div class="col-md-8">
+          <label class="form-label small">SMTP-Host</label>
+          <input type="text" class="form-control" x-model="form.mail_host" placeholder="smtp.example.com" :disabled="!canEdit('mail_host')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small">Port</label>
+          <input type="number" class="form-control" x-model.number="form.mail_port" placeholder="587" :disabled="!canEdit('mail_port')">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small" for="mailsec">Verschlüsselung</label>
+          <select class="form-select" id="mailsec" x-model="form.mail_security" :disabled="!canEdit('mail_security')">
+            <option value="starttls">STARTTLS (Standard, meist Port 587)</option>
+            <option value="ssl">SSL/TLS (meist Port 465)</option>
+            <option value="none">keine (nur Relay im eigenen Netz, meist Port 25)</option>
+          </select>
+        </div>
+        <div class="col-md-6 d-flex align-items-end">
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" x-model="form.mail_auth" id="mailauth" :disabled="!canEdit('mail_auth')">
+            <label class="form-check-label" for="mailauth">Anmeldung mit Benutzer und Passwort</label>
+          </div>
+        </div>
+        <div class="col-12" x-show="form.mail_security === 'none'" x-cloak>
+          <div class="alert alert-warning py-2 small mb-0">
+            <i class="bi bi-exclamation-triangle"></i>
+            Ohne Verschlüsselung gehen Mails und ggf. Zugangsdaten im Klartext
+            über das Netz. Nur für einen Mailrelay im eigenen Netz gedacht,
+            nicht für einen Mailanbieter im Internet.
+          </div>
+        </div>
+        <div class="col-md-6" x-show="form.mail_auth">
+          <label class="form-label small">Benutzer</label>
+          <input type="text" class="form-control" x-model="form.mail_user" :disabled="!canEdit('mail_user')">
+        </div>
+        <div class="col-md-6" x-show="form.mail_auth">
+          <label class="form-label small">Passwort / API-Key (leer = unverändert)</label>
+          <input type="password" class="form-control" x-model="form.mail_password" placeholder="—" :disabled="!canEdit('mail_password')">
+        </div>
+        <div class="col-12 small text-muted" x-show="!form.mail_auth" x-cloak>
+          Ohne Anmeldung: Der Mailserver muss Mails von dieser Instanz anhand
+          ihrer Adresse annehmen. Beim Speichern werden hinterlegter Benutzer
+          und Passwort gelöscht.
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small">Absenderadresse</label>
+          <input type="email" class="form-control" x-model="form.mail_from" :disabled="!canEdit('mail_from')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3" @click="saveMail()">Mail-Einstellungen speichern</button>
+
+      <hr class="my-4">
+
+      <h3 class="h6">Live-Test</h3>
+      <p class="small text-muted">
+        Sendet eine Test-Mail mit den <strong>aktuell gespeicherten</strong> SMTP-Werten.
+        Speichere also zuerst Änderungen, bevor du testest.
+      </p>
+      <div class="row g-2">
+        <div class="col-md-8">
+          <label class="form-label small">Test-Empfänger</label>
+          <input type="email" class="form-control" x-model="mailTestTo" placeholder="dein@postfach.de">
+        </div>
+        <div class="col-md-4 d-flex align-items-end">
+          <button class="btn btn-outline-primary w-100" type="button" @click="sendTestMail()" :disabled="mailTesting">
+            <span x-show="!mailTesting"><i class="bi bi-send"></i> Test senden</span>
+            <span x-show="mailTesting"><span class="spinner-border spinner-border-sm"></span> sende…</span>
+          </button>
+        </div>
+      </div>
+      <div class="alert alert-success py-2 mt-3" x-show="mailTestResult && mailTestResult.sent" x-cloak style="display:none;">
+        <i class="bi bi-check-circle"></i> Test-Mail wurde erfolgreich versendet.
+      </div>
+      <div class="alert alert-danger py-2 mt-3" x-show="mailTestResult && !mailTestResult.sent" x-cloak style="display:none;">
+        <i class="bi bi-exclamation-triangle"></i> <span x-text="mailTestResult?.error"></span>
+      </div>
+    </div>
+  </div>
+  {% endif %}

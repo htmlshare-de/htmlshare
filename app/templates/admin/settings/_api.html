@@ -1,0 +1,112 @@
+{# Einstellungen, Reiter „api“. Teil von admin/settings.html (eine Alpine-Komponente adminSettings()). #}
+  {% if can('admin.settings') %}
+  <!-- Token-TTL -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Token-Gültigkeitsdauer</h2>
+      <p class="small text-muted">Wirkt für neu erstellte Einladungs- und Reset-Links.</p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small">Einladungs-Link gültig (Stunden)</label>
+          <input type="number" class="form-control" min="1" max="720" x-model.number="form.user_token_invite_ttl_hours" :disabled="!canEdit('user_token_invite_ttl_hours')">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small">Passwort-Reset-Link gültig (Stunden)</label>
+          <input type="number" class="form-control" min="1" max="720" x-model.number="form.user_token_reset_ttl_hours" :disabled="!canEdit('user_token_reset_ttl_hours')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({user_token_invite_ttl_hours: form.user_token_invite_ttl_hours, user_token_reset_ttl_hours: form.user_token_reset_ttl_hours})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('system.settings') %}
+  <!-- API-Token-Default-TTL -->
+  <div class="card">
+    <div class="card-body">
+      <h2 class="h5">API-Tokens <span class="badge text-bg-secondary fw-normal ms-1" data-hs="superadmin-only">nur Superadmin</span></h2>
+      <p class="small text-muted">
+        Mit API-Tokens arbeiten Werkzeuge (z.&nbsp;B. GitHub Actions) über die REST-API.
+        Ausschalten verhindert neue Tokens und weist vorhandene ab, löscht sie aber nicht:
+        Nach dem Wiedereinschalten gelten sie wieder (sofern nicht abgelaufen oder widerrufen).
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="apiTokensOn" x-model="form.api_tokens_enabled" :disabled="!canEdit('api_tokens_enabled')">
+        <label class="form-check-label" for="apiTokensOn">API-Tokens erlauben</label>
+      </div>
+      <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" role="switch" id="mcpOn"
+               x-model="form.mcp_enabled" :disabled="!canEdit('mcp_enabled') || !form.api_tokens_enabled">
+        <label class="form-check-label" for="mcpOn">MCP-Endpunkt für KI-Assistenten erlauben</label>
+      </div>
+      <p class="small text-muted mb-3">
+        Unter <code>/api/v1/mcp</code> arbeiten KI-Assistenten (z.&nbsp;B. Claude Code) mit dem
+        Token einer Lehrkraft an deren eigenen Seiten. Seiteninhalte gehen dabei an den
+        KI-Anbieter, nur auf Wunsch der Lehrkraft. Wirkt nur, solange API-Tokens erlaubt sind.
+      </p>
+      <div class="form-check form-switch mb-1" data-hs="mcp-skills-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="mcpSkillsOn"
+               x-model="form.mcp_skills_enabled"
+               :disabled="!canEdit('mcp_skills_enabled') || !form.api_tokens_enabled || !form.mcp_enabled">
+        <label class="form-check-label" for="mcpSkillsOn">Skills und Aufräum-Werkzeuge für KI-Assistenten</label>
+      </div>
+      <p class="small text-muted mb-3">
+        Der KI-Assistent bekommt die Anleitungen von {{ app_name }} (Seite bauen, prüfen, veröffentlichen,
+        sortieren, aufräumen) und darf dafür Ordner anlegen, Seiten verschieben, umbenennen und in den
+        Papierkorb legen sowie ältere Versionen endgültig löschen – immer nur im eigenen Konto der
+        Lehrkraft. Ordner löschen, Papierkorb leeren und Freigaben ändern kann er nicht.
+        Bestehende Verbindungen über claude.ai oder ChatGPT müssen für die Ordner-Rechte einmal
+        getrennt und neu verbunden werden. Wirkt nur, solange der MCP-Endpunkt erlaubt ist.
+      </p>
+      <div class="form-check form-switch mb-1" data-hs="partner-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="partnerOn"
+               x-model="form.partner_apps_enabled" :disabled="!canEdit('partner_apps_enabled') || !form.api_tokens_enabled">
+        <label class="form-check-label" for="partnerOn">Partner-Apps erlauben (z.&nbsp;B. Scormit)</label>
+      </div>
+      <p class="small text-muted mb-3">
+        Partner-Apps senden SCORM-Pakete als nicht öffentliche Seiten in die Konten von Lehrkräften,
+        deren Zuordnung unter <a href="/admin/partner">Partner-Apps</a> bestätigt ist. Wirkt nur,
+        solange API-Tokens erlaubt sind.
+      </p>
+      <p class="small text-muted">
+        Die Gültigkeitsdauer ist der vorbelegte Wert in der Create-Form unter
+        „KI &amp; Verbindungen". Erlaubt 1 bis 3650 Tage.
+      </p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small">Default-Gültigkeitsdauer neuer Tokens (Tage)</label>
+          <input type="number" class="form-control" min="1" max="3650"
+                 x-model.number="form.api_token_default_ttl_days" :disabled="!canEdit('api_token_default_ttl_days')">
+        </div>
+      </div>
+      <hr>
+      <h3 class="h6" data-hs="admin-api">Verwaltung per API</h3>
+      <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" role="switch" id="adminApiOn"
+               x-model="form.admin_api_enabled" :disabled="!form.api_tokens_enabled">
+        <label class="form-check-label" for="adminApiOn">Tokens mit Verwaltungsrechten erlauben</label>
+      </div>
+      <p class="small text-muted">
+        Dann können Konten mit den passenden Rechten Tokens mit Admin-Scopes anlegen
+        (z.&nbsp;B. <code>users:admin</code>, <code>permissions:admin</code>) — nur im Browser,
+        mit frischem Code aus der Authenticator-App und mit Ablaufdatum. Für Admins
+        gibst du die Scopes unter <a href="/admin/permissions">Berechtigungen</a> frei.
+        Ausschalten macht alle solchen Tokens sofort wirkungslos, löscht sie aber nicht.
+      </p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small">Höchstlaufzeit solcher Tokens (Tage, 1–90)</label>
+          <input type="number" class="form-control" min="1" max="90"
+                 x-model.number="form.admin_token_max_days">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({api_tokens_enabled: !!form.api_tokens_enabled, mcp_enabled: !!form.mcp_enabled, mcp_skills_enabled: !!form.mcp_skills_enabled, partner_apps_enabled: !!form.partner_apps_enabled, api_token_default_ttl_days: form.api_token_default_ttl_days, admin_api_enabled: !!form.admin_api_enabled, admin_token_max_days: form.admin_token_max_days || 90})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}

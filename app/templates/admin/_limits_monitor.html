@@ -1,5 +1,5 @@
 {# Verlauf der Zugriffsgrenzen.
-   Eingebunden unter Admin → System (Superadmin, ``limits_full`` = true) und
+   Eingebunden unter Admin → Einstellungen, Reiter „Speicher und Grenzen“ (Superadmin, ``limits_full`` = true) und
    unter „Meine Gruppe“ (Admin einer Gruppe, ohne Adressen). #}
 <div class="card mb-4" id="zugriffsgrenzen-verlauf" data-hs="limits-monitor"
      x-data="limitsMonitor({{ 'true' if limits_full else 'false' }})" x-init="load()">

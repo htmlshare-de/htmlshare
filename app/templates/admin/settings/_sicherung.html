@@ -1,0 +1,165 @@
+{# Einstellungen, Reiter „sicherung“. Teil von admin/settings.html (eine Alpine-Komponente adminSettings()). #}
+  {% if can('system.settings') %}
+  <!-- Sicherung je Konto (services/backups.py) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Sicherungen <span class="badge text-bg-secondary fw-normal ms-1" data-hs="superadmin-only">nur Superadmin</span></h2>
+      <p class="small text-muted">
+        Lehrkräfte können ihr ganzes Konto als ZIP sichern: alle Ordner und Seiten (nur die
+        aktuelle Version), Titelbilder, Tags, Freigaben mit Passwort-Hash und Ablauf sowie die
+        Profil-Einstellungen. Nicht dabei sind ältere Versionen, Eingaben der Schüler:innen,
+        Statistik und API-Tokens. Die Sicherung entsteht im Hintergrund und liegt danach zum
+        Herunterladen bereit; je Person bleibt nur die neueste. Die Dateien belegen Platz auf
+        dem Server; ob sie gegen das Kontingent der Person zählen, stellst du unten ein.
+      </p>
+      <div class="small mb-3">
+        Belegt: <strong x-text="formatBytes(form.backup_used_bytes || 0)"></strong>
+        · offene Aufträge: <strong x-text="form.backup_open_jobs || 0"></strong>
+      </div>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="backupsOn"
+               x-model="form.backups_enabled" :disabled="!canEdit('backups_enabled')">
+        <label class="form-check-label" for="backupsOn">Sicherungen erlauben</label>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small" for="backupRetention">Aufbewahren (Tage, 1–30)</label>
+          <input type="number" class="form-control" id="backupRetention" min="1" max="30"
+                 x-model.number="form.backup_retention_days" :disabled="!canEdit('backup_retention_days')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="backupMaxMb">Höchstgröße (MB, 0 = Kontingent)</label>
+          <input type="number" class="form-control" id="backupMaxMb" min="0" max="10240"
+                 x-model.number="form.backup_max_mb" :disabled="!canEdit('backup_max_mb')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="backupPerDay">Sicherungen je Person in 24&nbsp;h (1–20)</label>
+          <input type="number" class="form-control" id="backupPerDay" min="1" max="20"
+                 x-model.number="form.backup_max_per_day" :disabled="!canEdit('backup_max_per_day')">
+        </div>
+      </div>
+      <div class="form-text">
+        Bei 0 gilt das Speicherkontingent der Person zuzüglich 10&nbsp;% und 50&nbsp;MB.
+      </div>
+      <div class="form-check form-switch mt-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="backupsCountQuota"
+               data-hs="backups-count-quota" x-model="form.backups_count_toward_quota" :disabled="!canEdit('backups_count_toward_quota')">
+        <label class="form-check-label" for="backupsCountQuota">Gespeicherte Sicherungen zählen gegen das Kontingent</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Ein: Die fertige Sicherung einer Person und eine hochgeladene, noch nicht eingespielte
+        Sicherung belegen ihr Speicherkontingent, bis sie gelöscht oder abgelaufen sind. Aus:
+        Sicherungen belegen nur Platz auf dem Server.
+      </p>
+      <h3 class="h6 mt-4">Automatische Sicherung</h3>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="autobackupOn"
+               data-hs="autobackup-on" x-model="form.autobackup_enabled" :disabled="!canEdit('autobackup_enabled')">
+        <label class="form-check-label" for="autobackupOn">Automatische Sicherung erlauben</label>
+      </div>
+      <div class="row g-2 mt-1">
+        <div class="col-md-4">
+          <label class="form-label small" for="autobackupInterval">Häufigkeit (Tage, 1–365)</label>
+          <input type="number" class="form-control" id="autobackupInterval" min="1" max="365"
+                 data-hs="autobackup-interval" x-model.number="form.autobackup_interval_days" :disabled="!canEdit('autobackup_interval_days')">
+        </div>
+      </div>
+      <p class="small text-muted mb-0 mt-1">
+        Lehrkräfte schalten die Automatik im Profil selbst ein. Jeden Morgen um 06:35 entsteht
+        für sie eine neue Sicherung, sobald ihre letzte älter ist als die eingestellte Zahl
+        an Tagen (vorausgesetzt, eine E-Mail-Adresse ist hinterlegt). Automatische Sicherungen
+        zählen nicht gegen das Tageslimit. Bis die Person eine fertige Sicherung heruntergeladen
+        hat, ist ihr Konto-Menü rot markiert.
+      </p>
+      <div class="form-check form-switch mt-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="backupRemindersOn"
+               data-hs="backup-ready-mail" x-model="form.backup_reminders_enabled" :disabled="!canEdit('backup_reminders_enabled') || !form.mail_configured">
+        <label class="form-check-label" for="backupRemindersOn">E-Mail, wenn eine automatische Sicherung fertig ist</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Die Mail enthält einen Link ins Profil; heruntergeladen wird nach der Anmeldung.
+        Braucht den SMTP-Mailversand.
+      </p>
+      <div class="form-check form-switch mt-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="backupMailLink"
+               data-hs="backup-mail-link" x-model="form.backup_mail_download_link"
+               :disabled="!canEdit('backup_mail_download_link') || !form.mail_configured || !form.backup_reminders_enabled">
+        <label class="form-check-label" for="backupMailLink">Download-Link ohne Anmeldung in der Mail</label>
+      </div>
+      <div class="alert alert-warning small mt-2 mb-0" role="note" data-hs="backup-mail-link-warning">
+        <strong>Vorsicht:</strong> Wer diesen Link hat — etwa weil die Mail weitergeleitet,
+        mitgelesen oder in einem geteilten Postfach liegt — lädt ohne Anmeldung die ganze
+        Sicherung herunter: alle Seiten, Ordner, Tags, Freigaben samt Passwort-Prüfwerten und
+        die Profil-Einstellungen. Der Link gilt <strong>24&nbsp;Stunden ab Versand</strong> und
+        nur für <strong>einen</strong> Download; danach und nach einem Download im Profil ist er
+        ungültig. Schaltest du die Option aus, gelten auch bereits verschickte Links nicht mehr.
+      </div>
+      <div class="form-check form-switch mt-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="backupResponsesAllowed"
+               data-hs="backup-responses-allowed" x-model="form.backup_responses_allowed"
+               :disabled="!canEdit('backup_responses_allowed')">
+        <label class="form-check-label" for="backupResponsesAllowed">Eingaben in Sicherungen erlauben</label>
+      </div>
+      <p class="small text-muted mb-0">
+        Ein: Wer das Recht „Eingaben der Schüler:innen speichern“ hat, kann beim Anfordern einer Sicherung die
+        gespeicherten Eingaben der Schüler:innen mitnehmen (personenbezogene Daten). Automatische
+        Sicherungen enthalten nie Eingaben, und die Mail zu einer Sicherung mit Eingaben enthält
+        keinen Download-Link. Ältere Versionen dürfen alle mitsichern, die Sicherungen anfordern dürfen.
+      </p>
+      <button class="btn btn-primary mt-3"
+              @click="save({backups_enabled: !!form.backups_enabled, backup_retention_days: form.backup_retention_days || 7, backup_max_mb: form.backup_max_mb || 0, backup_max_per_day: form.backup_max_per_day || 3, backup_reminders_enabled: !!form.backup_reminders_enabled, backups_count_toward_quota: !!form.backups_count_toward_quota, autobackup_enabled: !!form.autobackup_enabled, autobackup_interval_days: form.autobackup_interval_days, backup_mail_download_link: !!form.backup_mail_download_link, backup_responses_allowed: !!form.backup_responses_allowed})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('admin.settings') %}
+  <!-- Papierkorb-Frist (services/cleanup.py, services/user_purge.py) -->
+  <div class="card mb-3" data-hs="trash-days">
+    <div class="card-body">
+      <h2 class="h5">Papierkorb</h2>
+      <p class="small text-muted">
+        Gelöschte Seiten, Ordner, Tags und Konten bleiben so lange im Papierkorb und lassen
+        sich wiederherstellen. Danach löscht der nächtliche Aufräumlauf sie endgültig, bei
+        Konten samt allen Dateien.
+      </p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small" for="trashDays">Papierkorb-Frist (Seiten, Ordner, Konten) in Tagen</label>
+          <input type="number" class="form-control" id="trashDays" min="1" max="365"
+                 x-model.number="form.cleanup_soft_delete_days" :disabled="!canEdit('cleanup_soft_delete_days')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({cleanup_soft_delete_days: form.cleanup_soft_delete_days || 30})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if can('system.settings') %}
+  <!-- Audit-Log: Löschfrist (services/audit.py) -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Audit-Log <span class="badge text-bg-secondary fw-normal ms-1" data-hs="superadmin-only">nur Superadmin</span></h2>
+      <p class="small text-muted">
+        Das Audit-Log hält fest, wer wann was getan hat, samt IP-Adresse und Browser-Kennung.
+        Einträge, die älter als die Frist sind, löscht der nächtliche Aufräumlauf.
+        <strong>0 = nie löschen.</strong>
+      </p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small" for="auditDays">Einträge löschen nach (Tage)</label>
+          <input type="number" class="form-control" id="auditDays" min="0" max="3650"
+                 x-model.number="form.audit_retention_days" :disabled="!canEdit('audit_retention_days')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({audit_retention_days: form.audit_retention_days || 0})">
+        Speichern
+      </button>
+    </div>
+  </div>
+  {% endif %}

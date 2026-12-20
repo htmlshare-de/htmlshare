@@ -23,5 +23,5 @@ Speicher von Gruppen, zu 80 % oder mehr belegt:
 Verlauf und Einstellungen: {{ admin_url }}
 {% endif %}
 ---
-Diese Mail geht an alle aktiven Superadmins von {{ app_name }}, solange die Tagesmail unter Admin → System → „Zugriffsgrenzen“ eingeschaltet ist. Adressen stehen 7 Tage im Protokoll.
+Diese Mail geht an alle aktiven Superadmins von {{ app_name }}, solange die Tagesmail unter Admin → Einstellungen → „Zugriffsgrenzen“ eingeschaltet ist. Adressen stehen 7 Tage im Protokoll.
 {% endautoescape %}
