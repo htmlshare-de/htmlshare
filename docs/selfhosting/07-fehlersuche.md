@@ -167,7 +167,7 @@ Fehler mit Zeile und Vorschlag, ohne Werte zu zeigen:
 
 ```sh
 docker compose exec app python -m app.doctor   # Umgebung der laufenden App
-docker compose run --rm --no-deps -v "$PWD/.env:/tmp/.env:ro" app python -m app.doctor --env /tmp/.env
+docker compose run --rm --no-deps -T app python -m app.doctor --env /dev/stdin < .env
 ```
 
 Der zweite Befehl prüft die Datei selbst, auch vor dem ersten Start. Er

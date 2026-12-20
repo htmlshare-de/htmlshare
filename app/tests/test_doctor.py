@@ -174,3 +174,17 @@ def test_card_for_superadmin_only(client, completed_setup, db, monkeypatch):
 def test_no_card_without_findings(client, completed_setup, monkeypatch):
     monkeypatch.setattr(doctor, "STARTUP", [])
     assert 'data-hs="doctor-card"' not in client.get("/admin/updates").text
+
+
+def test_env_from_stdin(tmp_path):
+    """docker compose run -T app python -m app.doctor --env /dev/stdin < .env"""
+    import subprocess
+    import sys
+
+    r = subprocess.run(
+        [sys.executable, "-m", "app.doctor", "--env", "/dev/stdin"],
+        input=CLEAN.replace(GOOD_KEY, "z" * 64).encode(), capture_output=True,
+        cwd=str(__import__("pathlib").Path(__file__).resolve().parents[2]), timeout=60,
+    )
+    assert r.returncode == 1, r.stderr
+    assert b"ENCRYPTION_KEY" in r.stdout and b"zzzz" not in r.stdout

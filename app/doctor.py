@@ -217,10 +217,13 @@ def as_dicts(findings: Iterable[Finding]) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.doctor", description=__doc__.split("\n")[0])
-    parser.add_argument("--env", type=Path, help="Pfad zur .env (sonst: Umgebung des Containers)")
+    parser.add_argument(
+        "--env", type=Path,
+        help="Pfad zur .env, auch /dev/stdin (sonst: Umgebung des Containers)",
+    )
     args = parser.parse_args(argv)
     if args.env:
-        if not args.env.is_file():
+        if not args.env.exists():  # auch /dev/stdin
             print(f"Datei nicht gefunden: {args.env}", file=sys.stderr)
             return 1
         findings = check_file(args.env)
