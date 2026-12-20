@@ -6,6 +6,10 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+### Added
+
+- **YouTube-Videos teilen** (Schalter `youtube_enabled`, Vorgabe aus, je Gruppe abschaltbar, Recht `feature.youtube`): Lehrkräfte machen mit dem YouTube-Knopf im Dashboard oder **Strg+V** aus einer YouTube-Adresse eine eigene Seite der neuen Art `youtube`, auf Wunsch nur einen Ausschnitt (Start und Ende). Die Abspielseite unter `/p/` zeigt Titel, Kanal und Startbild vom eigenen Server und lädt `youtube-nocookie.com` erst nach dem Klick auf „Abspielen“; „Auf diesem Gerät immer erlauben“ merkt sich der Browser. Titel und Startbild holt der Server beim Anlegen einmal. Ausschnitt ändern hält die Adresse stabil. Postkorb, Export und Sicherung nehmen YouTube-Seiten mit. Migration 0057 (Seitenart `youtube`, Spalte `page_versions.youtube`, Spalten in `video_jobs` für die spätere Offline-Kopie). Neue Adressen `POST /api/v1/youtube/preview`, `POST /api/v1/youtube`, `PUT /api/v1/youtube/{page_id}`. Neuer Rundgang-Schritt (Version 9).
+
 ## [0.42.0] — 2026-12-20
 
 ### Added
