@@ -3,7 +3,7 @@ titel: Installation
 rolle: admin
 routen: ["/setup"]
 nur_superadmin: true
-stand: 2026-12-18
+stand: 2026-12-20
 ---
 
 Diese Seite führt dich von einem leeren Server bis zur fertig eingerichteten Instanz. Du brauchst dafür Zugriff auf die Kommandozeile des Servers. Die Beispiele verwenden die Adressen `share.example.org` und `pages.example.org` und das Verzeichnis `/opt/htmlshare`; ersetze sie durch deine eigenen. Eine ausführlichere Anleitung mit allen Varianten steht in der [Selbsthosting-Doku](https://github.com/htmlshare-de/htmlshare/blob/main/docs/selfhosting/00-ueberblick.md) des Projekts.
@@ -126,7 +126,7 @@ Diese Schritte lohnen sich direkt im Anschluss:
 
 1. **Zweiten Superadmin anlegen.** So sperrst du dich nicht aus, wenn ein Konto ausfällt. Siehe [Rollen und Rechte](rollen-und-rechte.md).
 2. **Zwei-Faktor-Anmeldung** für den Admin-Bereich einschalten. Siehe [Konfiguration](konfiguration.md).
-3. **Mailversand prüfen** unter Admin → **System** → „SMTP-Mailversand“ → **Test senden**.
+3. **Mailversand prüfen** unter Admin → **Einstellungen**, Reiter **Mail**, Karte „SMTP-Mailversand“ → **Test senden**.
 4. **Nutzungsbedingungen** anpassen und gegenlesen lassen. Siehe [Nutzungsbedingungen](nutzungsbedingungen.md).
 5. **Impressum und Datenschutz** eintragen. Siehe [Konfiguration](konfiguration.md).
 6. **Sicherung der Dateien** einrichten: Die Datenbank wird täglich automatisch gesichert, die hochgeladenen Dateien nicht. Siehe [Backup und Update](backup-und-update.md).

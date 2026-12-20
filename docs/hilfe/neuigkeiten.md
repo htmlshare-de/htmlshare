@@ -1,9 +1,19 @@
 ---
 titel: Neuigkeiten
-stand: 2026-12-15
+stand: 2026-12-20
 ---
 
 Hier steht, was sich in der Hilfe und in der App geändert hat. Das Neueste steht oben.
+
+## 20. Dezember 2026
+
+### Administration
+
+- **Admin-Menü neu gegliedert.** Das Menü **Admin** ist jetzt ein Aufklappmenü mit fünf Abschnitten: **Personen**, **Gruppe**, **Aufsicht**, **Mitteilungen** und **Instanz**. Abschnitte, in denen du nichts siehst, fehlen ([Hilfe für die Administration](admin/index.md)).
+- **Neue Startseite „Übersicht“.** Unter Admin → **Übersicht** zeigt je Abschnitt eine Kachel, was gerade ansteht: aktive und bald ablaufende Konten, offene Meldungen, Traffic, erreichte Zugriffsgrenzen, Banner, Version und neue Updates. Warnungen sind hervorgehoben. Admins einer Gruppe sehen die Zahlen ihrer Gruppe.
+- **Einstellungen mit Reitern.** Die Seiten „Einstellungen“ und „System“ sind jetzt eine Seite mit sieben Reitern. Karten, die nur Superadmins ändern, tragen das Abzeichen **nur Superadmin**; Admins sehen sie nicht. Die Adresse merkt sich den Reiter ([Konfiguration](admin/konfiguration.md)).
+- **„Wartung & Banner“ ist geteilt.** Banner, Wartungs-Mail und Update-Info stehen unter Admin → **Banner und Mails** ([Banner und Mails](admin/mitteilungen.md)). Version, Updates, automatische Updates und Vorschaubilder stehen unter Admin → **Updates und Wartung** (nur Superadmin), dort jetzt auch der Schalter **Updates im Admin-Bereich anzeigen** ([Updates und Wartung](admin/wartung.md)).
+- **Alte Adressen leiten weiter.** Lesezeichen auf `/admin/system` führen zu den Einstellungen, `/admin/wartung` führt Superadmins zu „Updates und Wartung“ und alle anderen zu „Banner und Mails“.
 
 ## 15. Dezember 2026
 

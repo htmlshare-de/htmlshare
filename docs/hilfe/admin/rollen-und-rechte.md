@@ -3,7 +3,7 @@ titel: Rollen und Rechte
 rolle: admin
 routen: ["/admin/permissions"]
 nur_superadmin: false
-stand: 2026-12-03
+stand: 2026-12-20
 ---
 
 HTMLShare hat drei feste Rollen. Was die Rollen Admin und Lehrkraft dürfen, legst du auf der Seite Admin → **Berechtigungen** fest. Einzelne Konten können davon abweichen. Diese Seite erklärt die Rollen, die Rechte-Tabelle, den Standardmodus und wie ein Konto Superadmin wird.
@@ -116,7 +116,7 @@ Hat ein Superadmin die [Gruppen](gruppen.md) eingeschaltet, kommen zwei Dinge da
 
 **Regeln je Gruppe sind eine zusätzliche Grenze.** Unter Admin → Gruppen → **Regeln** sperrt ein Superadmin einzelne Rechte für eine ganze Gruppe. Ein Recht wirkt für ein Konto also nur, wenn alle vier Bedingungen erfüllt sind:
 
-1. Die Funktion ist auf der Instanz eingeschaltet (Admin → System).
+1. Die Funktion ist auf der Instanz eingeschaltet (Admin → **Einstellungen**).
 2. Die Rolle des Kontos hat das Recht (Seite „Berechtigungen“).
 3. Das Recht ist für die Gruppe des Kontos nicht gesperrt (Regeln der Gruppe).
 4. Für das Konto steht es nicht auf „aus“ (**Rechte …**).

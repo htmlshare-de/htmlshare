@@ -3,7 +3,7 @@ titel: Backup und Update
 rolle: admin
 routen: []
 nur_superadmin: true
-stand: 2026-11-11
+stand: 2026-12-20
 ---
 
 Diese Seite beschreibt, wie die Daten deiner Instanz gesichert werden, wie du eine Sicherung zurückspielst und wie du eine neue Version einspielst – auf dem Server oder aus dem Admin-Bereich. Alle Befehle führst du auf dem Server im Verzeichnis der Installation aus, in den Beispielen `/opt/htmlshare`.
@@ -116,7 +116,7 @@ docker compose exec db-backup sh -c 'dropdb -h db -U "$POSTGRES_USER" htmlshare_
    docker compose start app
    ```
 
-5. Prüfen: Melde dich an und sieh unter Admin → Wartung & Banner nach, ob **Version** und **Datenbank-Revision** angezeigt werden.
+5. Prüfen: Melde dich als Superadmin an und sieh unter Admin → **Updates und Wartung** nach, ob **Version** und **Datenbank-Revision** angezeigt werden.
 
 Die Sicherung muss zum Programmstand passen: Eine Sicherung aus einer älteren Version bringt die App beim Start selbst auf den aktuellen Stand. Eine Sicherung aus einer **neueren** Version passt nicht zu einem älteren Programmstand.
 
@@ -124,7 +124,7 @@ Die Sicherung muss zum Programmstand passen: Eine Sicherung aus einer älteren V
 
 Jede Version von HTMLShare trägt eine Nummer wie `v0.12.0`. Vorabversionen zum Testen heißen `v0.12.0-rc1`. Dein Server spielt nur Versionen ein, die auf der Hauptlinie des Programmstands liegen. Wer Versionen herausgeben darf, regelt die Stelle, die sie herausgibt, an der Quelle (Tag-Schutz auf GitHub). Eine digitale Unterschrift der Versionen prüft der Server seit 0.14.0 nicht mehr; eine vorhandene Datei `/etc/htmlshare-updater/allowed_signers` darf liegen bleiben.
 
-Welche Version läuft, siehst du unter Admin → Wartung & Banner oder mit diesem Befehl:
+Welche Version läuft, siehst du als Superadmin unter Admin → **Updates und Wartung**, auf der Admin-Übersicht in der Kachel **Instanz** oder mit diesem Befehl:
 
 ```sh
 curl -fsS http://127.0.0.1:8000/healthz
@@ -230,15 +230,15 @@ Der Dienst aktualisiert stündlich und nach jedem Update die Liste der verfügba
 ### Einmalige Voraussetzungen
 
 1. Der Update-Dienst ist auf dem Server eingerichtet (Abschnitt oben).
-2. Unter Admin → **System** ist in der Karte „Updates aus dem Admin-Bereich“ der Schalter **Updates im Admin-Bereich anzeigen** eingeschaltet und gespeichert.
+2. Unter Admin → **Updates und Wartung** ist in der Karte „Updates aus dem Admin-Bereich“ der Schalter **Updates im Admin-Bereich anzeigen** eingeschaltet und gespeichert.
 3. Du bist Superadmin (siehe [Rollen und Rechte](rollen-und-rechte.md)).
 4. Du hast im Profil die Zwei-Faktor-Anmeldung eingerichtet. Das ist für Updates immer Pflicht, auch wenn die Richtlinie für den Admin-Bereich auf „Aus“ steht.
 
-![Karte „Updates aus dem Admin-Bereich“ auf der Seite „System“ mit dem Schalter „Updates im Admin-Bereich anzeigen“](../bilder/admin/backup-und-update-1.png)
+![Karte „Updates aus dem Admin-Bereich“ auf der Seite „Updates und Wartung“ mit dem Schalter „Updates im Admin-Bereich anzeigen“](../bilder/admin/backup-und-update-1.png)
 
 ### Ablauf
 
-1. Öffne Admin → **Wartung & Banner**. Die Karte „Version und Updates“ zeigt die laufende Version und die möglichen Ziele mit ihrem Release-Text.
+1. Öffne Admin → **Updates und Wartung**. Die Karte „Version und Updates“ zeigt die laufende Version und die möglichen Ziele mit ihrem Release-Text.
 2. Klicke bei der gewünschten Version auf **Auf … aktualisieren …**.
 3. Wähle **Jetzt** oder **Geplant** mit Datum und Uhrzeit.
 4. Entscheide, ob ein Hinweis-Banner für alle gesetzt wird.
@@ -246,7 +246,7 @@ Der Dienst aktualisiert stündlich und nach jedem Update die Liste der verfügba
 
 Alle aktiven Admins bekommen eine Mail. Während des Updates ist die App kurz nicht erreichbar; die Karte lädt neu, sobald die neue Version antwortet. Scheitert das Update, steht in der Karte, ob automatisch zurückgenommen wurde oder ob die Sicherung nötig ist. Der Pfad der Sicherung steht dort und in der Mail des Servers.
 
-Alle Einzelheiten der Karte stehen unter [Wartung und Banner](wartung.md).
+Alle Einzelheiten der Karte stehen unter [Updates und Wartung](wartung.md).
 
 ### Automatische Updates
 

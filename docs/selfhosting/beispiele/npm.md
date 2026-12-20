@@ -33,7 +33,7 @@ proxy_read_timeout 300s;
 proxy_send_timeout 300s;
 ```
 
-Schaltet ihr die Video-Umwandlung ein (Admin → System → Videos), braucht die
+Schaltet ihr die Video-Umwandlung ein (Admin → Einstellungen → Funktionen → Videos), braucht die
 Upload-Adressen für Originale eine größere Grenze (Vorgabe 500 MB): die im
 Dashboard und die Einmal-Adresse `/vu/…` für KI-Assistenten. Ergänze dafür im
 selben Feld:

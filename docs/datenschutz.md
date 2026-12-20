@@ -185,7 +185,7 @@ User-Löschung, Setup-Abschluss). Enthält:
 
 Speicherdauer: in der Voreinstellung unbegrenzt (nachweisbare Audit-Spur für
 sicherheits- und disziplinarrechtliche Vorgänge). Ein Superadmin kann unter
-Admin → System → „Audit-Log“ eine Frist in Tagen setzen
+Admin → Einstellungen → Sicherung und Fristen → „Audit-Log“ eine Frist in Tagen setzen
 (`app_settings.audit_retention_days`, 0 = nie löschen); ältere Einträge löscht
 dann der nächtliche Aufräumlauf.
 

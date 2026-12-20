@@ -3,10 +3,10 @@ titel: Partner-Apps
 rolle: admin
 routen: ["/admin/partner"]
 nur_superadmin: false
-stand: 2026-11-11
+stand: 2026-12-20
 ---
 
-Eine Partner-App ist eine fremde Anwendung, zum Beispiel das Autorentool Scormit, die SCORM-Pakete direkt in das Konto einer Lehrkraft sendet. Das Paket landet dort als neue, **nicht öffentliche** Seite oder als neue Version einer Seite, die die Partner-App selbst angelegt hat. Lesen, löschen oder freigeben kann eine Partner-App nichts. Die Verwaltung findest du unter Admin → **Partner-Apps**.
+Eine Partner-App ist eine fremde Anwendung, zum Beispiel das Autorentool Scormit, die SCORM-Pakete direkt in das Konto einer Lehrkraft sendet. Das Paket landet dort als neue, **nicht öffentliche** Seite oder als neue Version einer Seite, die die Partner-App selbst angelegt hat. Lesen, löschen oder freigeben kann eine Partner-App nichts. Die Verwaltung findest du unter Admin → **Partner-Apps**: als Superadmin im Abschnitt **Instanz**, als Admin mit dem Recht für Zuordnungen im Abschnitt **Personen**.
 
 Die Aufgaben sind geteilt:
 
@@ -19,7 +19,7 @@ Die Aufgaben sind geteilt:
 
 Die Funktion ist in der Vorgabe ausgeschaltet. Dann steht auf der Seite „Partner-Apps sind auf dieser Instanz ausgeschaltet.“
 
-1. Öffne Admin → **System**.
+1. Öffne Admin → **Einstellungen** und wähle den Reiter **API und KI**.
 2. Schalte in der Karte „API-Tokens“ **API-Tokens erlauben** ein, falls es aus ist.
 3. Schalte **Partner-Apps erlauben (z. B. Scormit)** ein.
 4. Klicke auf **Speichern**.

@@ -3,7 +3,7 @@ titel: Nutzungsbedingungen
 rolle: admin
 routen: ["/admin/nutzungsbedingungen"]
 nur_superadmin: false
-stand: 2026-11-25
+stand: 2026-12-20
 ---
 
 Jede Person mit Konto muss den Nutzungsbedingungen zustimmen, bevor sie die App nutzt. Unter Admin → **Nutzungsbedingungen** bearbeitest du den Text und legst fest, wie oft die Zustimmung erneuert wird. Impressum und Datenschutzerklärung pflegst du an anderer Stelle; auch das steht auf dieser Seite.
@@ -56,9 +56,9 @@ Zustimmung, Ablehnung und jede Änderung des Textes stehen im [Audit-Log](audit-
 
 ## Impressum und Datenschutzerklärung
 
-Diese beiden Texte stehen nicht hier, sondern unter Admin → **Einstellungen** in der Karte „Registrierung & Startseite“.
+Diese beiden Texte stehen nicht hier, sondern unter Admin → **Einstellungen**, Reiter **Anmeldung und Konten**, in der Karte „Registrierung & Startseite“.
 
-1. Öffne Admin → **Einstellungen**.
+1. Öffne Admin → **Einstellungen** und wähle den Reiter **Anmeldung und Konten**.
 2. Trage den Text in die Felder **Impressum** und **Datenschutz** ein. Es ist reiner Text; Absätze bleiben erhalten.
 3. Klicke in der Karte auf **Speichern**.
 

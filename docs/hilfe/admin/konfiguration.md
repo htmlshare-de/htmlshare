@@ -3,16 +3,20 @@ titel: Konfiguration
 rolle: admin
 routen: ["/admin/settings", "/admin/system"]
 nur_superadmin: false
-stand: 2026-12-19
+stand: 2026-12-20
 ---
 
-Die Einstellungen einer Instanz verteilen sich auf zwei Seiten. Unter Admin → **Einstellungen** steht, was Admins für den Alltag einstellen. Unter Admin → **System** steht, was Betrieb und Sicherheit betrifft; diese Seite sehen nur Superadmins. Jede Karte hat ihren eigenen Knopf zum Speichern. Nach dem Speichern erscheint oben kurz „Gespeichert.“
+Alle Einstellungen der Instanz stehen auf einer Seite: Admin → **Einstellungen**. Die Seite hat sieben Reiter: **Allgemein**, **Anmeldung und Konten**, **Funktionen**, **Speicher und Grenzen**, **Mail**, **Sicherung und Fristen** sowie **API und KI**. Jede Karte hat ihren eigenen Knopf zum Speichern. Nach dem Speichern erscheint oben kurz „Gespeichert.“
+
+Die Adresse merkt sich den Reiter, zum Beispiel `/admin/settings?reiter=grenzen`. So kannst du einen Reiter als Lesezeichen ablegen oder weitergeben. Ein Link auf eine Karte, etwa `/admin/settings#zugriffsgrenzen`, öffnet gleich den passenden Reiter. Die frühere Seite **System** gibt es nicht mehr; `/admin/system` führt hierher.
 
 ## Wer darf was ändern?
 
-Auf der Seite **Einstellungen** sind einzelne Felder und Schalter für Admins ausgegraut oder gar nicht sichtbar. Der Hinweis dazu lautet „Ausgegraute Felder stellt ein Superadmin ein.“ Die Regel dahinter: Admins ändern Werte und Fristen, Superadmins schalten ganze Funktionen ein und aus und hinterlegen Adressen und Zugangsdaten.
+Admins sehen die Karten, die ihnen gehören. Superadmins sehen zusätzlich die Karten mit dem Abzeichen **nur Superadmin**; das sind die Karten der früheren Seite „System“. Ein Reiter, in dem du keine Karte siehst, fehlt ganz. Als Admin siehst du deshalb zum Beispiel den Reiter **Mail** nicht.
 
-| Karte auf „Einstellungen“ | Admin ändert | nur Superadmin |
+In den Karten für Admins sind einzelne Felder und Schalter für Admins ausgegraut oder gar nicht sichtbar. Der Hinweis dazu lautet „Ausgegraute Felder stellt ein Superadmin ein.“ Die Regel dahinter: Admins ändern Werte und Fristen, Superadmins schalten ganze Funktionen ein und aus und hinterlegen Adressen und Zugangsdaten.
+
+| Karte | Admin ändert | nur Superadmin |
 |---|---|---|
 | Branding & Subdomains | App-Name, Akzentfarbe | App-Subdomain, Page-Subdomain |
 | Kontakt der Administration | Name und E-Mail | – |
@@ -21,13 +25,15 @@ Auf der Seite **Einstellungen** sind einzelne Felder und Schalter für Admins au
 | Eingaben speichern | Aufbewahrung in Tagen | Schalter, Höchstzahl und Größe der Stände |
 | Registrierung & Startseite | Speicher neuer Konten, Infoseite, Impressum, Datenschutz | Schalter „Selbstregistrierung per Einladungscode erlauben“ |
 
-Alle übrigen Karten auf „Einstellungen“ ändern Admins vollständig.
+Alle übrigen Karten ohne Abzeichen ändern Admins vollständig.
+
+> **Mit Gruppen:** Sind [Gruppen](gruppen.md) eingeschaltet, sehen Admins einer Gruppe die Seite „Einstellungen“ nicht. Was für alle Gruppen gilt, stellen dann nur Superadmins ein. Jede Gruppe kann von den Vorgaben abweichen; das steht oben auf der Seite als Hinweis mit dem Weg zu Admin → **Gruppen** → „Einstellungen“.
+
+Ganz oben auf der Seite stehen drei Kennzahlen: **Benutzer**, **Seiten** und **belegter Speicher**.
 
 ![Seite „Einstellungen“ mit den drei Kennzahlen Benutzer, Seiten und belegter Speicher und den ersten Karten](../bilder/admin/konfiguration-1.png)
 
-## Seite „Einstellungen“
-
-Öffne Admin → **Einstellungen**. Ganz oben siehst du drei Kennzahlen: **Benutzer**, **Seiten** und **belegter Speicher**.
+## Reiter „Allgemein“
 
 ### App-Icon
 
@@ -46,31 +52,6 @@ Klicke auf **Speichern**. Weicht die App-Subdomain von der Adresse ab, unter der
 
 > **Achtung:** Nach einer Änderung der App-Subdomain liefert die App ihre Oberfläche nur noch unter der neuen Adresse vollständig aus. Richte zuerst DNS und Reverse Proxy ein (siehe [Installation](installation.md)), ändere dann die Adresse.
 
-### Anmeldung über IServ
-
-Lehrkräfte können sich zusätzlich über das IServ der Schule anmelden. Die Anmeldung mit E-Mail und Passwort bleibt daneben erhalten.
-
-> **Mit Gruppen:** Sind [Gruppen](gruppen.md) eingeschaltet, hat jede Gruppe ihren eigenen IServ. Die Karte steht dann nicht mehr hier, sondern unter Admin → **Gruppen** → **IServ**. Die Werte dieser Karte gehören zur Standardgruppe.
-
-Ohne Gruppen gilt: Der Status oben in der Karte zeigt **aktiv**, **konfiguriert, ausgeschaltet** oder **nicht konfiguriert**.
-
-**Einrichten (nur Superadmin):**
-
-> **IServer im internen Netz:** Die App ruft eine IServ-Adresse nur ab, wenn sie ins öffentliche Internet zeigt und mit `https://` auf dem üblichen Port erreichbar ist. Das schützt davor, dass jemand über das Adressfeld Rechner im internen Netz abfragen lässt. Steht ein IServ nur intern, trag seinen Hostnamen (ohne `https://`, einen je Zeile) auf dieser Seite unter **IServer im internen Netz (Ausnahmeliste)** ein und speichere mit **IServ-Einstellungen speichern**. Die Liste gilt für alle Gruppen und ist anfangs leer.
-
-1. Lege in IServ unter *Verwaltung → System → Single-Sign-on → OAuth-Clients* einen Client an. Die nötigen Angaben stehen unten in der Karte unter „Was in IServ einzutragen ist“: **Weiterleitungs-URI** (mit **kopieren** übernehmen), **Scopes**, **Grant-Typ** (nur „Autorisierungs-Code“), **Vertrauenswürdig** (Ja) und **Gruppen / Rollen** (auf das Kollegium beschränken). Die Weiterleitungs-URI muss in IServ exakt so stehen. Client-ID und Client-Geheimnis zeigt IServ erst nach dem Speichern, auf der Seite des Clients. Alle Schritte im IServ mit Bildern und Video: [IServ für die eigene Gruppe einrichten](iserv-einrichten.md).
-2. Trage in HTMLShare **IServ-Adresse** (mit `https://`, ohne Pfad), **Client-ID** und **Client-Secret** ein.
-3. Klicke auf **IServ-Einstellungen speichern**, dann auf **Verbindung prüfen**. Die Prüfung meldet Probleme mit Adresse, Erreichbarkeit und Scopes im Klartext, ohne eine Anmeldung auszulösen.
-4. Schalte erst danach **Anmeldung über IServ einschalten** ein und speichere erneut. Auf der Anmeldeseite erscheint dann der IServ-Knopf.
-
-**Im Alltag (Admin):**
-
-- **Zugelassene IServ-Rollen und -Gruppen**: Liste von Wörtern, Vorgabe `lehrer`, `teacher`, `kollegium`. Ein IServ-Konto ist zugelassen, wenn der Name einer seiner Rollen oder Gruppen eines dieser Wörter enthält („lehrer“ trifft also auch „Lehrerrat“). Mit **Hinzufügen** schaltest du weitere Rollen frei, zum Beispiel `mitarbeiter`; das Kreuz entfernt einen Eintrag. Mindestens ein Eintrag bleibt, höchstens 20 sind möglich. Gespeichert wird erst mit **IServ-Einstellungen speichern**.
-- **Zugelassene Personen ohne Konto automatisch anlegen**: Wer eine zugelassene Rolle oder Gruppe mitbringt, bekommt beim ersten Anmelden ein Konto. Alle bekommen dieselbe Rolle: Lehrkraft. Admin-Rechte vergibt IServ nie.
-- **Kontakt der Administration**: steht in einer eigenen Karte auf derselben Seite, siehe unten.
-
-![Karte „Anmeldung über IServ“ mit der Liste „Zugelassene IServ-Rollen und -Gruppen“ (lehrer, teacher, kollegium) und dem Schalter „Zugelassene Personen ohne Konto automatisch anlegen“](../bilder/admin/konfiguration-4.png)
-
 ### Kontakt der Administration
 
 In der Karte **Kontakt der Administration** trägst du ein, an wen sich Lehrkräfte und Admins wenden: eine **E-Mail**-Adresse und freiwillig einen **Namen**. Klicke danach auf **Speichern**. Die Angaben erscheinen an diesen Stellen:
@@ -83,34 +64,59 @@ In der Karte **Kontakt der Administration** trägst du ein, an wen sich Lehrkrä
 
 Bleiben die Felder leer, steht dort „die Administration dieser Instanz“ bzw. „der Betreiber dieser Instanz“. Die Karte gibt es auch bei eingeschalteten Gruppen.
 
-**Zwei Stellen entscheiden, wer hineinkommt.** Zuerst prüft IServ selbst: Ist der OAuth-Client dort auf bestimmte Rollen oder Gruppen beschränkt, weist IServ alle anderen ab, bevor sie HTMLShare erreichen. Danach prüft HTMLShare die Liste oben. Eine neue Rolle muss deshalb an beiden Stellen freigegeben sein.
+### Quellcode (nur Superadmin)
 
-Wer schon ein Konto hat, verknüpft es im eigenen Profil mit IServ (siehe [Profil](../lehrkraefte/profil.md)). Automatisch verknüpft wird nie.
+HTMLShare steht unter der GNU AGPL. Wer eine veränderte Fassung als Webdienst betreibt, muss den Nutzer:innen den Quellcode anbieten. Dafür steht im Hilfe-Menü und im Fuß der öffentlichen Hilfe der Link „Quellcode (AGPL)“.
 
-### Speicher je Konto
+- **Adresse des Quellcodes**: Hast du den Code verändert, trag hier die Adresse deines Quellcodes ein. Nur Adressen mit `https://` sind möglich.
+- Ein leeres Feld blendet den Link aus.
 
-**Vorgabe (MB)** ist das Speicherkontingent aller Konten ohne eigenen Wert; sie wirkt sofort. Neben dem Feld siehst du, wie viele Konten der Vorgabe folgen und wie viele mit dem neuen Wert über ihrem Kontingent lägen. Deren Seiten bleiben erhalten, nur neue Uploads werden abgelehnt. Einzelnen Konten gibst du einen eigenen Wert unter [Benutzer verwalten](benutzer.md). Konten aus Einladungscodes behalten den Wert ihrer Einladung.
+Klicke auf **Speichern**.
 
-### Token-Gültigkeitsdauer
+### Hilfe und Erklärvideo
 
-**Einladungs-Link gültig (Stunden)** und **Passwort-Reset-Link gültig (Stunden)** gelten für neu erstellte Links (1 bis 720 Stunden, Vorgabe 168 Stunden = 7 Tage).
+Die Hilfethemen und Videos sehen alle angemeldeten Konten über das Fragezeichen oben rechts unter „Alle Hilfethemen“. Mit dem Schalter **Videos für Lehrkräfte öffentlich zeigen** sind die drei Videos für Lehrkräfte zusätzlich ohne Anmeldung erreichbar, zum Beispiel als Link in einer Infomail: der Überblick (`/info/video/lehrkraefte`), „Seite mit KI bauen“ (`/info/video/lehrkraefte-ki`) und „Mit KI sortieren und aufräumen“ (`/info/video/lehrkraefte-ki-aufraeumen`). Die Adressen stehen nach dem Einschalten unter dem Schalter. Das Video für die Administration bleibt immer hinter der Anmeldung. Klicke auf **Speichern**.
 
-### Versand an Kolleg:innen (Postkorb)
+Ob auch die Hilfeseiten für Lehrkräfte ohne Anmeldung lesbar sind, entscheidet ein Superadmin in der Karte darunter (siehe „Hilfe öffentlich zeigen“). Beide Schalter sind unabhängig voneinander. Die öffentliche Hilfe zeigt die Videos nur, wenn **Videos für Lehrkräfte öffentlich zeigen** an ist.
 
-Lehrkräfte schicken Seiten und Ordner an andere Konten; die Empfänger:innen nehmen eine eigene Kopie an oder lehnen ab (siehe [Postkorb](../lehrkraefte/postkorb.md)).
+### Hilfe öffentlich zeigen (nur Superadmin)
 
-- **Senden an Kolleg:innen erlauben** (nur Superadmin)
-- **Abholfrist (Tage)**, **Max. offene Sendungen pro Person**, **Max. Empfänger:innen pro Sendung**
+Mit dem Schalter **Hilfe für Lehrkräfte öffentlich zeigen** ist die Hilfe für Lehrkräfte ohne Anmeldung lesbar, zum Beispiel für Kolleg:innen, die HTMLShare noch nicht kennen. Auch Suchmaschinen finden die Seiten dann. Die Vorgabe ist aus.
 
-### Eingaben speichern (Beta)
+![Karte „Hilfe öffentlich zeigen“ im Reiter „Allgemein“ mit dem Schalter „Hilfe für Lehrkräfte öffentlich zeigen“, der Adresse der öffentlichen Hilfe und der Zahl der Hilfeseiten, die dazugehören](../bilder/admin/konfiguration-10.png)
 
-Lehrkräfte können je Freigabe einschalten, dass Eingaben der Schüler:innen auf dem Server gespeichert werden (siehe [Eingaben speichern](../lehrkraefte/eingaben-speichern.md)).
+**Was öffentlich wird**
 
-- **Speichern von Eingaben erlauben** (nur Superadmin). Ausschalten stoppt das Speichern sofort; vorhandene Stände bleiben bis zum Ablauf der Frist liegen.
-- **Aufbewahrung nach letzter Änderung (Tage)**: Vorgabe 90.
-- **Max. Stände je Freigabe** und **Max. Größe eines Stands (KB)** (nur Superadmin).
+- die Übersicht unter `/info/hilfe` und die einzelnen Hilfeseiten für Lehrkräfte unter `/info/hilfe/<seite>`, mit ihren Bildern,
+- die Videos für Lehrkräfte, aber nur, wenn zusätzlich **Videos für Lehrkräfte öffentlich zeigen** an ist (Karte „Hilfe und Erklärvideo“ im selben Reiter),
+- eine Liste der öffentlichen Hilfeseiten für Suchmaschinen unter `/sitemap.xml`.
 
-> **Achtung:** Mit dieser Funktion entstehen Daten von Schüler:innen. Kläre das Einschalten vorher mit der oder dem Datenschutzbeauftragten. Mehr dazu unter [Datenschutz](datenschutz.md).
+**Was nie öffentlich wird**
+
+- die Hilfe für die Administration und ihre Videos,
+- die Neuigkeiten, der Rundgang, der Kurzüberblick und der KI-Prompt,
+- Seiten, Freigaben und Konten der Lehrkräfte.
+
+![Öffentliche Hilfe ohne Anmeldung: schmaler Kopf mit „Anmelden“, Einleitung, Hinweis „Du liest die Hilfe ohne Anmeldung“ und die Liste der Hilfeseiten](../bilder/admin/konfiguration-11.png)
+
+**So schaltest du ein**
+
+1. Trage im Reiter **Anmeldung und Konten**, Karte „Registrierung & Startseite“, **Impressum** und **Datenschutz** ein. Ohne beide Texte lässt sich der Schalter nicht einschalten; die Karte zeigt dann einen gelben Hinweis.
+2. Ergänze die Datenschutzerklärung der Instanz um die öffentliche Hilfe (siehe [Datenschutz](datenschutz.md)).
+3. Prüfe im Reiter **Allgemein** die Karte **Kontakt der Administration**. Steht dort eine E-Mail-Adresse, erscheint sie mit dem Namen auf jeder öffentlichen Hilfeseite.
+4. Schalte **Hilfe für Lehrkräfte öffentlich zeigen** ein und klicke auf **Speichern**. Unter dem Schalter steht die Adresse zum Weitergeben.
+
+**Was du wissen solltest**
+
+- **Ausgeschaltete Funktionen fehlen.** Eine Hilfeseite erscheint nur, wenn ihre Funktion an der Instanz eingeschaltet ist. Das betrifft API-Tokens, Eingaben speichern, Feedback, Linksammlung, Postkorb, SCORM-Pakete, Sicherung und Videos. Die Karte zeigt, wie viele Seiten gerade dazugehören und welche fehlen. Schaltest du eine Funktion später ein oder aus, folgt die öffentliche Hilfe sofort. Abweichungen einzelner Gruppen spielen dafür keine Rolle; es zählt der Wert der Instanz.
+- **Fehlt ein Rechtstext, ruht die Hilfe.** Leert später jemand das Impressum oder den Datenschutz, antworten alle öffentlichen Hilfeseiten mit „nicht gefunden“, bis der Text wieder da ist. Der Schalter bleibt dabei an.
+- **Verweise führen nicht hinter die Anmeldung.** In der öffentlichen Fassung zeigen Verweise nur auf andere öffentliche Hilfeseiten. Was dort nicht öffentlich ist, steht als normaler Text da. Oben auf jeder Seite steht ein Hinweis, dass die beschriebenen Knöpfe erst nach der Anmeldung zu sehen sind.
+- **Kein Cookie.** Beim Lesen der öffentlichen Hilfe setzt die App kein Cookie.
+- **Zwischenspeicher.** Browser und Proxys dürfen die Seiten fünf Minuten vorhalten, Bilder und Videos einen Tag. Nach dem Ausschalten kann eine Seite deshalb noch bis zu fünf Minuten lang erscheinen.
+- **Wer findet die Hilfe?** Solange sie öffentlich ist, steht auf der Anmeldeseite unten und auf der Infoseite oben der Verweis **Hilfe**. Angemeldete sehen in den Hilfethemen die Zeile „Diese Hilfe ist auch ohne Anmeldung lesbar“ mit der Adresse.
+- **Nur Superadmins** sehen und ändern den Schalter. Je Gruppe lässt er sich nicht einstellen. Jede Änderung steht im [Audit-Log](audit-log.md).
+
+## Reiter „Anmeldung und Konten“
 
 ### Registrierung & Startseite
 
@@ -119,26 +125,58 @@ Lehrkräfte können je Freigabe einschalten, dass Eingaben der Schüler:innen au
 - **Infoseite statt Anmeldeseite zeigen** und **Seite für die Infoseite**: Besucher ohne Anmeldung sehen auf der Startseite eine deiner öffentlichen Seiten, darüber „Anmelden“. Zur Auswahl stehen deine öffentlichen Freigaben ohne Passwort. Wird die Seite privat oder gelöscht, erscheint wieder die Anmeldeseite.
 - **Impressum** und **Datenschutz**: reiner Text, Absätze bleiben erhalten. Die Texte erscheinen unter `/impressum` und `/datenschutz` und als Link auf der Anmeldeseite und im Hilfe-Menü. Ein leeres Feld heißt: keine Seite und kein Link.
 
-### Datenschutz-Check
+### Anmeldung über IServ
 
-Nach jedem Upload prüft die App, welche fremden Anbieter eine Seite beim Öffnen lädt und ob Dateien fehlen. Die Lehrkraft sieht einen kurzen Bericht. Der Check blockiert keinen Upload.
+Lehrkräfte können sich zusätzlich über das IServ der Schule anmelden. Die Anmeldung mit E-Mail und Passwort bleibt daneben erhalten.
 
-Der Check achtet außerdem auf den Inhalt: vermutetes Material für Lehrkräfte (zum Beispiel „Erwartungshorizont“ oder „Lehrkraft“ im Titel), selbstgebaute Abgabe-Codes und Namensfelder. Eine neue Seite mit vermutetem Material für Lehrkräfte bekommt eine private statt einer öffentlichen Freigabe; die Lehrkraft kann sie danach selbst öffentlich stellen und wird dabei einmal gefragt. Im Audit-Log steht dann bei „page.created“ der Vermerk `held_private`. Ist der Check ausgeschaltet, entfällt das alles.
+> **Mit Gruppen:** Sind [Gruppen](gruppen.md) eingeschaltet, hat jede Gruppe ihren eigenen IServ. Die Karte zeigt dann nur den Hinweis, dass IServ je Gruppe eingestellt wird: unter Admin → **Gruppen** → **IServ**. Die bisherigen Werte stehen dort an der Standardgruppe.
 
-Nach einem Update zeigt dir ein Skript, wie viele bestehende Seiten betroffen sind. Es zählt nur, gibt keine Inhalte und keine Titel aus und ändert nichts. Auf dem Server im Ordner der Instanz:
+Ohne Gruppen gilt: Der Status oben in der Karte zeigt **aktiv**, **konfiguriert, ausgeschaltet** oder **nicht konfiguriert**.
 
-```sh
-docker compose exec -T -e PYTHONPATH=/app app python - < scripts/inhalts_auswertung.py
-```
+**Einrichten (nur Superadmin):**
 
-Die Ausgabe nennt je Signal die Zahl der Seiten und je Konto die Zahl der Seiten mit vermutetem Material für Lehrkräfte oder eigenem Abgabe-Code. So weißt du, wen du ansprechen solltest. Bestehende Freigaben ändert das Update nicht.
+> **IServer im internen Netz:** Die App ruft eine IServ-Adresse nur ab, wenn sie ins öffentliche Internet zeigt und mit `https://` auf dem üblichen Port erreichbar ist. Das schützt davor, dass jemand über das Adressfeld Rechner im internen Netz abfragen lässt. Steht ein IServ nur intern, trag seinen Hostnamen (ohne `https://`, einen je Zeile) in dieser Karte unter **IServer im internen Netz (Ausnahmeliste)** ein und speichere mit **IServ-Einstellungen speichern**. Die Liste gilt für alle Gruppen und ist anfangs leer.
 
-- **Datenschutz-Check anzeigen**
-- **Weitere eigene Hosts (einer pro Zeile)**: Adressen, die wie die eigenen behandelt und nicht gemeldet werden, zum Beispiel das IServ der Schule. Nur Namen, ohne `https://` und Pfad.
+1. Lege in IServ unter *Verwaltung → System → Single-Sign-on → OAuth-Clients* einen Client an. Die nötigen Angaben stehen unten in der Karte unter „Was in IServ einzutragen ist“: **Weiterleitungs-URI** (mit **kopieren** übernehmen), **Scopes**, **Grant-Typ** (nur „Autorisierungs-Code“), **Vertrauenswürdig** (Ja) und **Gruppen / Rollen** (auf das Kollegium beschränken). Die Weiterleitungs-URI muss in IServ exakt so stehen. Client-ID und Client-Geheimnis zeigt IServ erst nach dem Speichern, auf der Seite des Clients. Alle Schritte im IServ mit Bildern und Video: [IServ für die eigene Gruppe einrichten](iserv-einrichten.md).
+2. Trage in HTMLShare **IServ-Adresse** (mit `https://`, ohne Pfad), **Client-ID** und **Client-Secret** ein.
+3. Klicke auf **IServ-Einstellungen speichern**, dann auf **Verbindung prüfen**. Die Prüfung meldet Probleme mit Adresse, Erreichbarkeit und Scopes im Klartext, ohne eine Anmeldung auszulösen.
+4. Schalte erst danach **Anmeldung über IServ einschalten** ein und speichere erneut. Auf der Anmeldeseite erscheint dann der IServ-Knopf.
 
-### Papierkorb
+**Im Alltag (Admin):**
 
-**Papierkorb-Frist (Seiten, Ordner, Konten) in Tagen**: So lange lassen sich gelöschte Seiten, Ordner, Tags und Konten wiederherstellen (1 bis 365, Vorgabe 30). Danach löscht der nächtliche Aufräumlauf sie endgültig, bei Konten samt allen Dateien.
+- **Zugelassene IServ-Rollen und -Gruppen**: Liste von Wörtern, Vorgabe `lehrer`, `teacher`, `kollegium`. Ein IServ-Konto ist zugelassen, wenn der Name einer seiner Rollen oder Gruppen eines dieser Wörter enthält („lehrer“ trifft also auch „Lehrerrat“). Mit **Hinzufügen** schaltest du weitere Rollen frei, zum Beispiel `mitarbeiter`; das Kreuz entfernt einen Eintrag. Mindestens ein Eintrag bleibt, höchstens 20 sind möglich. Gespeichert wird erst mit **IServ-Einstellungen speichern**.
+- **Zugelassene Personen ohne Konto automatisch anlegen**: Wer eine zugelassene Rolle oder Gruppe mitbringt, bekommt beim ersten Anmelden ein Konto. Alle bekommen dieselbe Rolle: Lehrkraft. Admin-Rechte vergibt IServ nie.
+- **Kontakt der Administration**: steht in einer eigenen Karte im Reiter **Allgemein**, siehe oben.
+
+![Karte „Anmeldung über IServ“ mit der Liste „Zugelassene IServ-Rollen und -Gruppen“ (lehrer, teacher, kollegium) und dem Schalter „Zugelassene Personen ohne Konto automatisch anlegen“](../bilder/admin/konfiguration-4.png)
+
+**Zwei Stellen entscheiden, wer hineinkommt.** Zuerst prüft IServ selbst: Ist der OAuth-Client dort auf bestimmte Rollen oder Gruppen beschränkt, weist IServ alle anderen ab, bevor sie HTMLShare erreichen. Danach prüft HTMLShare die Liste oben. Eine neue Rolle muss deshalb an beiden Stellen freigegeben sein.
+
+Wer schon ein Konto hat, verknüpft es im eigenen Profil mit IServ (siehe [Profil](../lehrkraefte/profil.md)). Automatisch verknüpft wird nie.
+
+### Zwei-Faktor-Anmeldung (Admin-Bereich, nur Superadmin)
+
+Wer den Admin-Bereich betritt, bestätigt das mit einem Code aus einer Authenticator-App (einer App auf dem Handy, die alle 30 Sekunden einen neuen sechsstelligen Code anzeigt). Die Anmeldung selbst bleibt unverändert; Lehrkräfte sind nicht betroffen.
+
+![Karte „Zwei-Faktor-Anmeldung (Admin-Bereich)“ im Reiter „Anmeldung und Konten“ mit den Richtlinien für Admins und Superadmins](../bilder/admin/konfiguration-2.png)
+
+Richtlinie für Admins:
+
+- **Aus**: keine Abfrage.
+- **Freiwillig für Admins**: Wer die Zwei-Faktor-Anmeldung im Profil eingerichtet hat, wird gefragt. Einzelnen Konten kannst du sie in der Benutzerverwaltung zur Pflicht machen.
+- **Pflicht für alle Admins**: Ohne Einrichtung kommt kein Admin mehr in den Admin-Bereich.
+
+Darunter stellst du die **Richtlinie für Superadmins** getrennt ein (Aus, Freiwillig, Pflicht). Updates und das Ernennen von Superadmins verlangen den Code immer, unabhängig von der Richtlinie.
+
+**Bestätigung gilt (Minuten, gleitend)**: Nach einer Bestätigung fragt die App so lange nicht erneut, wie du im Admin-Bereich arbeitest (5 bis 480 Minuten, Vorgabe 30).
+
+So gehst du vor:
+
+1. Richte zuerst selbst die Zwei-Faktor-Anmeldung ein: Konto-Menü → **Profil** → Karte „Zwei-Faktor-Anmeldung“ → **Einrichten**, QR-Code mit der App scannen, Code eintragen, **Bestätigen**. Solange das fehlt, zeigt die Karte den Hinweis „Richte zuerst selbst die Zwei-Faktor-Anmeldung im Profil ein.“
+2. Speichere die **Wiederherstellungscodes** (**Herunterladen (.txt)**) getrennt vom Handy. Jeder Code gilt einmal, falls die App nicht zur Hand ist.
+3. Wähle die Richtlinie und klicke auf **Speichern**.
+
+Wie die Abfrage aussieht und wie du ein Konto zurücksetzt, steht unter [Benutzer verwalten](benutzer.md).
 
 ### Befristete Konten
 
@@ -161,91 +199,43 @@ Jeden Morgen um 6:30 Uhr bekommt jede Lehrkraft eine Sammelmail, wenn ihre öffe
 
 Die Karte ist erst bedienbar, wenn der Mailversand eingerichtet ist („Erst den SMTP-Mailversand einrichten.“). Lehrkräfte können die Mail im Profil abschalten.
 
-### Hilfe und Erklärvideo
+## Reiter „Funktionen“
 
-Die Hilfethemen und Videos sehen alle angemeldeten Konten über das Fragezeichen oben rechts unter „Alle Hilfethemen“. Mit dem Schalter **Videos für Lehrkräfte öffentlich zeigen** sind die drei Videos für Lehrkräfte zusätzlich ohne Anmeldung erreichbar, zum Beispiel als Link in einer Infomail: der Überblick (`/info/video/lehrkraefte`), „Seite mit KI bauen“ (`/info/video/lehrkraefte-ki`) und „Mit KI sortieren und aufräumen“ (`/info/video/lehrkraefte-ki-aufraeumen`). Die Adressen stehen nach dem Einschalten unter dem Schalter. Das Video für die Administration bleibt immer hinter der Anmeldung. Klicke auf **Speichern**.
+### Versand an Kolleg:innen (Postkorb)
 
-Ob auch die Hilfeseiten für Lehrkräfte ohne Anmeldung lesbar sind, entscheidet ein Superadmin auf der Seite „System“ (siehe unten „Hilfe öffentlich zeigen“). Beide Schalter sind unabhängig voneinander. Die öffentliche Hilfe zeigt die Videos nur, wenn **Videos für Lehrkräfte öffentlich zeigen** an ist.
+Lehrkräfte schicken Seiten und Ordner an andere Konten; die Empfänger:innen nehmen eine eigene Kopie an oder lehnen ab (siehe [Postkorb](../lehrkraefte/postkorb.md)).
 
-## Seite „System“ (nur Superadmin)
+- **Senden an Kolleg:innen erlauben** (nur Superadmin)
+- **Abholfrist (Tage)**, **Max. offene Sendungen pro Person**, **Max. Empfänger:innen pro Sendung**
 
-Öffne Admin → **System**.
+### Eingaben speichern (Beta)
 
-### SMTP-Mailversand
+Lehrkräfte können je Freigabe einschalten, dass Eingaben der Schüler:innen auf dem Server gespeichert werden (siehe [Eingaben speichern](../lehrkraefte/eingaben-speichern.md)).
 
-Ohne Mailversand zeigt die Benutzerverwaltung Einladungs- und Reset-Links zum Kopieren an. Mit Mailversand gehen sie direkt an die Person.
+- **Speichern von Eingaben erlauben** (nur Superadmin). Ausschalten stoppt das Speichern sofort; vorhandene Stände bleiben bis zum Ablauf der Frist liegen.
+- **Aufbewahrung nach letzter Änderung (Tage)**: Vorgabe 90.
+- **Max. Stände je Freigabe** und **Max. Größe eines Stands (KB)** (nur Superadmin).
 
-1. Trage **SMTP-Host** und **Port** ein.
-2. Wähle die **Verschlüsselung**: „STARTTLS (Standard, meist Port 587)“, „SSL/TLS (meist Port 465)“ oder „keine (nur Relay im eigenen Netz, meist Port 25)“.
-3. Schalte **Anmeldung mit Benutzer und Passwort** ein und trage **Benutzer** und **Passwort / API-Key** ein, oder lass den Schalter aus, wenn dein Mailserver Mails dieser Instanz ohne Anmeldung annimmt. Ein leeres Passwortfeld heißt „unverändert“.
-4. Trage die **Absenderadresse** ein und klicke auf **Mail-Einstellungen speichern**. Der Status zeigt dann **konfiguriert**.
-5. Prüfe unter **Live-Test**: Adresse bei **Test-Empfänger** eintragen, **Test senden**. Der Test nutzt die gespeicherten Werte, speichere also vorher.
+> **Achtung:** Mit dieser Funktion entstehen Daten von Schüler:innen. Kläre das Einschalten vorher mit der oder dem Datenschutzbeauftragten. Mehr dazu unter [Datenschutz](datenschutz.md).
 
-### Hilfe öffentlich zeigen
+### SCORM-Pakete (Beta, nur Superadmin)
 
-Mit dem Schalter **Hilfe für Lehrkräfte öffentlich zeigen** ist die Hilfe für Lehrkräfte ohne Anmeldung lesbar, zum Beispiel für Kolleg:innen, die HTMLShare noch nicht kennen. Auch Suchmaschinen finden die Seiten dann. Die Vorgabe ist aus.
+- **SCORM-Pakete erlauben**: Lehrkräfte laden Lernmodule als SCORM-Paket hoch (siehe [SCORM](../lehrkraefte/scorm.md)). Ausschalten verhindert neue Pakete; vorhandene bleiben abspielbar.
+- **Max. Größe eines Pakets (MB)**: Vorgabe 50. Der Reverse Proxy muss Uploads dieser Größe durchlassen (`client_max_body_size`).
 
-![Karte „Hilfe öffentlich zeigen“ unter Admin → System mit dem Schalter „Hilfe für Lehrkräfte öffentlich zeigen“, der Adresse der öffentlichen Hilfe und der Zahl der Hilfeseiten, die dazugehören](../bilder/admin/konfiguration-10.png)
-
-**Was öffentlich wird**
-
-- die Übersicht unter `/info/hilfe` und die einzelnen Hilfeseiten für Lehrkräfte unter `/info/hilfe/<seite>`, mit ihren Bildern,
-- die Videos für Lehrkräfte, aber nur, wenn zusätzlich **Videos für Lehrkräfte öffentlich zeigen** an ist (Admin → Einstellungen → „Hilfe und Erklärvideo“),
-- eine Liste der öffentlichen Hilfeseiten für Suchmaschinen unter `/sitemap.xml`.
-
-**Was nie öffentlich wird**
-
-- die Hilfe für die Administration und ihre Videos,
-- die Neuigkeiten, der Rundgang, der Kurzüberblick und der KI-Prompt,
-- Seiten, Freigaben und Konten der Lehrkräfte.
-
-![Öffentliche Hilfe ohne Anmeldung: schmaler Kopf mit „Anmelden“, Einleitung, Hinweis „Du liest die Hilfe ohne Anmeldung“ und die Liste der Hilfeseiten](../bilder/admin/konfiguration-11.png)
-
-**So schaltest du ein**
-
-1. Trage unter Admin → Einstellungen **Impressum** und **Datenschutz** ein. Ohne beide Texte lässt sich der Schalter nicht einschalten; die Karte zeigt dann einen gelben Hinweis.
-2. Ergänze die Datenschutzerklärung der Instanz um die öffentliche Hilfe (siehe [Datenschutz](datenschutz.md)).
-3. Prüfe unter Admin → Einstellungen die Karte **Kontakt der Administration**. Steht dort eine E-Mail-Adresse, erscheint sie mit dem Namen auf jeder öffentlichen Hilfeseite.
-4. Schalte **Hilfe für Lehrkräfte öffentlich zeigen** ein und klicke auf **Speichern**. Unter dem Schalter steht die Adresse zum Weitergeben.
-
-**Was du wissen solltest**
-
-- **Ausgeschaltete Funktionen fehlen.** Eine Hilfeseite erscheint nur, wenn ihre Funktion an der Instanz eingeschaltet ist. Das betrifft API-Tokens, Eingaben speichern, Feedback, Linksammlung, Postkorb, SCORM-Pakete, Sicherung und Videos. Die Karte zeigt, wie viele Seiten gerade dazugehören und welche fehlen. Schaltest du eine Funktion später ein oder aus, folgt die öffentliche Hilfe sofort. Abweichungen einzelner Gruppen spielen dafür keine Rolle; es zählt der Wert der Instanz.
-- **Fehlt ein Rechtstext, ruht die Hilfe.** Leert später jemand das Impressum oder den Datenschutz, antworten alle öffentlichen Hilfeseiten mit „nicht gefunden“, bis der Text wieder da ist. Der Schalter bleibt dabei an.
-- **Verweise führen nicht hinter die Anmeldung.** In der öffentlichen Fassung zeigen Verweise nur auf andere öffentliche Hilfeseiten. Was dort nicht öffentlich ist, steht als normaler Text da. Oben auf jeder Seite steht ein Hinweis, dass die beschriebenen Knöpfe erst nach der Anmeldung zu sehen sind.
-- **Kein Cookie.** Beim Lesen der öffentlichen Hilfe setzt die App kein Cookie.
-- **Zwischenspeicher.** Browser und Proxys dürfen die Seiten fünf Minuten vorhalten, Bilder und Videos einen Tag. Nach dem Ausschalten kann eine Seite deshalb noch bis zu fünf Minuten lang erscheinen.
-- **Wer findet die Hilfe?** Solange sie öffentlich ist, steht auf der Anmeldeseite unten und auf der Infoseite oben der Verweis **Hilfe**. Angemeldete sehen in den Hilfethemen die Zeile „Diese Hilfe ist auch ohne Anmeldung lesbar“ mit der Adresse.
-- **Nur Superadmins** sehen und ändern den Schalter. Je Gruppe lässt er sich nicht einstellen. Jede Änderung steht im [Audit-Log](audit-log.md).
-
-### Feedback
-
-Lehrkräfte schicken über den Knopf **Feedback** Text, Screenshots und Sprachnachrichten (siehe [Feedback](../lehrkraefte/feedback.md)). Die App schickt alles als **eine Mail** mit Anhängen an die eingetragene Adresse. Auf der Instanz wird nichts gespeichert, im Audit-Log stehen nur Zahlen (Anzahl Bilder, Sprachnachricht ja/nein, Größe).
-
-- **Feedback-Knopf einschalten**: Vorgabe aus. Eingeschaltet erscheint der Knopf bei allen Lehrkräften, auch im **Standardmodus**. Soll er nur im Expertenmodus erscheinen, nimmst du ihn unter Berechtigungen im Reiter **Standardmodus** heraus, für einzelne Rollen oder Konten in der Rechte-Matrix (Recht „Feedback“).
-- **Empfänger-Adresse**: ohne Vorgabe. Ohne Adresse geht kein Feedback hinaus; trag die Adresse ein, bevor du den Knopf einschaltest.
-- Grenzen: höchstens 5 Bilder, eine Sprachnachricht bis 3 Minuten, alles zusammen höchstens 10 MB. Je Konto gehen höchstens 5 Rückmeldungen pro Stunde und 20 pro Tag. Feedback zählt gegen die Tagesgrenze für Mails der Instanz.
-- Voraussetzung ist der Mailversand. Ohne ihn meldet das Fenster, dass Feedback gerade nicht verschickt werden kann.
-- Ergänze vor dem Einschalten die Datenschutzerklärung der Instanz (siehe [Datenschutz](datenschutz.md)).
-
-### Linksammlung
+### Linksammlung (nur Superadmin)
 
 Lehrkräfte sammeln Adressen beliebiger Webseiten in einem eigenen Bereich des Dashboards, mit Ordnern und Vorschaubildern (siehe [Linksammlung](../lehrkraefte/linksammlung.md)). Die Sammlung ist privat: Sie wird nicht freigegeben und ist für andere Konten nicht sichtbar.
 
 - **Linksammlung erlauben**: Vorgabe aus, auf Instanzen von vor Version 0.38 an. Für die Vorschaubilder ruft der Server jede gespeicherte Adresse ab; die fremde Seite sieht dabei die Adresse des Servers, nicht die der Lehrkraft. Ergänze vor dem Einschalten die Datenschutzerklärung. Ausschalten blendet den Bereich aus; vorhandene Links bleiben gespeichert und sind nach dem Einschalten wieder da.
 - **Links je Konto (höchstens)**: Vorgabe 500, möglich sind 10 bis 5000. Links im Papierkorb zählen nicht mit.
-- Wie viele Links ein Konto pro Stunde anlegen darf, steht weiter unten bei den Zugriffsgrenzen unter „Budget je Konto“ (**Neue Links je Konto pro Stunde**, Vorgabe 60). Auch „Vorschaubild neu erzeugen“ und eine geänderte Adresse zählen dazu.
+- Wie viele Links ein Konto pro Stunde anlegen darf, steht im Reiter **Speicher und Grenzen** bei den Zugriffsgrenzen unter „Budget je Konto“ (**Neue Links je Konto pro Stunde**, Vorgabe 60). Auch „Vorschaubild neu erzeugen“ und eine geänderte Adresse zählen dazu.
 
-![Karte „Linksammlung“ unter Admin → System, rot umrahmt, mit dem Schalter „Linksammlung erlauben“, dem Feld „Links je Konto (höchstens)“ und dem Knopf „Speichern“](../bilder/admin/konfiguration-9.png)
+![Karte „Linksammlung“ im Reiter „Funktionen“, rot umrahmt, mit dem Schalter „Linksammlung erlauben“, dem Feld „Links je Konto (höchstens)“ und dem Knopf „Speichern“](../bilder/admin/konfiguration-9.png)
 
 Für das Vorschaubild ruft der Vorschau-Renderer jede Adresse einmal ab. Er erreicht nur Adressen im öffentlichen Internet; Ziele im eigenen Netz, Weiterleitungen dorthin und andere Protokolle als http und https weist er ab. Ohne Renderer zeigen die Kacheln Domain und Symbol. Einzelnen Konten oder Rollen nimmst du die Funktion unter **Berechtigungen** mit dem Recht „Linksammlung“.
 
-### SCORM-Pakete (Beta)
-
-- **SCORM-Pakete erlauben**: Lehrkräfte laden Lernmodule als SCORM-Paket hoch (siehe [SCORM](../lehrkraefte/scorm.md)). Ausschalten verhindert neue Pakete; vorhandene bleiben abspielbar.
-- **Max. Größe eines Pakets (MB)**: Vorgabe 50. Der Reverse Proxy muss Uploads dieser Größe durchlassen (`client_max_body_size`).
-
-### Videos (Beta)
+### Videos (Beta, nur Superadmin)
 
 - **Videos erlauben**: Lehrkräfte laden kurze Videos als `.mp4` hoch und bauen sie per Einbettcode in ihre Seiten ein (siehe [Videos](../lehrkraefte/videos.md)). Nach dem Update aus. Ausschalten verhindert neue Videos; vorhandene laufen weiter.
 - **Max. Größe eines Videos (MB)**: Vorgabe 20, höchstens 100. Der Reverse Proxy muss Uploads dieser Größe durchlassen (`client_max_body_size`). Mit Umwandlung ist das die Grenze für das fertige Video.
@@ -286,57 +276,40 @@ Gut zu wissen:
 - Je Gruppe lässt sich die Umwandlung unter Admin → **Gruppen** → Einstellungen → **Videos** abschalten. Einzelnen Konten oder Rollen nimmst du sie unter **Berechtigungen** mit dem Recht „Videos umwandeln lassen“.
 - Die Mails „Video fertig“ und „Video gescheitert“ zählen zu den Mail-Grenzen der Instanz.
 
-### Zwei-Faktor-Anmeldung (Admin-Bereich)
+### Datenschutz-Check
 
-Wer den Admin-Bereich betritt, bestätigt das mit einem Code aus einer Authenticator-App (einer App auf dem Handy, die alle 30 Sekunden einen neuen sechsstelligen Code anzeigt). Die Anmeldung selbst bleibt unverändert; Lehrkräfte sind nicht betroffen.
+Nach jedem Upload prüft die App, welche fremden Anbieter eine Seite beim Öffnen lädt und ob Dateien fehlen. Die Lehrkraft sieht einen kurzen Bericht. Der Check blockiert keinen Upload.
 
-![Karte „Zwei-Faktor-Anmeldung (Admin-Bereich)“ auf der Seite „System“ mit den Richtlinien für Admins und Superadmins](../bilder/admin/konfiguration-2.png)
+Der Check achtet außerdem auf den Inhalt: vermutetes Material für Lehrkräfte (zum Beispiel „Erwartungshorizont“ oder „Lehrkraft“ im Titel), selbstgebaute Abgabe-Codes und Namensfelder. Eine neue Seite mit vermutetem Material für Lehrkräfte bekommt eine private statt einer öffentlichen Freigabe; die Lehrkraft kann sie danach selbst öffentlich stellen und wird dabei einmal gefragt. Im Audit-Log steht dann bei „page.created“ der Vermerk `held_private`. Ist der Check ausgeschaltet, entfällt das alles.
 
-Richtlinie für Admins:
+Nach einem Update zeigt dir ein Skript, wie viele bestehende Seiten betroffen sind. Es zählt nur, gibt keine Inhalte und keine Titel aus und ändert nichts. Auf dem Server im Ordner der Instanz:
 
-- **Aus**: keine Abfrage.
-- **Freiwillig für Admins**: Wer die Zwei-Faktor-Anmeldung im Profil eingerichtet hat, wird gefragt. Einzelnen Konten kannst du sie in der Benutzerverwaltung zur Pflicht machen.
-- **Pflicht für alle Admins**: Ohne Einrichtung kommt kein Admin mehr in den Admin-Bereich.
+```sh
+docker compose exec -T -e PYTHONPATH=/app app python - < scripts/inhalts_auswertung.py
+```
 
-Darunter stellst du die **Richtlinie für Superadmins** getrennt ein (Aus, Freiwillig, Pflicht). Updates und das Ernennen von Superadmins verlangen den Code immer, unabhängig von der Richtlinie.
+Die Ausgabe nennt je Signal die Zahl der Seiten und je Konto die Zahl der Seiten mit vermutetem Material für Lehrkräfte oder eigenem Abgabe-Code. So weißt du, wen du ansprechen solltest. Bestehende Freigaben ändert das Update nicht.
 
-**Bestätigung gilt (Minuten, gleitend)**: Nach einer Bestätigung fragt die App so lange nicht erneut, wie du im Admin-Bereich arbeitest (5 bis 480 Minuten, Vorgabe 30).
+- **Datenschutz-Check anzeigen**
+- **Weitere eigene Hosts (einer pro Zeile)**: Adressen, die wie die eigenen behandelt und nicht gemeldet werden, zum Beispiel das IServ der Schule. Nur Namen, ohne `https://` und Pfad.
 
-So gehst du vor:
+### Feedback (nur Superadmin)
 
-1. Richte zuerst selbst die Zwei-Faktor-Anmeldung ein: Konto-Menü → **Profil** → Karte „Zwei-Faktor-Anmeldung“ → **Einrichten**, QR-Code mit der App scannen, Code eintragen, **Bestätigen**. Solange das fehlt, zeigt die Karte den Hinweis „Richte zuerst selbst die Zwei-Faktor-Anmeldung im Profil ein.“
-2. Speichere die **Wiederherstellungscodes** (**Herunterladen (.txt)**) getrennt vom Handy. Jeder Code gilt einmal, falls die App nicht zur Hand ist.
-3. Wähle die Richtlinie und klicke auf **Speichern**.
+Lehrkräfte schicken über den Knopf **Feedback** Text, Screenshots und Sprachnachrichten (siehe [Feedback](../lehrkraefte/feedback.md)). Die App schickt alles als **eine Mail** mit Anhängen an die eingetragene Adresse. Auf der Instanz wird nichts gespeichert, im Audit-Log stehen nur Zahlen (Anzahl Bilder, Sprachnachricht ja/nein, Größe).
 
-Wie die Abfrage aussieht und wie du ein Konto zurücksetzt, steht unter [Benutzer verwalten](benutzer.md).
+- **Feedback-Knopf einschalten**: Vorgabe aus. Eingeschaltet erscheint der Knopf bei allen Lehrkräften, auch im **Standardmodus**. Soll er nur im Expertenmodus erscheinen, nimmst du ihn unter Berechtigungen im Reiter **Standardmodus** heraus, für einzelne Rollen oder Konten in der Rechte-Matrix (Recht „Feedback“).
+- **Empfänger-Adresse**: ohne Vorgabe. Ohne Adresse geht kein Feedback hinaus; trag die Adresse ein, bevor du den Knopf einschaltest.
+- Grenzen: höchstens 5 Bilder, eine Sprachnachricht bis 3 Minuten, alles zusammen höchstens 10 MB. Je Konto gehen höchstens 5 Rückmeldungen pro Stunde und 20 pro Tag. Feedback zählt gegen die Tagesgrenze für Mails der Instanz.
+- Voraussetzung ist der Mailversand. Ohne ihn meldet das Fenster, dass Feedback gerade nicht verschickt werden kann.
+- Ergänze vor dem Einschalten die Datenschutzerklärung der Instanz (siehe [Datenschutz](datenschutz.md)).
 
-### Updates aus dem Admin-Bereich
+## Reiter „Speicher und Grenzen“
 
-**Updates im Admin-Bereich anzeigen** blendet unter Admin → Wartung & Banner die Karte „Version und Updates“ ein. Voraussetzung ist der Update-Dienst auf dem Server; ohne ihn zeigt die Karte „Kein Update-Dienst eingerichtet“. Alles Weitere unter [Backup und Update](backup-und-update.md).
+### Speicher je Konto
 
-### Audit-Log
+**Vorgabe (MB)** ist das Speicherkontingent aller Konten ohne eigenen Wert; sie wirkt sofort. Neben dem Feld siehst du, wie viele Konten der Vorgabe folgen und wie viele mit dem neuen Wert über ihrem Kontingent lägen. Deren Seiten bleiben erhalten, nur neue Uploads werden abgelehnt. Einzelnen Konten gibst du einen eigenen Wert unter [Benutzer verwalten](benutzer.md). Konten aus Einladungscodes behalten den Wert ihrer Einladung.
 
-**Einträge löschen nach (Tage)**: Einträge, die älter sind, löscht der nächtliche Aufräumlauf. **0 = nie löschen** (Vorgabe). Siehe [Audit-Log](audit-log.md) und [Datenschutz](datenschutz.md).
-
-### Sicherungen
-
-Lehrkräfte können ihr ganzes Konto als ZIP sichern (siehe [Sicherung](../lehrkraefte/sicherung.md)). Die Karte zeigt, wie viel Platz die Sicherungen belegen und wie viele Aufträge offen sind.
-
-| Einstellung | Bedeutung |
-|---|---|
-| **Sicherungen erlauben** | schaltet die Funktion ein |
-| **Aufbewahren (Tage, 1–30)** | danach wird die Sicherung auf dem Server gelöscht (Vorgabe 7) |
-| **Höchstgröße (MB, 0 = Kontingent)** | bei 0 gilt das Kontingent der Person zuzüglich 10 % und 50 MB |
-| **Sicherungen je Person in 24 h (1–20)** | Tageslimit (Vorgabe 3) |
-| **Gespeicherte Sicherungen zählen gegen das Kontingent** | ein: Sicherungen belegen das Kontingent der Person; aus: nur Platz auf dem Server |
-| **Automatische Sicherung erlauben** und **Häufigkeit (Tage, 1–365)** | Lehrkräfte schalten die Automatik im Profil selbst ein; morgens um 06:35 entsteht eine neue Sicherung, sobald die letzte älter ist als die eingestellte Zahl an Tagen |
-| **E-Mail, wenn eine automatische Sicherung fertig ist** | braucht den Mailversand; die Mail enthält einen Link ins Profil |
-| **Download-Link ohne Anmeldung in der Mail** | der Link gilt 24 Stunden ab Versand und für einen Download |
-| **Eingaben in Sicherungen erlauben** | wer das Recht „Eingaben der Schüler:innen speichern“ hat, kann die gespeicherten Eingaben mitsichern |
-
-> **Achtung:** Mit dem Download-Link ohne Anmeldung lädt jede Person, die die Mail liest oder weitergeleitet bekommt, die ganze Sicherung herunter. Schaltest du die Option aus, gelten auch bereits verschickte Links nicht mehr.
-
-### Zugriffsgrenzen
+### Zugriffsgrenzen (nur Superadmin)
 
 Die App bremst, wer zu oft rät oder zu viel auf einmal schickt. Eine ganze Schule kommt meist von **einer** Adresse ins Internet. Knapp gezählt werden deshalb nur Fehlversuche, und zwar je Konto, je Freigabe oder je Code. Die Zahlen je Adresse sind großzügig. Wer eine Grenze erreicht, bekommt für den Rest des Zeitfensters die Meldung „Zu viele Versuche. Bitte einen Moment warten und erneut probieren.“
 
@@ -380,7 +353,7 @@ Die Einordnung sagt dir, was vermutlich los ist und was du tun kannst:
 
 **Sperre aufheben** setzt die Zähler der Adresse, des Kontos oder der Freigabe sofort zurück, etwa wenn eine Lehrkraft vor der Klasse steht und nicht hineinkommt. Die Zahlen im Verlauf bleiben stehen.
 
-Am Menüpunkt **System** steht die Zahl der Treffer der letzten 24 Stunden, solange es welche gab.
+Am Menüpunkt **Einstellungen** steht für Superadmins die Zahl der Treffer der letzten 24 Stunden, solange es welche gab; der Menüpunkt führt dann direkt zu dieser Karte. Auch die Kachel **Aufsicht** auf der Übersicht nennt die Zahl.
 
 #### Budget je Konto
 
@@ -428,6 +401,13 @@ Was an der Grenze passiert, hängt von der Mail ab:
 | Mail des Postkorbs | Entfällt. Die Sendung liegt trotzdem im Postkorb. |
 | Erinnerung vor dem Ablauf, „Sicherung bereit“ | Wird am nächsten Tag nachgeholt. |
 | Rundmail (Wartungs-Mail, Update-Info) | Wird ganz abgelehnt, nicht halb verschickt. Die Vorschau zeigt vorher, wie viele Mails heute noch gehen. |
+| Mails zum Ablauf eines Kontos, Mails an Superadmins, Testmail | Gehen immer raus und werden nur gezählt. |
+
+Superadmins sind von der Grenze je Gruppe ausgenommen, nicht von der der Instanz. Lädt ein Superadmin jemanden in eine volle Gruppe ein, geht die Mail raus.
+
+Die Mail-Grenze hängt am Schalter **Budgets und Mail-Grenze nur beobachten**. Solange er an ist (Vorgabe), wird gezählt und mitgeschrieben, aber keine Mail zurückgehalten. Eine erreichte Grenze steht in der Karte „Erreichte Zugriffsgrenzen“ unter „Mails je Tag“.
+
+> **Hinweis:** Die Grenze kennt nur die Mails dieser App. Nutzt du dasselbe Postfach für andere Dienste, zählen deren Mails nicht mit.
 
 #### Traffic je Monat
 
@@ -440,13 +420,6 @@ Gezählt werden die MB, die freigegebene Seiten über die Seiten-Adresse auslief
 | **An der Grenze bremsen** | aus | aus: nur warnen; an: Seiten über der Grenze zeigen bis Monatsende einen Hinweis |
 
 `0` heißt: keine Grenze. Bei 80 % und 100 % geht einmal im Monat eine Mail an die Admins der Gruppe und an die Superadmins. Mehr unter [Statistik](statistik.md).
-| Mails zum Ablauf eines Kontos, Mails an Superadmins, Testmail | Gehen immer raus und werden nur gezählt. |
-
-Superadmins sind von der Grenze je Gruppe ausgenommen, nicht von der der Instanz. Lädt ein Superadmin jemanden in eine volle Gruppe ein, geht die Mail raus.
-
-Die Mail-Grenze hängt am Schalter **Budgets und Mail-Grenze nur beobachten**. Solange er an ist (Vorgabe), wird gezählt und mitgeschrieben, aber keine Mail zurückgehalten. Eine erreichte Grenze steht in der Karte „Erreichte Zugriffsgrenzen“ unter „Mails je Tag“.
-
-> **Hinweis:** Die Grenze kennt nur die Mails dieser App. Nutzt du dasselbe Postfach für andere Dienste, zählen deren Mails nicht mit.
 
 #### Nur beobachten und Tagesmail
 
@@ -458,7 +431,53 @@ Im Verlauf steht die Adresse **im Klartext**, denn sonst könntest du sie nicht 
 
 Geänderte Werte wirken nach höchstens 30 Sekunden. Gezählt wird im Arbeitsspeicher; nach einem Neustart der App beginnen alle Zähler bei null. Gegen eine überlastete Leitung helfen diese Grenzen nicht, das gehört in den Reverse Proxy.
 
-### API-Tokens
+## Reiter „Mail“
+
+### SMTP-Mailversand (nur Superadmin)
+
+Ohne Mailversand zeigt die Benutzerverwaltung Einladungs- und Reset-Links zum Kopieren an. Mit Mailversand gehen sie direkt an die Person.
+
+1. Trage **SMTP-Host** und **Port** ein.
+2. Wähle die **Verschlüsselung**: „STARTTLS (Standard, meist Port 587)“, „SSL/TLS (meist Port 465)“ oder „keine (nur Relay im eigenen Netz, meist Port 25)“.
+3. Schalte **Anmeldung mit Benutzer und Passwort** ein und trage **Benutzer** und **Passwort / API-Key** ein, oder lass den Schalter aus, wenn dein Mailserver Mails dieser Instanz ohne Anmeldung annimmt. Ein leeres Passwortfeld heißt „unverändert“.
+4. Trage die **Absenderadresse** ein und klicke auf **Mail-Einstellungen speichern**. Der Status zeigt dann **konfiguriert**.
+5. Prüfe unter **Live-Test**: Adresse bei **Test-Empfänger** eintragen, **Test senden**. Der Test nutzt die gespeicherten Werte, speichere also vorher.
+
+## Reiter „Sicherung und Fristen“
+
+### Sicherungen (nur Superadmin)
+
+Lehrkräfte können ihr ganzes Konto als ZIP sichern (siehe [Sicherung](../lehrkraefte/sicherung.md)). Die Karte zeigt, wie viel Platz die Sicherungen belegen und wie viele Aufträge offen sind.
+
+| Einstellung | Bedeutung |
+|---|---|
+| **Sicherungen erlauben** | schaltet die Funktion ein |
+| **Aufbewahren (Tage, 1–30)** | danach wird die Sicherung auf dem Server gelöscht (Vorgabe 7) |
+| **Höchstgröße (MB, 0 = Kontingent)** | bei 0 gilt das Kontingent der Person zuzüglich 10 % und 50 MB |
+| **Sicherungen je Person in 24 h (1–20)** | Tageslimit (Vorgabe 3) |
+| **Gespeicherte Sicherungen zählen gegen das Kontingent** | ein: Sicherungen belegen das Kontingent der Person; aus: nur Platz auf dem Server |
+| **Automatische Sicherung erlauben** und **Häufigkeit (Tage, 1–365)** | Lehrkräfte schalten die Automatik im Profil selbst ein; morgens um 06:35 entsteht eine neue Sicherung, sobald die letzte älter ist als die eingestellte Zahl an Tagen |
+| **E-Mail, wenn eine automatische Sicherung fertig ist** | braucht den Mailversand; die Mail enthält einen Link ins Profil |
+| **Download-Link ohne Anmeldung in der Mail** | der Link gilt 24 Stunden ab Versand und für einen Download |
+| **Eingaben in Sicherungen erlauben** | wer das Recht „Eingaben der Schüler:innen speichern“ hat, kann die gespeicherten Eingaben mitsichern |
+
+> **Achtung:** Mit dem Download-Link ohne Anmeldung lädt jede Person, die die Mail liest oder weitergeleitet bekommt, die ganze Sicherung herunter. Schaltest du die Option aus, gelten auch bereits verschickte Links nicht mehr.
+
+### Papierkorb
+
+**Papierkorb-Frist (Seiten, Ordner, Konten) in Tagen**: So lange lassen sich gelöschte Seiten, Ordner, Tags und Konten wiederherstellen (1 bis 365, Vorgabe 30). Danach löscht der nächtliche Aufräumlauf sie endgültig, bei Konten samt allen Dateien.
+
+### Audit-Log (nur Superadmin)
+
+**Einträge löschen nach (Tage)**: Einträge, die älter sind, löscht der nächtliche Aufräumlauf. **0 = nie löschen** (Vorgabe). Siehe [Audit-Log](audit-log.md) und [Datenschutz](datenschutz.md).
+
+## Reiter „API und KI“
+
+### Token-Gültigkeitsdauer
+
+**Einladungs-Link gültig (Stunden)** und **Passwort-Reset-Link gültig (Stunden)** gelten für neu erstellte Links (1 bis 720 Stunden, Vorgabe 168 Stunden = 7 Tage).
+
+### API-Tokens (nur Superadmin)
 
 Mit API-Tokens arbeiten Werkzeuge im Namen eines Kontos mit der App (siehe [API-Tokens](../lehrkraefte/api-tokens.md)).
 
@@ -467,11 +486,11 @@ Mit API-Tokens arbeiten Werkzeuge im Namen eines Kontos mit der App (siehe [API-
 - **Skills und Aufräum-Werkzeuge für KI-Assistenten**: Der Assistent bekommt die Anleitungen von HTMLShare (Seite bauen, prüfen, veröffentlichen, sortieren, aufräumen) und darf im Konto der Lehrkraft Ordner anlegen, Seiten verschieben, umbenennen und in den Papierkorb legen sowie ältere Versionen endgültig löschen. Ordner löschen, Papierkorb leeren und Freigaben ändern kann er nicht. Bestehende Verbindungen über claude.ai oder ChatGPT müssen für die Ordner-Rechte einmal getrennt und neu verbunden werden. Wirkt nur, solange der MCP-Endpunkt erlaubt ist.
 - **Partner-Apps erlauben (z. B. Scormit)**: siehe [Partner-Apps](partner-apps.md). Wirkt nur, solange API-Tokens erlaubt sind.
 
-![Karte „API-Tokens“ unter Admin → System mit den Schaltern „API-Tokens erlauben“, „MCP-Endpunkt für KI-Assistenten erlauben“ und, rot umrahmt, „Skills und Aufräum-Werkzeuge für KI-Assistenten“](../bilder/admin/konfiguration-8.png)
+![Karte „API-Tokens“ im Reiter „API und KI“ mit den Schaltern „API-Tokens erlauben“, „MCP-Endpunkt für KI-Assistenten erlauben“ und, rot umrahmt, „Skills und Aufräum-Werkzeuge für KI-Assistenten“](../bilder/admin/konfiguration-8.png)
 
 So schaltest du Skills und Aufräum-Werkzeuge ein:
 
-1. Öffne Admin → **System** und geh zur Karte **API-Tokens**.
+1. Öffne Admin → **Einstellungen**, Reiter **API und KI**, und geh zur Karte **API-Tokens**.
 2. Schalte **API-Tokens erlauben** und **MCP-Endpunkt für KI-Assistenten erlauben** ein, falls sie noch aus sind.
 3. Schalte **Skills und Aufräum-Werkzeuge für KI-Assistenten** ein und klicke auf **Speichern**.
 4. Sag deinem Kollegium, dass schon verbundene Assistenten einmal getrennt und neu verbunden werden müssen. Erst dann stehen im Dialog „App verbinden“ die beiden Rechte für Ordner.
@@ -487,25 +506,29 @@ Unter **Verwaltung per API**:
 
 Die Höchstlaufzeit und Höchstzahl gewöhnlicher Tokens je Rolle stellst du unter Admin → Berechtigungen im Reiter **API-Tokens** ein.
 
+## Updates aus dem Admin-Bereich
+
+Den Schalter **Updates im Admin-Bereich anzeigen** findest du nicht mehr hier, sondern unter Admin → **Updates und Wartung** (nur Superadmin). Siehe [Updates und Wartung](wartung.md).
+
 ## Schalter und Rechte gehören zusammen
 
 Eine Funktion ist für ein Konto nur nutzbar, wenn **beides** zutrifft: Der Schalter der Funktion ist an, und das Konto hat das Recht dafür. Ist der Schalter aus, gilt die Funktion für niemanden. Die Rechte stellst du unter [Rollen und Rechte](rollen-und-rechte.md) ein.
 
-| Funktion | Schalter | Seite |
+| Funktion | Schalter | Reiter |
 |---|---|---|
-| Postkorb | Senden an Kolleg:innen erlauben | Einstellungen |
-| Eingaben speichern | Speichern von Eingaben erlauben | Einstellungen |
-| Selbstregistrierung | Selbstregistrierung per Einladungscode erlauben | Einstellungen |
-| IServ-Anmeldung | Anmeldung über IServ einschalten | Einstellungen |
-| SCORM | SCORM-Pakete erlauben | System |
-| Videos | Videos erlauben | System |
-| Video-Umwandlung | Videos umwandeln lassen | System |
-| Sicherung des Kontos | Sicherungen erlauben | System |
-| Automatische Sicherung | Automatische Sicherung erlauben | System |
-| API-Tokens | API-Tokens erlauben | System |
-| KI-Assistent (MCP) | MCP-Endpunkt für KI-Assistenten erlauben | System |
-| Skills und Aufräumen über KI | Skills und Aufräum-Werkzeuge für KI-Assistenten | System |
-| Partner-Apps | Partner-Apps erlauben | System |
-| Verwaltung per API | Tokens mit Verwaltungsrechten erlauben | System |
-| Updates in der Oberfläche | Updates im Admin-Bereich anzeigen | System |
-| Hilfe ohne Anmeldung | Hilfe für Lehrkräfte öffentlich zeigen (kein Recht je Konto; gilt für alle Besucher) | System |
+| Postkorb | Senden an Kolleg:innen erlauben | Funktionen |
+| Eingaben speichern | Speichern von Eingaben erlauben | Funktionen |
+| Selbstregistrierung | Selbstregistrierung per Einladungscode erlauben | Anmeldung und Konten |
+| IServ-Anmeldung | Anmeldung über IServ einschalten | Anmeldung und Konten |
+| SCORM | SCORM-Pakete erlauben | Funktionen |
+| Videos | Videos erlauben | Funktionen |
+| Video-Umwandlung | Videos umwandeln lassen | Funktionen |
+| Sicherung des Kontos | Sicherungen erlauben | Sicherung und Fristen |
+| Automatische Sicherung | Automatische Sicherung erlauben | Sicherung und Fristen |
+| API-Tokens | API-Tokens erlauben | API und KI |
+| KI-Assistent (MCP) | MCP-Endpunkt für KI-Assistenten erlauben | API und KI |
+| Skills und Aufräumen über KI | Skills und Aufräum-Werkzeuge für KI-Assistenten | API und KI |
+| Partner-Apps | Partner-Apps erlauben | API und KI |
+| Verwaltung per API | Tokens mit Verwaltungsrechten erlauben | API und KI |
+| Updates in der Oberfläche | Updates im Admin-Bereich anzeigen | – (Seite „Updates und Wartung“) |
+| Hilfe ohne Anmeldung | Hilfe für Lehrkräfte öffentlich zeigen (kein Recht je Konto; gilt für alle Besucher) | Allgemein |

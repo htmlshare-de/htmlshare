@@ -96,7 +96,7 @@ Ohne das Recht „API-Tokens anlegen“ (`tokens.create`) antwortet
 
 ## Verwaltung per API (Admin-Scopes)
 
-Ist unter **Admin → System → API-Tokens** „Tokens mit Verwaltungsrechten
+Ist unter **Admin → Einstellungen → API und KI → API-Tokens** „Tokens mit Verwaltungsrechten
 erlauben“ an (`admin_api_enabled`, Standard aus; wirkt nur zusammen mit
 `api_tokens_enabled`), nehmen die Verwaltungs-Endpunkte auch Tokens an — mit
 denselben Prüfungen wie die Oberfläche.
@@ -142,8 +142,8 @@ Regeln:
 Partner-Apps sind Fremd-Apps, die SCORM-Pakete in die Konten von Lehrkräften
 senden (ADR 0008). Sie bekommen **keinen** `sk_`-Token einer Person, sondern
 einen eigenen Schlüssel `sk_partner_…`, den ein Superadmin unter
-`/admin/partner` anlegt. Schalter: „Partner-Apps erlauben“ (System →
-API-Tokens, Standard aus), wirkt nur zusammen mit „API-Tokens erlauben“.
+`/admin/partner` anlegt. Schalter: „Partner-Apps erlauben“ (Einstellungen →
+API und KI, Standard aus), wirkt nur zusammen mit „API-Tokens erlauben“.
 
 Ein Partner-Schlüssel gilt **nur** unter `/api/v1/partner/*`; auf allen
 anderen Routen ist er ungültig (401). Für alles, was eine Person betrifft,
