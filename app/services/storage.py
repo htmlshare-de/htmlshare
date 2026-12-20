@@ -31,7 +31,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -47,6 +48,33 @@ ALLOWED_COVER_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 
 
 # --- Quota & Limits ---------------------------------------------------------
+
+# Sperre für die Kontingent-Prüfung: Zwei gleichzeitige Uploads desselben
+# Kontos (oder derselben Gruppe mit Grenze) lesen sonst denselben Stand, und
+# beide kommen durch. Eine Advisory-Sperre je Konto bzw. Gruppe gilt bis zum
+# Commit oder Rollback; anders als eine Zeilensperre auf ``users`` hält sie
+# keine Anmeldung und keine Änderung am Konto auf.
+_LOCK_NS_USER = 7101
+_LOCK_NS_GROUP = 7102
+QUOTA_LOCK_TIMEOUT_MS = 60_000
+
+
+def _quota_lock(db: Session, namespace: int, key: int) -> None:
+    """Advisory-Sperre bis Transaktionsende; 409 ``UPLOAD_BUSY`` nach 60 s."""
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    db.execute(text(f"SET LOCAL lock_timeout = {int(QUOTA_LOCK_TIMEOUT_MS)}"))
+    try:
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(:ns, :key)"), {"ns": namespace, "key": int(key)}
+        )
+    except OperationalError as exc:
+        raise AppError(
+            409,
+            "UPLOAD_BUSY",
+            "Gerade wird noch ein anderer Upload gespeichert. Bitte versuch es gleich noch einmal.",
+        ) from exc
+    db.execute(text("SET LOCAL lock_timeout TO DEFAULT"))
 
 def _max_upload_bytes() -> int:
     return get_settings().max_upload_mb * 1024 * 1024
@@ -209,7 +237,11 @@ def check_quota(
     413 ``GROUP_QUOTA_EXCEEDED``.
     ``budget=False``: ohne Budget „Uploads je Konto“ — für das Ergebnis einer
     Video-Umwandlung, deren Upload schon beim Annehmen des Originals zählte.
+
+    Sperrt vor dem Lesen Konto und, falls eine Gruppengrenze greift, Gruppe
+    (``_quota_lock``) bis zum Commit des Aufrufers.
     """
+    _quota_lock(db, _LOCK_NS_USER, user_id)
     used = storage_used_bytes(db, user_id, exclude_backup_id=exclude_backup_id)
     if used + incoming_bytes > quota_mb * 1024 * 1024:
         raise AppError(
@@ -272,13 +304,14 @@ def check_group_quota(
     """413, falls der Upload die Speichergrenze der Gruppe übersteigen würde.
 
     Gelöscht wird nie etwas: Liegt die Gruppe schon über der Grenze (weil sie
-    nachträglich gesenkt wurde), scheitert nur Neues. Zwei gleichzeitige
-    Uploads können die Grenze um einen Upload überschreiten (A2).
+    nachträglich gesenkt wurde), scheitert nur Neues. Gleichzeitige Uploads
+    der Gruppe warten an der Sperre der Gruppe (nach der des Kontos).
     """
     limit = group_limit(db, user_id)
     if limit is None:
         return
     gid, max_mb = limit
+    _quota_lock(db, _LOCK_NS_GROUP, gid)
     used = group_used_bytes(db, gid, exclude_backup_id=exclude_backup_id)
     if used + incoming_bytes > max_mb * 1024 * 1024:
         raise AppError(
