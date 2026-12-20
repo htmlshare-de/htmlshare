@@ -21,6 +21,7 @@ from app.services import video_jobs
 KI = "0.36.0-ki-assistent"
 VIDEO = "0.40.0-videos-umwandeln"
 ANSAGE = "0.41.0-updates-mit-ansage"
+VERWALTUNG = "0.42.0-aufgeraeumte-verwaltung"
 API = "/api/v1/admin/maintenance/changelog"
 
 
@@ -316,6 +317,23 @@ def test_ansage_template_content(db, completed_setup, monkeypatch):
     html = update_mails.render(db, ANSAGE, "x", None, preview=True).html
     assert "Feste Zeiten" in html and "Einen Tag vorher Bescheid" in html
     assert "Ehrlicher Video-Hinweis" in html
+
+
+def test_verwaltung_template_from_0_42(db, completed_setup, monkeypatch):
+    """0.42.0: kurze Mail ohne Bild, ab 0.42.0 überall angeboten und vorausgewählt."""
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.41.9")
+    assert VERWALTUNG not in _ids(db)
+    monkeypatch.setattr(version_mod, "APP_VERSION", "0.42.0")
+    assert _ids(db)[0] == VERWALTUNG
+    _set(db, "share_host", "share.schule.example")
+    _set(db, "app_name", "Schul-Share")
+    item = next(t for t in update_mails.available(db, None) if t["id"] == VERWALTUNG)
+    assert item["betreff"] == "Neu in Schul-Share: aufgeräumte Verwaltung"
+    html = update_mails.render(db, VERWALTUNG, "x", None, preview=True).html
+    assert "Für dich ändert sich nichts" in html
+    assert "Wer Schul-Share an eurer Schule betreut" in html
+    assert 'href="https://share.schule.example/dashboard"' in html
+    assert "data:image" not in html  # ohne Bild
 
 
 def test_ansage_template_embeds_image_as_cid(db, completed_setup, monkeypatch):
