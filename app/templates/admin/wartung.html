@@ -17,6 +17,27 @@
     <dt class="col-sm-3">Datenbank-Revision</dt><dd class="col-sm-9"><code>{{ build_info.alembic_revision or "–" }}</code></dd>
   </dl>
 
+  {% if can('system.settings') and doctor_findings %}
+  <div class="card mb-4 border-warning" id="startpruefung" data-hs="doctor-card">
+    <div class="card-body">
+      <h2 class="h5 card-title"><i class="bi bi-clipboard-check"></i> Startprüfung</h2>
+      <p class="small text-muted">Beim letzten Start sind diese Punkte in den Einstellungen aufgefallen.
+        Die App läuft trotzdem. Prüfen kannst du auf dem Server mit
+        <code>docker compose exec app python -m app.doctor</code> oder vor dem Start mit
+        <code>python -m app.doctor --env .env</code>.</p>
+      <ul class="list-unstyled mb-0">
+        {% for f in doctor_findings %}
+        <li class="mb-2" data-hs="doctor-finding">
+          <span class="badge {{ 'text-bg-danger' if f.level == 'fehler' else 'text-bg-warning' }}">{{ 'Fehler' if f.level == 'fehler' else 'Warnung' }}</span>
+          <code>{{ f.key }}</code>: {{ f.message }}<br>
+          <span class="small text-muted">{{ f.hint }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% endif %}
+
   {% if can('system.settings') %}{% include "admin/_updates_switch.html" %}{% endif %}
   {% else %}
   <h1 class="h3 mb-3"><i class="bi bi-megaphone"></i> Banner und Mails</h1>

@@ -142,6 +142,11 @@ async def lifespan(_app: FastAPI):
         from .services import groups as groups_service
 
         ungrouped = groups_service.ungrouped_users(db)
+        # Startprüfung der Einstellungen (app/doctor.py): nur Warnungen, der
+        # Start geht immer weiter. Die Befunde zeigt Admin → Updates und Wartung.
+        from . import doctor
+
+        doctor.run_startup(db)
     if ungrouped:
         log.warning(
             'Gruppen: %d Konten ohne Gruppe. Sie sind für Admins unsichtbar; '

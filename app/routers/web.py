@@ -26,6 +26,7 @@ from ..deps import (
 )
 from ..exceptions import NotFound
 from ..models import Group, User
+from .. import doctor as doctor_svc
 from ..services import admin_nav as admin_nav_svc
 from ..services import admin_overview as admin_overview_svc
 from ..services import account_expiry as account_expiry_svc
@@ -1180,6 +1181,8 @@ def admin_updates(
             "user": user.user,
             "wartung_page": "updates",
             "build_info": version_info.info(db),
+            # Karte „Startprüfung“ (app/doctor.py), nur Prüfung und Vorschlag
+            "doctor_findings": doctor_svc.STARTUP,
             # Karte „Version und Updates“
             "updates_enabled": updates_svc.is_enabled(db),
         },
