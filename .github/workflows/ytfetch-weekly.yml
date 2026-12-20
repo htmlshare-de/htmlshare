@@ -1,0 +1,63 @@
+# Abrufdienst YouTube (ADR 0014): wöchentlich mit dem neuesten yt-dlp.
+#
+# YouTube ändert oft etwas; yt-dlp zieht meist nach wenigen Tagen nach. Damit
+# Instanzen nicht bis zum nächsten HTMLShare-Release warten, baut dieser Lauf
+# das rollende Image :api1 aus dem Stand von main neu — mit dem neuesten
+# yt-dlp von PyPI —, testet es wie ci.yml und schiebt es dann als :api1 und
+# :api1-<yt-dlp-Version>. Die Instanzen holen es täglich (Update-Dienst,
+# Unterbefehl ytfetch). Die Schnittstelle zur App (api 1) bleibt gleich; eine
+# neue Schnittstelle bekäme ein neues rollendes Tag (:api2).
+name: ytfetch-weekly
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ytfetch-weekly
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ytfetch:api1 mit neuem yt-dlp
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - id: v
+        name: Neueste yt-dlp-Version
+        run: |
+          ver=$(curl -fsS https://pypi.org/pypi/yt-dlp/json | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])')
+          if ! printf '%s' "$ver" | grep -Eq '^[0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]+)?$'; then
+            echo "::error::Unerwartete Version: $ver"; exit 1
+          fi
+          echo "ytdlp=$ver" >> "$GITHUB_OUTPUT"
+      - name: Dienst-Image
+        run: docker build --build-arg YTDLP_VERSION=${{ steps.v.outputs.ytdlp }} -t htmlshare-ytfetch:dev ytfetch
+      - name: Test-Image
+        run: docker build -t htmlshare-ytfetch-test:dev -f ytfetch/tests/Dockerfile ytfetch
+      - name: pytest
+        run: docker run --rm --read-only --tmpfs /tmp:size=256m --cap-drop ALL --network none htmlshare-ytfetch-test:dev
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Schieben
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}-ytfetch
+          VER: ${{ steps.v.outputs.ytdlp }}
+        run: |
+          docker tag htmlshare-ytfetch:dev "$IMAGE:api1"
+          docker tag htmlshare-ytfetch:dev "$IMAGE:api1-$VER"
+          docker push "$IMAGE:api1"
+          docker push "$IMAGE:api1-$VER"

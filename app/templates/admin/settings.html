@@ -135,6 +135,7 @@ function adminSettings() {
       partner_apps_enabled: false,
       scorm_enabled: false, scorm_max_upload_mb: 50,
       video_enabled: false, video_max_upload_mb: 20, youtube_enabled: false,
+      youtube_offline_enabled: false, youtube_max_source_minutes: 60, youtube_max_download_mb: 1500,
       video_convert_enabled: false, video_convert_max_input_mb: 500, video_convert_max_minutes: 20,
       video_convert_parallel: 1, video_convert_threads: 1, video_convert_work_max_mb: 2000,
       links_enabled: false, links_max_per_account: 500,
@@ -190,6 +191,17 @@ function adminSettings() {
       { key: 'video_convert_threads', label: 'Threads je Umwandlung', low: 1, high: 8 },
       { key: 'video_convert_work_max_mb', label: 'Platz für Originale (MB)', low: 500, high: 20000 },
     ],
+    // Wie ``LIMITS`` in services/youtube.py; ein Test hält beide gleich.
+    youtubeOfflineFields: [
+      { key: 'youtube_max_source_minutes', label: 'Max. Länge eines YouTube-Videos (Minuten)', low: 1, high: 360 },
+      { key: 'youtube_max_download_mb', label: 'Max. Größe eines Downloads (MB)', low: 50, high: 5000 },
+    ],
+    saveYoutube() {
+      const payload = { youtube_enabled: !!this.form.youtube_enabled,
+                        youtube_offline_enabled: !!this.form.youtube_offline_enabled };
+      for (const f of this.youtubeOfflineFields) payload[f.key] = this.form[f.key];
+      return this.save(payload);
+    },
     videoJobs: null,
     async loadVideoJobs() {
       if (!this.isSuperadmin) return;

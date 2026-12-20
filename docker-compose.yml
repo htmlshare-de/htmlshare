@@ -47,10 +47,14 @@ services:
       RENDERER_TOKEN: ${RENDERER_TOKEN:-}
       TRANSCODER_URL: http://transcoder:8000
       TRANSCODER_TOKEN: ${TRANSCODER_TOKEN:-}
+      # Offline-Kopie von YouTube (docs/adr/0014): nur mit Profil youtube-offline.
+      YTFETCH_URL: http://ytfetch:8000
+      YTFETCH_TOKEN: ${YTFETCH_TOKEN:-}
     networks:
       - internal
       - render
       - transcode
+      - ytfetch
     ports:
       - "${APP_PORT:-8000}:8000"
     volumes:
@@ -148,6 +152,42 @@ services:
       timeout: 5s
       retries: 3
 
+  # Abrufdienst für die Offline-Kopie von YouTube — docs/adr/0014. Nur mit
+  # COMPOSE_PROFILES=youtube-offline. Braucht Internet (eigenes Netz ohne
+  # Datenbank), bekommt nur eine Video-ID und schreibt nur ins Arbeits-Volume
+  # der Umwandlung. Image rollend (:api1), wöchentlich mit neuem yt-dlp.
+  ytfetch:
+    logging: *default-logging
+    profiles: ["youtube-offline"]
+    image: ${HTMLSHARE_YTFETCH_IMAGE:-${COMPOSE_PROJECT_NAME}-ytfetch}:${YTFETCH_TAG:-api1}
+    build: ./ytfetch
+    container_name: ${COMPOSE_PROJECT_NAME}-ytfetch
+    restart: unless-stopped
+    environment:
+      YTFETCH_TOKEN: ${YTFETCH_TOKEN:-}
+      YTFETCH_MAX_PARALLEL: ${YTFETCH_MAX_PARALLEL:-1}
+      IN_DIR: /in
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    networks:
+      - ytfetch
+    volumes:
+      - video-in:/in
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cpus: ${YTFETCH_CPUS:-0.5}
+    mem_limit: ${YTFETCH_MEM:-512m}
+    pids_limit: 128
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   db:
     logging: *default-logging
     image: postgres:16-alpine
@@ -203,6 +243,8 @@ networks:
   # Nur app <-> transcoder, ohne Weg nach außen.
   transcode:
     internal: true
+  # Nur app <-> ytfetch; mit Weg nach außen (YouTube), ohne Datenbank.
+  ytfetch:
 
 volumes:
   uploads:

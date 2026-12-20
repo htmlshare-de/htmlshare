@@ -114,6 +114,9 @@ _ENTRIES: list[Permission] = [
     # YouTube-Videos als eigene Seiten mit Zwei-Klick (services/youtube.py).
     Permission("feature.youtube", "feature", "YouTube-Videos teilen", defaults=_TA,
                setting="youtube_enabled"),
+    # Offline-Kopie von YouTube-Videos (ADR 0014), nur mit feature.youtube.
+    Permission("feature.youtube_offline", "feature", "YouTube-Videos offline vorhalten",
+               defaults=_TA, setting="youtube_offline_enabled"),
     Permission("feature.backups", "feature", "Sicherung des eigenen Kontos",
                defaults=_TA, setting="backups_enabled"),
     Permission("feature.autobackup", "feature", "Automatische Sicherung",
@@ -949,6 +952,9 @@ SETTING_OWNER: dict[str, str] = {
     "video_convert_work_max_mb": _SYSTEM,
     # YouTube-Seiten
     "youtube_enabled": _SYSTEM,
+    "youtube_offline_enabled": _SYSTEM,
+    "youtube_max_source_minutes": _SYSTEM,
+    "youtube_max_download_mb": _SYSTEM,
     # Datenschutz-Check, Erinnerungen
     "privacy_check_enabled": _INSTANCE,
     "help_video_public": _INSTANCE,
@@ -1033,6 +1039,7 @@ FEATURE_SWITCHES = (
     "video_enabled",
     "video_convert_enabled",
     "youtube_enabled",
+    "youtube_offline_enabled",
     "backups_enabled",
     "autobackup_enabled",
     "signup_codes_enabled",

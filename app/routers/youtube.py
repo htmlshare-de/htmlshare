@@ -1,7 +1,9 @@
 """YouTube-Seiten: ``/api/v1/youtube`` (Plan 2026-12-20-youtube-teilen).
 
 Hinter Schalter ``youtube_enabled`` und Recht ``feature.youtube``; Scope
-``pages:write``. Ändern nur an eigenen Seiten. Die Seite selbst lesen,
+``pages:write``. Die Offline-Kopie (``…/offline``, ADR 0014) zusätzlich hinter
+``youtube_offline_enabled`` und ``feature.youtube_offline``; ihren Fortschritt
+zeigt ``/api/v1/video-jobs``. Ändern nur an eigenen Seiten. Die Seite selbst lesen,
 umbenennen, verschieben, freigeben und löschen geht wie bei jeder Seite über
 ``/api/v1/pages``.
 """
@@ -18,8 +20,10 @@ from ..exceptions import NotFound
 from ..models import Page
 from ..schemas import Envelope, envelope
 from ..schemas.page import PageOut
-from ..schemas.youtube import YoutubeClipUpdate, YoutubeCreate, YoutubePreviewIn, YoutubePreviewOut
-from ..services import audit, shares as shares_service
+from ..schemas.youtube import (
+    YoutubeClipUpdate, YoutubeCreate, YoutubeOfflineIn, YoutubePreviewIn, YoutubePreviewOut,
+)
+from ..services import audit, shares as shares_service, video_jobs
 from ..services import youtube as youtube_service
 from .pages import _to_out
 
@@ -45,7 +49,7 @@ def _out(db: Session, page: Page) -> PageOut:
 def preview(body: YoutubePreviewIn, user: Writer, db: Db):
     """Titel und Kanal zu einer Adresse, für den Dialog. Legt nichts an."""
     youtube_service.require_allowed(db, user.user)
-    return envelope(YoutubePreviewOut(**youtube_service.preview(body.url)))
+    return envelope(YoutubePreviewOut(**youtube_service.preview(body.url, db=db, user=user.user)))
 
 
 @router.post("", response_model=Envelope[PageOut], status_code=201)
@@ -84,6 +88,42 @@ def update_clip(page_id: int, body: YoutubeClipUpdate, request: Request, user: W
         target_type="page",
         target_id=page.id,
         payload={"version": written.version, "kind": page.kind, "note": "Ausschnitt"},
+        request=request,
+    )
+    db.commit()
+    db.refresh(page)
+    return envelope(_out(db, page))
+
+
+@router.post("/{page_id}/offline", response_model=Envelope[dict], status_code=202)
+def start_offline(page_id: int, body: YoutubeOfflineIn, request: Request, user: Writer, db: Db):
+    """Offline vorhalten: Der Server holt das Video und wandelt es um.
+
+    Nur mit ``confirm: true`` (die Lehrkraft darf das Video so nutzen) und
+    einer Grundlage. Liefert den Auftrag; der Fortschritt steht unter
+    ``/api/v1/video-jobs``. Die Adresse ``/p/`` bleibt gleich.
+    """
+    page = _own_youtube_page(db, user, page_id)
+    job = youtube_service.start_offline(
+        db, user.user, page, preset=body.preset, rights_basis=body.rights_basis,
+        confirm=body.confirm, notify_mail=body.notify_mail,
+        source="web" if user.auth_method == "session" else "api", request=request,
+    )
+    return envelope(video_jobs.view(db, job))
+
+
+@router.delete("/{page_id}/offline", response_model=Envelope[PageOut])
+def remove_offline(page_id: int, request: Request, user: Writer, db: Db):
+    """Offline-Kopie löschen: neue Version, die wieder auf YouTube verweist."""
+    page = _own_youtube_page(db, user, page_id)
+    written = youtube_service.remove_offline(db, user.user, page)
+    audit.write(
+        db,
+        action="page.version.uploaded",
+        actor_user_id=user.id,
+        target_type="page",
+        target_id=page.id,
+        payload={"version": written.version, "kind": page.kind, "note": "Offline-Kopie gelöscht"},
         request=request,
     )
     db.commit()

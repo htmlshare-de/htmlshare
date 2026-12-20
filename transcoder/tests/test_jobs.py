@@ -256,3 +256,40 @@ def test_command_tonemap_and_no_audio():
     assert "tonemap=tonemap=hable" in joined
     assert "-an" in cmd and "-c:a" not in cmd
     assert "if(gt(iw,ih),-2,480)" in joined
+
+
+# --- Ausschnitt (ADR 0014) -------------------------------------------------------
+
+def test_healthz_lists_features(client):
+    assert "start_s" in client.get("/healthz").json()["features"]
+
+
+def test_command_seeks_before_input():
+    import main
+
+    job = "00000000-0000-4000-8000-000000000000"
+    cmd = main.build_command(job, main.JobIn(**job_body(job, start_s=7, max_seconds=3)), _info())
+    assert cmd[cmd.index("-ss") + 1] == "7"
+    assert cmd.index("-ss") < cmd.index("-i")
+    assert cmd[cmd.index("-t") + 1] == "3"
+    plain = main.build_command(job, main.JobIn(**job_body(job)), _info())
+    assert "-ss" not in plain
+
+
+def test_clip_is_cut(client, put_input):
+    """Beispiel 2 s, Beginn bei 1 s: das Ergebnis ist 1 s lang (auf ein Bild genau)."""
+    job = put_input("h264")
+    r = _start(client, job, start_s=1, max_seconds=60)
+    assert r.status_code == 202, r.text
+    assert abs(r.json()["duration_s"] - 1.0) < 0.05
+    done = wait_for(client, job)
+    assert done["state"] == "done", done
+    duration = float(ffprobe(OUT_DIR / f"{job}.mp4")["format"]["duration"])
+    assert abs(duration - 1.0) < 0.15
+
+
+def test_start_after_end_rejected(client, put_input):
+    job = put_input("h264")
+    r = _start(client, job, start_s=3600)
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "START_AFTER_END"

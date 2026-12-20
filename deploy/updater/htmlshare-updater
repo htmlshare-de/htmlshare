@@ -4,6 +4,9 @@
 #   htmlshare-updater <instanz> refresh   # Liste der möglichen Versionen schreiben
 #   htmlshare-updater <instanz> run       # Auftrag der App (request.json) ausführen
 #   htmlshare-updater <instanz> auto      # nur mit AUTO_UPDATE=1: neueste Version
+#   htmlshare-updater <instanz> ytfetch   # Abrufdienst für YouTube auffrischen
+#                                         # (nur mit Profil youtube-offline und
+#                                         # PULL_IMAGES=1, docs/adr/0014)
 #
 # Die App schreibt nur request.json mit einer Zielversion. Was davon zählt, ist
 # allein der Tag-Name; ob er ausgerollt wird, entscheidet dieser Dienst (Signatur,
@@ -18,7 +21,7 @@ LIB_DIR=${HTMLSHARE_UPDATER_LIB:-/usr/local/lib/htmlshare-updater}
 INSTANCE=${1:-}
 CMD=${2:-}
 case "$INSTANCE" in
-    ''|*[!a-z0-9_-]*) echo "Aufruf: htmlshare-updater <instanz> refresh|run|auto" >&2; exit 2 ;;
+    ''|*[!a-z0-9_-]*) echo "Aufruf: htmlshare-updater <instanz> refresh|run|auto|ytfetch" >&2; exit 2 ;;
 esac
 
 CONF=${HTMLSHARE_UPDATER_CONF:-/etc/htmlshare-updater/$INSTANCE.conf}
@@ -32,6 +35,8 @@ AUTO_UPDATE=0
 ADMIN_MAIL=""
 MAIL_FROM=""
 SMTP_URL=""
+PULL_IMAGES=0
+IMAGE_BASE=ghcr.io/htmlshare-de/htmlshare
 # shellcheck disable=SC1090
 . "$CONF"
 [ -n "$STACK_DIR" ] && [ -d "$STACK_DIR/.git" ] || { echo "STACK_DIR in $CONF fehlt oder ist kein Checkout" >&2; exit 2; }
@@ -214,6 +219,32 @@ run_request() {
     execute "$rid" "$target" "${who:-unbekannt}"
 }
 
+# --- Abrufdienst für YouTube (ADR 0014) ---------------------------------------
+# Das Image :api1 baut GitHub jede Woche mit neuem yt-dlp neu (YouTube ändert
+# oft etwas). Hier nur holen und den einen Dienst neu starten; die App und
+# ihre Version bleiben, wie sie sind.
+
+refresh_ytfetch() {
+    cd "$STACK_DIR"
+    if ! docker compose config --services 2>/dev/null | grep -qx ytfetch; then
+        echo "Profil youtube-offline ist aus — nichts zu tun."
+        return 0
+    fi
+    if [ "$PULL_IMAGES" != 1 ]; then
+        echo "PULL_IMAGES ist aus — ytfetch wird mit dem nächsten Update neu gebaut."
+        return 0
+    fi
+    HTMLSHARE_YTFETCH_IMAGE=$IMAGE_BASE-ytfetch
+    export HTMLSHARE_YTFETCH_IMAGE
+    before=$(docker compose images -q ytfetch 2>/dev/null || true)
+    docker compose pull --quiet ytfetch
+    docker compose up -d --no-build ytfetch
+    after=$(docker compose images -q ytfetch 2>/dev/null || true)
+    if [ "$before" != "$after" ]; then
+        echo "ytfetch erneuert ($(now_iso))." | tee -a "$STATE_DIR/logs/ytfetch.log"
+    fi
+}
+
 with_lock() {
     exec 9> "$STATE_DIR/lock"
     if ! flock -n 9; then
@@ -235,5 +266,6 @@ case "$CMD" in
             execute "auto-$(date -u +%Y%m%d%H%M%S)" "$target" "nächtlicher Lauf"
         }
         with_lock auto_run ;;
-    *) echo "Aufruf: htmlshare-updater <instanz> refresh|run|auto" >&2; exit 2 ;;
+    ytfetch) with_lock refresh_ytfetch ;;
+    *) echo "Aufruf: htmlshare-updater <instanz> refresh|run|auto|ytfetch" >&2; exit 2 ;;
 esac

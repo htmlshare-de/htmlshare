@@ -47,3 +47,6 @@ def configure(level: str = "INFO", fmt: str = "text") -> None:
             for old in list(log.handlers):
                 log.removeHandler(old)
             log.propagate = True
+            # ``logging.config.fileConfig`` (z. B. Alembic im selben Prozess)
+            # schaltet bestehende Logger ab; dann gingen Zugriffszeilen still verloren.
+            log.disabled = False

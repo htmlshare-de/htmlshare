@@ -283,6 +283,15 @@ Gut zu wissen:
 - Titel und Startbild holt der Server einmal beim Anlegen von YouTube. Ergänze vor dem Einschalten die Datenschutzerklärung; eine Vorlage steht unter [Datenschutz](datenschutz.md).
 - Je Gruppe lässt sich die Funktion abschalten. Das Recht **YouTube-Videos teilen** lässt sich unter Admin → **Berechtigungen** je Rolle und je Konto entziehen.
 
+**Offline vorhalten** (Beta): Lehrkräfte lassen ein Video einmal vom Server herunterladen. Schüler:innen sehen es danach von eurer Instanz, ohne YouTube (siehe [Offline vorhalten](../lehrkraefte/youtube.md#offline-vorhalten)).
+
+- Nötig sind die Video-Umwandlung (Abschnitt **Videos** oben) und der Abrufdienst `ytfetch`. Den richtet der Betreiber des Servers ein (Compose-Profil `youtube-offline`, Kennwort `YTFETCH_TOKEN`). Die Karte zeigt, ob er erreichbar ist und welche Version von `yt-dlp` läuft.
+- **Offline vorhalten erlauben**: Vorgabe aus, je Gruppe abschaltbar. Das Recht **YouTube-Videos offline vorhalten** lässt sich unter Admin → **Berechtigungen** je Rolle und je Konto entziehen.
+- **Max. Länge eines YouTube-Videos** (Vorgabe 60 Minuten) und **Max. Größe eines Downloads** (Vorgabe 1500 MB) begrenzen, was der Server holt. Länger als die Grenze der Umwandlung darf auch ein Ausschnitt nicht sein.
+- Vor jedem Auftrag bestätigt die Lehrkraft, dass sie das Video so nutzen darf (eigenes Video, Erlaubnis, freie Lizenz). Das steht im [Audit-Protokoll](audit-log.md) als `youtube.offline_confirmed`.
+- **Rechtlich verantwortlich ist, wer den Schalter einschaltet.** Die Nutzungsbedingungen von YouTube verbieten das Herunterladen ohne Erlaubnis der Rechteinhaber. Ergänzt die Datenschutzerklärung (Vorlage unter [Datenschutz](datenschutz.md)).
+- YouTube verlangt von Servern in Rechenzentren öfter eine Bestätigung. HTMLShare umgeht das nicht; der Auftrag scheitert dann, und die Seite bleibt verlinkt.
+
 ### Datenschutz-Check
 
 Nach jedem Upload prüft die App, welche fremden Anbieter eine Seite beim Öffnen lädt und ob Dateien fehlen. Die Lehrkraft sieht einen kurzen Bericht. Der Check blockiert keinen Upload.
@@ -531,6 +540,7 @@ Eine Funktion ist für ein Konto nur nutzbar, wenn **beides** zutrifft: Der Scha
 | Videos | Videos erlauben | Funktionen |
 | Video-Umwandlung | Videos umwandeln lassen | Funktionen |
 | YouTube-Videos | YouTube-Videos teilen erlauben | Funktionen |
+| YouTube offline | Offline vorhalten erlauben | Funktionen |
 | Sicherung des Kontos | Sicherungen erlauben | Sicherung und Fristen |
 | Automatische Sicherung | Automatische Sicherung erlauben | Sicherung und Fristen |
 | API-Tokens | API-Tokens erlauben | API und KI |

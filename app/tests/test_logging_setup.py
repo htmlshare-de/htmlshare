@@ -73,6 +73,20 @@ def test_uvicorn_access_runs_through_the_formatter(restore_logging):
     assert entry["logger"] == "uvicorn.access" and "/healthz" in entry["msg"]
 
 
+def test_uvicorn_access_survives_a_disabling_file_config(restore_logging):
+    """Alembic ruft ``fileConfig`` auf und schaltet bestehende Logger ab."""
+    access = logging.getLogger("uvicorn.access")
+    saved = access.disabled
+    access.disabled = True  # wie nach fileConfig(disable_existing_loggers=True)
+    try:
+        buf = _capture("json")
+        assert not access.disabled
+        access.info("GET %s", "/healthz")
+        assert "/healthz" in buf.getvalue()
+    finally:
+        access.disabled = saved
+
+
 def test_text_keeps_the_old_format(restore_logging):
     buf = _capture("text")
     logging.getLogger("app.test").info("Hallo")
@@ -99,7 +113,7 @@ def test_all_services_rotate_their_logs():
     assert re.search(r'x-logging: &default-logging\n  driver: json-file\n  options:\n'
                      r'    max-size: "10m"\n    max-file: "5"', text)
     services = _compose_services("docker-compose.yml")
-    assert set(services) == {"app", "renderer", "transcoder", "db", "db-backup"}
+    assert set(services) == {"app", "renderer", "transcoder", "ytfetch", "db", "db-backup"}
     for name, block in services.items():
         assert "logging: *default-logging" in block, name
     assert "LOG_FORMAT: ${LOG_FORMAT:-json}" in services["app"]

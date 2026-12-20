@@ -200,6 +200,28 @@ zeigen:
 docker compose logs --no-log-prefix app | jq -c 'select(.level=="ERROR" or .level=="WARNING")'
 ```
 
+## YouTube offline vorhalten
+
+Läuft der Abrufdienst, und welche Version von `yt-dlp` hat er?
+
+```sh
+docker compose ps ytfetch
+docker compose exec ytfetch python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/healthz').read().decode())"
+docker compose logs --tail 50 ytfetch
+```
+
+- **`ytfetch` fehlt in `docker compose ps`:** `COMPOSE_PROFILES=youtube-offline`
+  steht nicht in der `.env`, oder der Dienst wurde nach dem Eintrag noch nicht
+  gestartet (`docker compose up -d`).
+- **Admin-Karte „Abrufdienst nicht erreichbar“:** `YTFETCH_TOKEN` fehlt oder
+  ist in App und Dienst verschieden. Nach einer Änderung beide neu starten.
+- **Aufträge scheitern mit „YouTube verlangt eine Bestätigung“ (`BOT_CHECK`):**
+  YouTube hält die Adresse des Servers für einen Bot, häufig bei Rechenzentren.
+  HTMLShare umgeht das nicht. Später erneut versuchen.
+- **Viele Aufträge scheitern mit „ließ sich nicht holen“ (`FETCH_FAILED`):**
+  YouTube hat etwas geändert. Ein neues `yt-dlp` kommt mit dem wöchentlichen
+  Image; von Hand: `htmlshare-updater <instanz> ytfetch` (mit `PULL_IMAGES=1`).
+
 ## Wenn nichts davon passt
 
 Sammle Version (`curl -fsS http://127.0.0.1:8000/healthz`), die Ausgabe von

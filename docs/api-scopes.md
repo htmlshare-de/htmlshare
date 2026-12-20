@@ -237,6 +237,8 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 | POST | `/api/v1/youtube/preview` | `url` → `video_id`, `title`, `channel`, `start_s` |
 | POST | `/api/v1/youtube` | neue Seite: `url` (Pflicht), `title`, `start`, `end`, `folder_id`, `is_public` |
 | PUT | `/api/v1/youtube/{page_id}` | neuer Ausschnitt (`start`, `end`); die Adresse bleibt gleich |
+| POST | `/api/v1/youtube/{page_id}/offline` | Offline vorhalten: `preset` (`klein`/`mittel`/`gross`), `rights_basis` (`own`/`permission`/`license`, Pflicht), `confirm: true` (Pflicht), `notify_mail` → 202 mit dem Auftrag |
+| DELETE | `/api/v1/youtube/{page_id}/offline` | Offline-Kopie löschen; die Seite verweist wieder auf YouTube |
 
 - Zeiten als Sekunden (`90`), `1:30`, `1:02:03` oder `1m30s`; leer = Anfang bzw. Ende.
 - Die Seite hat genau eine Version (`youtube.json`, `poster.webp`);
@@ -246,6 +248,31 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 - Fehlercodes: `YOUTUBE_DISABLED`, `PERMISSION_DENIED`, `YOUTUBE_URL_INVALID`,
   `YOUTUBE_TIME_INVALID`, `YOUTUBE_CLIP_INVALID`, `YOUTUBE_NOT_FOUND`,
   `YOUTUBE_UNREACHABLE`, `YOUTUBE_OFFLINE_CLIP`.
+
+**Offline vorhalten** (`youtube_offline_enabled`, Recht
+`feature.youtube_offline`, Dienst `ytfetch` mit `YTFETCH_TOKEN`, ADR 0014):
+Der Server holt das Video einmal von YouTube und wandelt es um. Nur mit
+`confirm: true`, wenn das Konto das Video so nutzen darf (eigenes Video,
+Erlaubnis der Rechteinhaber, freie Lizenz); die Bestätigung steht im
+Audit-Log. `preview` liefert dann zusätzlich `offline` (`allowed`, `reason`,
+`duration_s`, `license`, `heights`, `clip_ok`, `confirm_text`; fehlt, wenn
+es für das Konto aus ist). Den Fortschritt zeigt `/api/v1/video-jobs`
+(`origin: "youtube"`, erster Schritt `fetching`). Ist die Kopie fertig, sagt
+`PageOut.youtube.mode` `offline`; die Adresse `/p/` bleibt gleich.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"preset": "mittel", "rights_basis": "license", "confirm": true}' \
+  https://share.example.org/api/v1/youtube/42/offline
+```
+
+- Fehlercodes: `YOUTUBE_OFFLINE_DISABLED`, `YOUTUBE_OFFLINE_UNAVAILABLE`,
+  `YOUTUBE_OFFLINE_NO_CLIP` (Ausschnitt, Transcoder ohne `start_s`),
+  `YOUTUBE_CONFIRM_REQUIRED`, `YOUTUBE_ALREADY_OFFLINE`, `YOUTUBE_NOT_OFFLINE`,
+  `YOUTUBE_OFFLINE_RUNNING`, `YOUTUBE_TOO_LONG`, `VIDEO_JOB_OPEN`, dazu die
+  Codes des Abrufs: `BOT_CHECK`, `VIDEO_PRIVATE`, `AGE_RESTRICTED`,
+  `LOGIN_REQUIRED`, `VIDEO_LIVE`, `NO_H264`, `VIDEO_TOO_LARGE`,
+  `VIDEO_UNAVAILABLE`, `FETCH_FAILED`.
 
 ## Videos umwandeln
 

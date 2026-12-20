@@ -151,11 +151,15 @@ function dashboard() {
     // --- YouTube-Video teilen (services/youtube.py) ---
     // page = null: neue Seite (POST /api/v1/youtube); sonst neuer Ausschnitt
     // (PUT /api/v1/youtube/{id}). Titel und Kanal holt der Server (Vorschau).
+    // offlineMode: Dialog „Offline vorhalten“ an einer Kachel (ADR 0014);
+    // offline: Kästchen beim Anlegen. Grundlage und Bestätigung sind Pflicht.
     ytModal: {
       open: false, page: null, url: '', title: '', titleTouched: false,
       start: '', end: '', folder_id: '', is_public: true,
       found: null, looking: false, busy: false, error: '', _lookedUp: '',
+      offline: false, offlineMode: false, preset: 'mittel', rights: '', confirm: false, notify: false,
     },
+    YOUTUBE_OFFLINE_ON: !!window.YOUTUBE_OFFLINE,
 
     // --- GitHub-Modal ---
     ghOpen: false,
@@ -831,12 +835,57 @@ function dashboard() {
 
     youtubeBadgeTitle(p) {
       const y = p.youtube || {};
-      let t = 'YouTube-Video – Schüler:innen sehen zuerst eine Seite dieses Servers, YouTube lädt erst nach dem Klick.';
+      let t = this.youtubeOffline(p)
+        ? 'YouTube-Video, offline vorgehalten – Schüler:innen sehen das Video von diesem Server, YouTube lädt nie.'
+        : 'YouTube-Video – Schüler:innen sehen zuerst eine Seite dieses Servers, YouTube lädt erst nach dem Klick.';
       if (y.title) t += `\nVideo: ${y.title}`;
       if (y.channel) t += ` (${y.channel})`;
       const clip = this.youtubeClip(p);
       if (clip) t += `\nAusschnitt: ${clip}`;
       return t;
+    },
+
+    youtubeOffline(p) {
+      return !!(p && p.kind === 'youtube' && p.youtube && p.youtube.mode === 'offline');
+    },
+
+    ytOfflineVisible() {
+      const m = this.ytModal;
+      return this.YOUTUBE_OFFLINE_ON && (!m.page || m.offlineMode) && (m.looking || (m.found && m.found.offline));
+    },
+
+    ytOfflineWanted() {
+      const m = this.ytModal;
+      return !!(m.found && m.found.offline && m.found.offline.allowed && (m.offlineMode || m.offline));
+    },
+
+    openYoutubeOffline(p) {
+      this.openYoutube(p);
+      const y = p.youtube || {};
+      this.ytModal.offlineMode = true;
+      this.ytModal.url = `https://www.youtube.com/watch?v=${y.video_id || ''}`;
+      this.ytLookup();
+    },
+
+    async removeYoutubeOffline(p) {
+      if (!confirm('Die Offline-Kopie löschen? Danach lädt das Video wieder von YouTube, wenn jemand auf „Abspielen“ klickt. Der Link bleibt gleich.')) return;
+      const r = await HS.fetch(`/api/v1/youtube/${p.id}/offline`, { method: 'DELETE' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { alert((j.error && j.error.message) || 'Das hat nicht geklappt.'); return; }
+      await this._afterVersionUpload(p.id);
+    },
+
+    // Offline vorhalten beauftragen; liefert eine Fehlermeldung oder ''.
+    async _ytStartOffline(pageId) {
+      const m = this.ytModal;
+      const r = await HS.fetch(`/api/v1/youtube/${pageId}/offline`, {
+        method: 'POST',
+        json: { preset: m.preset, rights_basis: m.rights, confirm: !!m.confirm, notify_mail: !!m.notify },
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return (j.error && j.error.message) || 'Offline vorhalten hat nicht geklappt.';
+      if (this._vjUpsert) { this._vjUpsert(j.data); this.vjSchedule(); }
+      return '';
     },
 
     openYoutube(p = null, url = '') {
@@ -847,6 +896,7 @@ function dashboard() {
         start: p ? clipStr(y.start_s) : '', end: p ? clipStr(y.end_s) : '',
         folder_id: p ? '' : (this.filter.folder_id !== null && this.filter.folder_id !== undefined ? String(this.filter.folder_id) : ''),
         is_public: true, found: null, looking: false, busy: false, error: '', _lookedUp: '',
+        offline: false, offlineMode: false, preset: 'mittel', rights: '', confirm: false, notify: false,
       };
       if (!p) {
         this.$nextTick(() => { if (this.$refs.ytUrl) this.$refs.ytUrl.focus(); });
@@ -876,6 +926,7 @@ function dashboard() {
           return;
         }
         m.found = j.data;
+        if (j.data.offline && j.data.offline.license === 'cc-by' && !m.rights) m.rights = 'license';
         if (!m.titleTouched && j.data.title) m.title = j.data.title;
         if (!m.start && j.data.start_s) m.start = this.youtubeClip({ youtube: { start_s: j.data.start_s } }).split('–')[0];
       } catch (e) {
@@ -889,9 +940,20 @@ function dashboard() {
       const m = this.ytModal;
       if (m.busy) return;
       if (!m.page && !(m.url || '').trim()) { m.error = 'Bitte die Adresse des Videos einfügen.'; return; }
+      const offline = this.ytOfflineWanted();
+      if (m.offlineMode && !offline) { m.error = 'Offline vorhalten geht für dieses Video gerade nicht.'; return; }
+      if (offline && !m.rights) { m.error = 'Bitte wähle, worauf du dich stützt.'; return; }
+      if (offline && !m.confirm) { m.error = 'Bitte bestätige, dass du das Video so nutzen darfst.'; return; }
       m.busy = true;
       m.error = '';
       try {
+        if (m.offlineMode) {
+          const err = await this._ytStartOffline(m.page.id);
+          m.busy = false;
+          if (err) { m.error = err; return; }
+          this.closeYoutube();
+          return;
+        }
         let r;
         if (m.page) {
           r = await HS.fetch(`/api/v1/youtube/${m.page.id}`, {
@@ -915,9 +977,12 @@ function dashboard() {
           return;
         }
         const pid = m.page && m.page.id;
+        let offlineError = '';
+        if (!pid && offline && j.data && j.data.id) offlineError = await this._ytStartOffline(j.data.id);
         this.closeYoutube();
         if (pid) await this._afterVersionUpload(pid);
         else await this.reload();
+        if (offlineError) alert('Die Seite ist angelegt; sie verweist auf YouTube. Offline vorhalten hat nicht geklappt: ' + offlineError);
       } catch (e) {
         m.busy = false;
         m.error = 'Netzwerk-Fehler beim Speichern.';

@@ -28,6 +28,7 @@ PLACEHOLDER_KEYS = ("APP_SECRET", "ENCRYPTION_KEY", "POSTGRES_PASSWORD", "RENDER
 CHECKED_KEYS = (
     "APP_SECRET", "ENCRYPTION_KEY", "POSTGRES_PASSWORD", "RENDERER_TOKEN",
     "TRANSCODER_TOKEN", "TRUSTED_PROXIES", "PREVIEWS_ENABLED", "DATABASE_URL",
+    "YTFETCH_TOKEN", "COMPOSE_PROFILES",
 )
 _PLACEHOLDER = re.compile(r"change[-_]?me", re.IGNORECASE)
 _URL_BREAKERS = set("@:/?#%")
@@ -100,6 +101,11 @@ def check_values(values: Mapping[str, str], lines: Mapping[str, int] | None = No
             and not (values.get("RENDERER_TOKEN") or "").strip():
         add(WARNUNG, "RENDERER_TOKEN", "Vorschaubilder sind an, aber das Token fehlt.",
             "Ein Token setzen (openssl rand -hex 32) oder PREVIEWS_ENABLED=false.")
+    # Offline-Kopie von YouTube (ADR 0014): Profil an, aber ytfetch ohne Kennwort.
+    profiles = {p.strip() for p in (values.get("COMPOSE_PROFILES") or "").split(",")}
+    if "youtube-offline" in profiles and not (values.get("YTFETCH_TOKEN") or "").strip():
+        add(WARNUNG, "YTFETCH_TOKEN", "Das Profil youtube-offline ist an, aber das Token fehlt.",
+            "Ein Token setzen (openssl rand -hex 32) oder das Profil aus COMPOSE_PROFILES nehmen.")
     return out
 
 

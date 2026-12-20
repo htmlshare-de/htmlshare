@@ -24,12 +24,14 @@ Instanz für eine Schule oder einen Schulverbund.
 4. `renderer`: erzeugt Vorschaubilder mit Chromium, streng abgeschottet,
    ohne Datenbank und ohne Port nach außen. Ohne ihn läuft alles, nur ohne Bilder.
    Ebenso abgeschottet wandelt `transcoder` Videos in H.264 um, wenn ein
-   Superadmin das einschaltet (Vorgabe aus).
+   Superadmin das einschaltet (Vorgabe aus). Nur mit Profil `youtube-offline`
+   kommt `ytfetch` dazu: Er holt YouTube-Videos für die Offline-Kopie
+   (siehe [YouTube offline vorhalten](#youtube-offline-vorhalten)).
 5. Ein Reverse Proxy macht HTTPS: der eingebaute `caddy` (Variante A oder C)
    oder ein eigener (Variante B), siehe [`02-tls-und-proxy.md`](02-tls-und-proxy.md).
 6. Zwei Hostnamen zeigen auf dieselbe App: `share.…` für die Oberfläche,
    `pages.…` für die freigegebenen Seiten. Die Trennung ist eine Sicherheitsfunktion.
-7. Netze: `internal` (app, db, db-backup), `render` (app, renderer), `transcode` (app, transcoder), bei A und C dazu `edge` (app, caddy).
+7. Netze: `internal` (app, db, db-backup), `render` (app, renderer), `transcode` (app, transcoder), mit Profil `youtube-offline` dazu `ytfetch` (app, ytfetch; mit Weg nach außen), bei A und C dazu `edge` (app, caddy).
 8. Daten liegen in Docker-Volumes: `db-data`, `db-backups`, `uploads`, `video-in` und `video-out` (nur während einer Umwandlung), bei A und C `caddy-data`.
 9. Alle Einstellungen für den Start stehen in der `.env`, alles Weitere stellt
    man im Browser ein (Einrichtungsassistent, Admin-Bereich).
@@ -80,3 +82,39 @@ personenbezogene Daten im Auftrag und braucht einen Vertrag dafür (siehe
 
 Die Hilfe für Admins und Lehrkräfte steckt in der App selbst (Menü **Hilfe**)
 und liegt als Text unter [`../hilfe/`](../hilfe/).
+
+## YouTube offline vorhalten
+
+Lehrkräfte können YouTube-Videos als eigene Seite teilen; YouTube lädt dabei
+erst nach einem Klick. Zusätzlich lässt sich ein Video **auf dem Server
+vorhalten**: Der Dienst `ytfetch` lädt es einmal herunter, die Umwandlung
+macht daraus eine MP4, und die Instanz liefert es selbst aus (ADR 0014).
+
+**Rechtlich verantwortlich ist der Betreiber.** Die Nutzungsbedingungen von
+YouTube verbieten das Herunterladen ohne Erlaubnis der Rechteinhaber. Die App
+fragt vor jedem Auftrag nach der Grundlage (eigenes Video, Erlaubnis, freie
+Lizenz) und protokolliert die Bestätigung; ob das für eure Schule genügt,
+klärt ihr selbst. Ohne das Profil gibt es nur das Verweisen.
+
+Einschalten:
+
+1. In der `.env`: `COMPOSE_PROFILES=youtube-offline` und
+   `YTFETCH_TOKEN=$(openssl rand -hex 32)`. Die Video-Umwandlung
+   (`TRANSCODER_TOKEN`) muss schon eingerichtet sein.
+2. `sh scripts/deploy.sh --rebuild` (oder `docker compose up -d`).
+3. Im Browser: Admin → **Einstellungen** → **Funktionen** → **YouTube-Videos**,
+   **Offline vorhalten erlauben**. Die Karte zeigt, ob `ytfetch` erreichbar ist.
+
+Gut zu wissen:
+
+- `ytfetch` braucht Internet (ausgehend HTTPS zu YouTube), aber keinen Port
+  nach außen. Er hat keine Datenbank und schreibt nur ins Volume `video-in`.
+- YouTube ändert oft etwas. Das Image `ytfetch:api1` wird deshalb jede Woche
+  mit dem neuesten `yt-dlp` neu gebaut. Mit `PULL_IMAGES=1` und dem
+  Update-Dienst holt der Host es täglich (`htmlshare-updater <instanz> ytfetch`);
+  sonst kommt ein neues `yt-dlp` mit dem nächsten Update.
+- Von Servern in Rechenzentren verlangt YouTube öfter eine Bestätigung („kein
+  Bot“). HTMLShare umgeht das nicht (keine Cookies, keine Anmeldung, keine
+  Proxys). Der Auftrag scheitert dann, und die Seite bleibt verlinkt.
+- Grenzen: `YTFETCH_CPUS` (0.5), `YTFETCH_MEM` (512 MB); Länge und Größe eines
+  Downloads stellt ein Superadmin im Admin-Bereich ein.

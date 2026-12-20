@@ -6,7 +6,7 @@
 // hört danach auf. Wird in dashboard() eingemischt: ...hsVideoJobs().
 
 const VJ_EXT = /\.(mov|mp4|m4v)$/i;
-const VJ_OPEN = ['uploaded', 'probed', 'queued', 'running'];
+const VJ_OPEN = ['fetching', 'uploaded', 'probed', 'queued', 'running'];
 // Wie services/video_jobs.py (HEIGHT_LADDER, AUDIO_*, MIN_VIDEO_KBPS, CONTAINER_FACTOR).
 const VJ_LADDER = [[2500, 1080], [1200, 720], [600, 480], [0, 360]];
 const VJ_MB = 1024 * 1024;
@@ -224,9 +224,11 @@ function hsVideoJobs() {
     // --- Aktionen im Streifen ------------------------------------------------
 
     async vjCancel(job) {
-      const ask = job.status === 'running'
-        ? 'Die Umwandlung abbrechen? Das Original wird gelöscht.'
-        : 'Das Video verwerfen? Das Original wird gelöscht.';
+      const ask = job.origin === 'youtube'
+        ? 'Die Offline-Kopie abbrechen? Das Video bleibt verlinkt.'
+        : job.status === 'running'
+          ? 'Die Umwandlung abbrechen? Das Original wird gelöscht.'
+          : 'Das Video verwerfen? Das Original wird gelöscht.';
       if (!confirm(ask)) return;
       if (this.vjDialog.open && this.vjDialog.job && this.vjDialog.job.id === job.id) this.vjDialog.open = false;
       const r = await HS.fetch(`/api/v1/video-jobs/${job.id}/cancel`, { method: 'POST' });
@@ -243,6 +245,9 @@ function hsVideoJobs() {
 
     vjLabel(j) {
       switch (j.status) {
+        case 'fetching':
+          if (j.disturbed) return 'Abruf von YouTube zurzeit gestört — es geht von selbst weiter';
+          return `Wird von YouTube geholt, ${j.progress} %`;
         case 'uploaded': return j.disturbed ? 'Umwandlung zurzeit gestört — es geht von selbst weiter' : 'Wird geprüft …';
         case 'probed': return 'Wartet auf deine Auswahl';
         case 'queued': return 'In der Warteschlange' + (j.position ? ` (Platz ${j.position})` : '');
@@ -251,7 +256,9 @@ function hsVideoJobs() {
           const eta = j.eta_s ? `, noch etwa ${Math.max(1, Math.round(j.eta_s / 60))} min` : '';
           return `Wird umgewandelt, ${j.progress} %${eta}`;
         }
-        case 'done': return 'Fertig' + (j.result_bytes ? ` (${this.formatBytes(j.result_bytes)})` : '') + ' — liegt jetzt in deiner Ablage';
+        case 'done':
+          if (j.origin === 'youtube') return 'Offline-Kopie fertig' + (j.result_bytes ? ` (${this.formatBytes(j.result_bytes)})` : '') + ' — Schüler:innen sehen das Video jetzt von diesem Server';
+          return 'Fertig' + (j.result_bytes ? ` (${this.formatBytes(j.result_bytes)})` : '') + ' — liegt jetzt in deiner Ablage';
         case 'failed': return 'Gescheitert: ' + ((j.error && j.error.message) || 'unbekannter Fehler');
         case 'cancelled': return (j.error && j.error.message) ? 'Verworfen: ' + j.error.message : 'Abgebrochen';
         default: return j.status;

@@ -224,8 +224,45 @@
       <p class="small text-muted mb-0">
         Ergänze die Datenschutzerklärung um einen Absatz zu YouTube (Vorlage in der Hilfe „Datenschutz“).
       </p>
+
+      <!-- Offline-Kopie (ADR 0014) -->
+      <h3 class="h6 mt-4" data-hs="youtube-offline-settings">Offline vorhalten <span class="badge text-bg-warning align-middle">Beta</span></h3>
+      <p class="small text-muted">
+        Lehrkräfte lassen ein Video einmal vom Server herunterladen. Schüler:innen sehen es danach von dieser
+        Instanz, ohne YouTube und ohne Werbung. Vorher bestätigt die Lehrkraft je Video, dass sie es so nutzen
+        darf (eigenes Video, Erlaubnis der Rechteinhaber oder freie Lizenz); das steht im Audit-Protokoll.
+        Nötig sind der Dienst <code>ytfetch</code> (Compose-Profil <code>youtube-offline</code>) und die Umwandlung.
+      </p>
+      <div class="alert alert-warning py-2 small">
+        <strong>Rechtliche Verantwortung beim Betreiber.</strong> Die Nutzungsbedingungen von YouTube verbieten das
+        Herunterladen ohne Erlaubnis der Rechteinhaber. Wer diesen Schalter einschaltet, trägt die Verantwortung
+        dafür, wie die Instanz ihn nutzt. Siehe Hilfe „Konfiguration“, Abschnitt YouTube.
+      </div>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="youtubeOfflineOn" x-model="form.youtube_offline_enabled" :disabled="!canEdit('youtube_offline_enabled')">
+        <label class="form-check-label" for="youtubeOfflineOn">Offline vorhalten erlauben</label>
+      </div>
+      <div class="row g-2 align-items-end">
+        <template x-for="f in youtubeOfflineFields" :key="f.key">
+          <div class="col-md-4">
+            <label class="form-label small" :for="'yo_' + f.key" x-text="f.label"></label>
+            <input type="number" class="form-control" :id="'yo_' + f.key" :min="f.low" :max="f.high"
+                   x-model.number="form[f.key]" :disabled="!canEdit(f.key)">
+          </div>
+        </template>
+      </div>
+      <p class="small mt-2 mb-0" x-show="videoJobs" data-hs="ytfetch-status">
+        <span class="badge" :class="videoJobs && videoJobs.ytfetch && videoJobs.ytfetch.compatible ? 'text-bg-success' : 'text-bg-warning'"
+              x-text="!videoJobs || !videoJobs.ytfetch ? '' : (!videoJobs.ytfetch.configured ? 'Dienst nicht eingerichtet (YTFETCH_TOKEN)' : (!videoJobs.ytfetch.reachable ? 'Abrufdienst nicht erreichbar' : (videoJobs.ytfetch.compatible ? 'Abrufdienst erreichbar' : 'Abrufdienst passt nicht zu dieser Version')))"></span>
+        <template x-if="videoJobs && videoJobs.ytfetch && videoJobs.ytfetch.yt_dlp">
+          <span class="ms-2 text-muted">yt-dlp <span x-text="videoJobs.ytfetch.yt_dlp"></span><span x-show="videoJobs.ytfetch.deno"> · Deno <span x-text="videoJobs.ytfetch.deno"></span></span></span>
+        </template>
+        <template x-if="videoJobs && videoJobs.ytfetch && videoJobs.ytfetch.compatible && !(videoJobs.service_features || []).includes('start_s')">
+          <span class="d-block text-warning-emphasis mt-1">Der Umwandlungsdienst kann noch keine Ausschnitte; Offline-Kopien gehen dann nur ohne Ausschnitt.</span>
+        </template>
+      </p>
       <button class="btn btn-primary mt-3"
-              @click="save({youtube_enabled: !!form.youtube_enabled})">
+              @click="saveYoutube()">
         Speichern
       </button>
     </div>

@@ -137,6 +137,18 @@ def test_default_has_foreign_scripts_section_and_clean_numbering():
     assert legal.compute_version(text) not in legal.PREVIOUS_DEFAULT_VERSIONS
 
 
+def test_default_makes_user_responsible_for_all_rights():
+    """§ 2: Die Lehrkraft verantwortet die Einhaltung aller Rechte, auch bei
+    fremdem Material wie offline vorgehaltenen YouTube-Videos."""
+    text = " ".join(legal.DEFAULT_TERMS_TEXT.split())
+    section = text.split("§ 2 ", 1)[1].split("§ 3 ", 1)[0]
+    assert "dass bei deinen Inhalten alle Rechte eingehalten werden" in section
+    assert "Urheber-, Nutzungs- und Lizenzrechte" in section
+    assert "YouTube-Video, das du offline vorhältst" in section
+    # Die Fassung bis v0.43.0 wird auf unveränderten Instanzen ersetzt.
+    assert "v-3d23eec3" in legal.PREVIOUS_DEFAULT_VERSIONS
+
+
 def _store_terms(db: Session, text: str) -> None:
     from app.services import settings as settings_repo
 

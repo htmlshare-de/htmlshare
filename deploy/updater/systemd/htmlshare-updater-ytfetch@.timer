@@ -1,0 +1,10 @@
+[Unit]
+Description=HTMLShare %i: Abrufdienst für YouTube täglich auffrischen
+
+[Timer]
+OnCalendar=*-*-* 05:30
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

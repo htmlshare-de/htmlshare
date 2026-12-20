@@ -558,10 +558,13 @@ def write_new_version(
     Nur für Videos: ``source_path`` statt ``content`` verschiebt eine fertige
     Datei (Ergebnis der Umwandlung, ADR 0013), ohne sie in den Speicher zu
     lesen; ``limit_bytes`` ersetzt dann die Größengrenze (Toleranz für das Ergebnis).
+    Bei ``kind="youtube"`` ist ``source_path`` die fertige Offline-Kopie
+    (ADR 0014): ``content`` bleibt das ZIP mit ``youtube.json`` und
+    ``poster.webp``, die Datei kommt als ``video.mp4`` dazu.
     Der Caller commitet die Transaktion.
     """
-    if source_path is not None and kind != "video":
-        raise ValueError("source_path gibt es nur für Videos.")
+    if source_path is not None and kind not in ("video", "youtube"):
+        raise ValueError("source_path gibt es nur für Videos und YouTube-Offline-Kopien.")
     from . import scorm  # spät: scorm → settings, keine Zyklen beim Import
     from . import video
     from . import youtube
@@ -614,6 +617,15 @@ def write_new_version(
     elif kind == youtube.KIND:
         youtube_meta = youtube.meta_from_zip(content)
         sanitized, is_zip = youtube.ENTRY_NAME, True
+        if source_path is not None:
+            limit = limit_bytes if limit_bytes is not None else video.max_upload_bytes(db)
+            if source_path.stat().st_size > limit:
+                raise video.too_large(video.max_upload_bytes(db))
+            with source_path.open("rb") as fh:
+                if not video.looks_like_mp4(fh.read(12)):
+                    raise video.invalid("Die Offline-Kopie ist keine MP4-Datei.")
+            if youtube_meta.get("mode") != "offline":
+                raise ValueError("Eine Offline-Kopie braucht mode=offline.")
     else:
         if len(content) > _max_upload_bytes():
             raise AppError(413, "FILE_TOO_LARGE", "Datei überschreitet die Maximalgröße.")
@@ -672,6 +684,8 @@ def write_new_version(
     elif youtube_meta is not None:
         _safe_extract_zip(content, vdir, require_index=False)
         entry = youtube.ENTRY_NAME
+        if source_path is not None:
+            shutil.move(str(source_path), str(vdir / youtube.OFFLINE_NAME))
     elif is_zip:
         entry = _safe_extract_zip(content, vdir)
     else:

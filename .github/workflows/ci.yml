@@ -141,3 +141,19 @@ jobs:
       # Wie im Betrieb: Dateisystem nur lesend, ohne Capabilities.
       - name: pytest
         run: docker run --rm --read-only --tmpfs /tmp:size=512m --cap-drop ALL htmlshare-transcoder-test:dev
+
+  ytfetch:
+    name: Abrufdienst YouTube (pytest, ohne Netz)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Dienst-Image (ffmpeg ohne Codecs, Deno mit SHA-256), darauf das
+      # Test-Image. Die Tests holen nichts von YouTube: Ein Ersatz für yt-dlp
+      # spielt die Fälle durch (ADR 0014).
+      - name: Dienst-Image
+        run: docker build -t htmlshare-ytfetch:dev ytfetch
+      - name: Test-Image
+        run: docker build -t htmlshare-ytfetch-test:dev -f ytfetch/tests/Dockerfile ytfetch
+      - name: pytest
+        run: docker run --rm --read-only --tmpfs /tmp:size=256m --cap-drop ALL --network none htmlshare-ytfetch-test:dev

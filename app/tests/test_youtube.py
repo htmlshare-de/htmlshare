@@ -197,7 +197,9 @@ def test_preview_returns_title_and_start(client, completed_setup, yt_net):
     _enable(client)
     r = client.post("/api/v1/youtube/preview", json={"url": f"https://youtu.be/{VID}?t=42"})
     assert r.status_code == 200, r.text
-    assert r.json()["data"] == {"video_id": VID, "start_s": 42, "title": "Ein Lied", "channel": "Kanal"}
+    # ``offline`` fehlt, solange „Offline vorhalten“ aus ist (test_youtube_offline.py).
+    assert r.json()["data"] == {"video_id": VID, "start_s": 42, "title": "Ein Lied", "channel": "Kanal",
+                                "offline": None}
     assert not any("ytimg" in u for u in yt_net["calls"])  # Vorschau ohne Bild
 
 

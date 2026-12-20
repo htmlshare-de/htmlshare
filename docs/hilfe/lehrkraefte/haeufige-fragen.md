@@ -64,6 +64,10 @@ Ja, wenn eure Administration Videos eingeschaltet hat. Lade das Video als `.mp4`
 
 Nicht als YouTube-Link, sondern mit dem roten YouTube-Knopf neben **Hochladen** (oder **Strg+V** mit der kopierten Adresse). HTMLShare legt eine eigene Seite an. Bis die Schüler:innen auf **Abspielen** klicken, geht nichts an YouTube. Werbung kann YouTube danach trotzdem zeigen. Siehe [YouTube-Videos teilen](youtube.md).
 
+### Kann das YouTube-Video ganz ohne YouTube laufen?
+
+Ja, wenn eure Administration **Offline vorhalten** eingeschaltet hat und du das Video so nutzen darfst: Es ist dein eigenes, du hast die Erlaubnis der Rechteinhaber, oder es steht unter einer freien Lizenz. Dann holt der Server es einmal herunter, und deine Schüler:innen sehen es von eurem Server, ohne Werbung und auch im Schulnetz. Siehe [Offline vorhalten](youtube.md#offline-vorhalten).
+
 ### Das Video in meiner Seite spielt nicht ab.
 
 Meist ist das Video nicht mehr öffentlich freigegeben, oder die Freigabe hat ein Passwort oder ist abgelaufen. Wähl im Dashboard an der Kachel des Videos ⋮ → **Einbettcode kopieren**: Der Menüpunkt sagt dir, woran es liegt, und öffnet die Freigabe. Siehe [Videos](videos.md).

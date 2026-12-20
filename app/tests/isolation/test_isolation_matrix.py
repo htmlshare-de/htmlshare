@@ -142,6 +142,7 @@ BODIES = {
     "DELETE /api/v1/folders/{fid}": lambda w: {"json": {}},
     # Die Seite in A ist HTML: Die Kontrolle endet mit 409 KIND_MISMATCH, also am Objekt.
     "PUT /api/v1/youtube/{page_id}": lambda w: {"json": {"start": 5}},
+    "POST /api/v1/youtube/{page_id}/offline": lambda w: {"json": {"rights_basis": "own", "confirm": True}},
 }
 
 # Vorbereitung durch die Besitzerin, damit der Fall etwas beweist
