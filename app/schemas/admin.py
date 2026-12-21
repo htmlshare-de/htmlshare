@@ -408,6 +408,7 @@ class PurgeCountsOut(BaseModel):
     transfers_pending_received: int = 0
     api_tokens: int = 0
     links: int = 0
+    knowledge: int = 0
 
 
 class PurgePreview(PurgeCountsOut):

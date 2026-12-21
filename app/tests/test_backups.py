@@ -50,7 +50,7 @@ FOLDER_SHARE_FIELDS = PAGE_SHARE_FIELDS - {"responses_mode"}
 TAG_FIELDS = {"name", "color", "pages"}
 PROFILE_FIELDS = {
     "theme_pref", "dashboard_sort", "show_previews", "sidebar_collapsed",
-    "notify_transfers", "notify_expiry", "backup_interval", "backup_mode",
+    "notify_transfers", "notify_expiry", "knowledge_enabled", "backup_interval", "backup_mode",
 }
 BACKUP_BLOCK_FIELDS = {
     "backup_format_version", "app_version", "git_commit", "alembic_revision",
@@ -302,8 +302,9 @@ def test_backup_content_is_complete_and_clean(client, completed_setup, db):
     assert b"sk_" not in everything
 
     account = json.loads(account_raw)
-    assert set(account) == {"tags", "shares", "profile", "links"}
+    assert set(account) == {"tags", "shares", "profile", "links", "knowledge"}
     assert account["links"] == {"folders": [], "items": []}  # Linksammlung ist hier leer
+    assert account["knowledge"] == {"entries": []}  # Mein Wissen ebenso
     keys = _all_keys(account) | _all_keys(manifest)
     assert not keys & {"id", "page_id", "folder_id", "user_id", "share_id", "tag_id", "uuid"}
 

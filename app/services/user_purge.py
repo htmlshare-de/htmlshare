@@ -50,6 +50,7 @@ from ..models import (
     UserSession,
 )
 from . import backups as backups_service
+from . import knowledge as knowledge_service
 from . import links as links_service
 from . import settings as settings_repo
 from . import storage
@@ -193,6 +194,7 @@ class PurgeCounts:
     transfers_pending_received: int = 0
     api_tokens: int = 0
     links: int = 0
+    knowledge: int = 0
 
 
 @dataclass
@@ -270,6 +272,7 @@ def counts(db: Session, user_id: int) -> PurgeCounts:
             ),
         ),
         links=_count(db, select(func.count(Link.id)).where(Link.user_id == user_id)),
+        knowledge=knowledge_service.count_all(db, user_id),
     )
 
 

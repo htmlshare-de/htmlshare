@@ -179,3 +179,75 @@ def test_foreign_entry_is_404(client, completed_setup, make_teacher):
 def test_template_kind_is_rejected_for_now(client, completed_setup):
     r = client.post(API, json={"kind": "template", "key": "quiz", "title": "Q", "body": "<p>"})
     assert r.status_code == 422
+
+
+# --- Sicherung und Löschen ----------------------------------------------------------
+
+def _upload(c, title="Demo"):
+    import io
+
+    r = c.post(
+        "/api/v1/pages",
+        files={"file": ("index.html", io.BytesIO(b"<h1>Hi</h1>"), "text/html")},
+        data={"title": title},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["data"]
+
+
+def test_backup_roundtrip_keeps_status(client, completed_setup, db):
+    from app.tests.test_backups import _enable
+    from app.tests.test_backups_import import (
+        _account, _apply, _backup_blob, _preview, _rebuild, _uploaded,
+    )
+
+    _enable(db)
+    _upload(client)
+    active = _topic(client, key="quiz", body="Gültig")["entry"]["id"]
+    client.put(f"{API}/{active}", headers=_token(client, ["knowledge:write"]),
+               json={"expected_version": 1, "body": "https://x.example.org"})
+    write = _token(client, ["knowledge:write"], name="KI")
+    client.post(API, headers=write, json={"kind": "rule", "key": "du-form", "title": "Du",
+                                          "body": "Duzen."})
+    assert client.post("/api/v1/me/notifications",
+                       data={"knowledge_enabled": "true"}).status_code == 204
+
+    blob = _backup_blob(client)
+    account = _account(blob)
+    saved = {(e["kind"], e["key"]): e for e in account["knowledge"]["entries"]}
+    assert saved[("topic", "quiz")]["active"]["body"] == "Gültig"
+    assert saved[("topic", "quiz")]["pending"]["flag"] == "external"
+    assert saved[("rule", "du-form")]["active"] is None
+    assert account["profile"]["knowledge_enabled"] is True
+
+    # Ins selbe Konto: vorhandene Schlüssel bleiben, nichts doppelt.
+    uid = _uploaded(client, blob)
+    assert _preview(client, uid).json()["data"]["knowledge_count"] == 2
+    res = _apply(client, uid).json()["data"]
+    assert (res["knowledge_created"], res["knowledge_skipped"]) == (0, 2)
+
+    # Ins leere Konto: Status wie gesichert.
+    for item in client.get(API).json()["data"]["items"]:
+        assert client.delete(f"{API}/{item['id']}").status_code == 204
+    uid = _uploaded(client, blob)
+    res = _apply(client, uid).json()["data"]
+    assert (res["knowledge_created"], res["knowledge_skipped"]) == (2, 0)
+    items = {i["key"]: i for i in client.get(API).json()["data"]["items"]}
+    assert items["quiz"]["active_version"] == 1 and items["quiz"]["pending_version"] == 2
+    assert items["quiz"]["active"]["origin_label"] == "Sicherung"
+    assert items["du-form"]["active_version"] is None and items["du-form"]["pending_version"] == 1
+
+    # Ältere Sicherung ohne Abschnitt.
+    old = _rebuild(blob, account={k: v for k, v in account.items() if k != "knowledge"})
+    uid = _uploaded(client, old)
+    assert _preview(client, uid).json()["data"]["knowledge_count"] == 0
+    assert _apply(client, uid).status_code == 200
+
+
+def test_purge_preview_counts_knowledge(client, completed_setup, make_teacher, db):
+    anne, anne_id = make_teacher()
+    _topic(anne, key="a")
+    _topic(anne, key="b")
+    from app.services import user_purge
+
+    assert user_purge.counts(db, anne_id).knowledge == 2

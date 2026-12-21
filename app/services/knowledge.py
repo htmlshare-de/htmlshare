@@ -630,3 +630,104 @@ def delete(db: Session, entry: KnowledgeEntry) -> None:
     """Eintrag mit allen Fassungen löschen (W3). Vorlagenseiten: ``templates.delete``."""
     db.delete(entry)
     db.flush()
+
+
+# ---------------------------------------------------------------------------
+# Sicherung (``account.json``, Abschnitt ``knowledge``)
+# ---------------------------------------------------------------------------
+#
+# Nur die gültige Fassung und ein offener Vorschlag, keine ältere Geschichte
+# (K6). Vorlagen kommen mit ihrer Seite (Etappe 2, Paket-Manifest).
+
+def _fassung(row: KnowledgeVersion | None, *, with_flag: bool = False) -> dict | None:
+    if row is None:
+        return None
+    out = {"title": row.title, "use_when": row.use_when, "body": row.body or ""}
+    if with_flag:
+        out["flag"] = row.flag
+    return out
+
+
+def export_data(db: Session, user_id: int) -> dict:
+    """Hausregeln und Themen für die Sicherung, ohne Vorlagen."""
+    entries = db.execute(
+        select(KnowledgeEntry)
+        .where(KnowledgeEntry.user_id == user_id, KnowledgeEntry.kind != "template")
+        .order_by(KnowledgeEntry.kind, KnowledgeEntry.key)
+    ).scalars().all()
+    out = []
+    for entry in entries:
+        it = item(db, entry)
+        # Ohne IDs und UUIDs, wie der Rest von ``account.json``.
+        out.append({
+            "kind": entry.kind,
+            "key": entry.key,
+            "active": _fassung(it.active),
+            "pending": _fassung(it.pending, with_flag=True),
+        })
+    return {"entries": out}
+
+
+def import_data(db: Session, user: User, entries: list[dict]) -> tuple[int, int]:
+    """Gesicherte Einträge anlegen → ``(angelegt, übersprungen)``. Kein Commit.
+
+    Ein Eintrag mit gleicher Art und gleichem Schlüssel bleibt, wie er ist;
+    der gesicherte wird übersprungen. Ungültige Einträge ebenso. Die
+    Obergrenze je Konto hält das Einspielen nicht auf (wie bei Links).
+    Status wie in der Sicherung: gültig bleibt gültig, ein Vorschlag bleibt
+    ein Vorschlag.
+    """
+    origin = Origin("backup", None, "Sicherung")
+    existing = {
+        (k, key) for k, key in db.execute(
+            select(KnowledgeEntry.kind, KnowledgeEntry.key).where(KnowledgeEntry.user_id == user.id)
+        ).all()
+    }
+    created = skipped = 0
+    for raw in entries:
+        try:
+            kind = clean_kind(raw.get("kind"))
+            key = clean_key(raw.get("key"))
+            active = raw.get("active")
+            pending = raw.get("pending")
+            if (kind, key) in existing or not (active or pending):
+                raise ValidationError("übersprungen")
+            fassungen = []
+            for data, is_pending in ((active, False), (pending, True)):
+                if not data:
+                    continue
+                flag = data.get("flag") if is_pending else None
+                if is_pending and flag not in FLAG_TEXT:
+                    flag = "rule"  # Ein Vorschlag bleibt ein Vorschlag.
+                fassungen.append((
+                    clean_title(data.get("title")),
+                    clean_use_when(data.get("use_when")),
+                    clean_body(db, data.get("body")),
+                    flag,
+                ))
+        except (ValidationError, AppError):
+            skipped += 1
+            continue
+        has_active = active is not None and bool(active)
+        entry = KnowledgeEntry(
+            user_id=user.id, kind=kind, key=key,
+            active_version=1 if has_active else None,
+            pending_version=(2 if has_active else 1) if len(fassungen) > (1 if has_active else 0) else None,
+        )
+        db.add(entry)
+        db.flush()
+        for number, (title_, when, body_, flag) in enumerate(fassungen, start=1):
+            _add_version(db, entry, number, title=title_, use_when=when, body=body_,
+                         origin=origin, flag=flag)
+        existing.add((kind, key))
+        created += 1
+    return created, skipped
+
+
+def count_all(db: Session, user_id: int) -> int:
+    """Alle Einträge eines Kontos, auch Vorschläge und Vorlagen im Papierkorb."""
+    return int(
+        db.execute(
+            select(func.count(KnowledgeEntry.id)).where(KnowledgeEntry.user_id == user_id)
+        ).scalar_one()
+    )
