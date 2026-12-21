@@ -61,11 +61,14 @@ class KnowledgeWriteOut(BaseModel):
 
 
 class KnowledgeCreate(BaseModel):
+    """``body`` bei Hausregeln und Themen, ``html`` bei Vorlagen."""
+
     kind: Kind
     key: str = Field(max_length=200)
     title: str = Field(max_length=500)
     use_when: str | None = Field(default=None, max_length=2000)
-    body: str
+    body: str | None = None
+    html: str | None = None
 
 
 class KnowledgeUpdate(BaseModel):
@@ -73,6 +76,15 @@ class KnowledgeUpdate(BaseModel):
     title: str | None = Field(default=None, max_length=500)
     use_when: str | None = Field(default=None, max_length=2000)
     body: str | None = None
+    html: str | None = None
+
+
+class KnowledgeFromPage(BaseModel):
+    """„Als Vorlage verwenden“: Kopie der aktiven Version einer eigenen Seite."""
+
+    key: str = Field(max_length=200)
+    title: str | None = Field(default=None, max_length=500)
+    use_when: str | None = Field(default=None, max_length=2000)
 
 
 class KnowledgeRollback(BaseModel):

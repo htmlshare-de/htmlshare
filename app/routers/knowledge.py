@@ -17,12 +17,13 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import CurrentUser, cookie_only, ensure_feature, get_current_user, require_scope
-from ..exceptions import AppError, NotFound
+from ..exceptions import AppError, NotFound, ValidationError
 from ..models import KnowledgeEntry, KnowledgeVersion
 from ..schemas import Envelope, ListEnvelope, envelope, page_meta
 from ..schemas.knowledge import (
     KnowledgeCreate,
     KnowledgeEntryOut,
+    KnowledgeFromPage,
     KnowledgeListOut,
     KnowledgeRollback,
     KnowledgeUpdate,
@@ -187,21 +188,40 @@ def get_version(entry_id: int, version: int, user: Reader, db: Db):
 
 @router.post("", response_model=Envelope[KnowledgeWriteOut], status_code=201)
 def create_entry(payload: KnowledgeCreate, user: Writer, db: Db):
-    w = knowledge_service.create(
-        db, user.user, kind=payload.kind, key=payload.key, title=payload.title,
-        use_when=payload.use_when, body=payload.body, origin=_origin(db, user),
-    )
+    if payload.kind == "template":
+        w = knowledge_service.create_template(
+            db, user.user, key=payload.key, title=payload.title, use_when=payload.use_when,
+            html=payload.html, origin=_origin(db, user),
+        )
+    else:
+        if payload.html is not None:
+            raise ValidationError("HTML gibt es nur bei Vorlagen.", field="html")
+        w = knowledge_service.create(
+            db, user.user, kind=payload.kind, key=payload.key, title=payload.title,
+            use_when=payload.use_when, body=payload.body, origin=_origin(db, user),
+        )
     return envelope(_written(db, w, browser=_browser(user)))
 
 
 @router.put("/{entry_id}", response_model=Envelope[KnowledgeWriteOut])
 def update_entry(entry_id: int, payload: KnowledgeUpdate, user: Writer, db: Db):
     entry = knowledge_service.get_entry(db, user.id, entry_id, lock=True)
-    w = knowledge_service.update(
-        db, user.user, entry, expected_version=payload.expected_version,
-        title=payload.title, use_when=payload.use_when, body=payload.body,
-        origin=_origin(db, user),
-    )
+    if entry.kind == "template":
+        if payload.body is not None:
+            raise ValidationError("Eine Vorlage bekommt HTML, keinen Text.", field="body")
+        w = knowledge_service.update_template(
+            db, user.user, entry, expected_version=payload.expected_version,
+            title=payload.title, use_when=payload.use_when, html=payload.html,
+            origin=_origin(db, user),
+        )
+    else:
+        if payload.html is not None:
+            raise ValidationError("HTML gibt es nur bei Vorlagen.", field="html")
+        w = knowledge_service.update(
+            db, user.user, entry, expected_version=payload.expected_version,
+            title=payload.title, use_when=payload.use_when, body=payload.body,
+            origin=_origin(db, user),
+        )
     return envelope(_written(db, w, browser=_browser(user)))
 
 
@@ -238,9 +258,40 @@ def reject_entry(entry_id: int, request: Request, user: Browser, db: Db):
 
 @router.delete("/{entry_id}", status_code=204)
 def delete_entry(entry_id: int, request: Request, user: Browser, db: Db):
-    """Endgültig, mit allen Fassungen (W3)."""
+    """Endgültig, mit allen Fassungen (W3). Eine Vorlage kommt mit ihrer
+    Seite in den Papierkorb und lässt sich dort zurückholen."""
     entry = knowledge_service.get_entry(db, user.id, entry_id, lock=True)
     _audit(db, request, user, "knowledge.delete", entry, entry.active_version)
-    knowledge_service.delete(db, entry)
+    if entry.kind == "template":
+        knowledge_service.trash_template(db, entry)
+    else:
+        knowledge_service.delete(db, entry)
     db.commit()
     return Response(status_code=204)
+
+
+# --- Seite als Vorlage (``/api/v1/pages/{id}/as-template``) ------------------------
+
+pages_router = APIRouter(prefix="/api/v1/pages", tags=["knowledge"])
+
+
+@pages_router.post(
+    "/{page_id}/as-template", response_model=Envelope[KnowledgeWriteOut], status_code=201,
+    dependencies=[Depends(_guard), Depends(require_scope("pages:read"))],
+)
+def page_as_template(
+    page_id: int, payload: KnowledgeFromPage, request: Request, user: Writer, db: Db
+):
+    """Kopie der aktiven Version einer eigenen HTML-Seite als Vorlage. Das
+    Original und seine Freigaben bleiben, wie sie sind."""
+    from ..models import Page
+
+    page = db.get(Page, page_id)
+    if page is None or page.user_id != user.id or page.deleted_at is not None:
+        raise NotFound("page", "Diese Seite gibt es nicht.")
+    w = knowledge_service.create_template_from_page(
+        db, user.user, page, key=payload.key, title=payload.title,
+        use_when=payload.use_when, origin=_origin(db, user),
+    )
+    _audit(db, request, user, "knowledge.template_from_page", w.entry, w.version.version)
+    return envelope(_written(db, w, browser=_browser(user)))

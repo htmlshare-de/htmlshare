@@ -430,22 +430,60 @@ def _add_version(
     return row
 
 
-def _supersede_pending(db: Session, entry: KnowledgeEntry) -> None:
+def _drop_page_version(db: Session, entry: KnowledgeEntry, page_version: int | None,
+                       *, keep: int | None = None) -> None:
+    """Seitenversion eines verworfenen Vorlagen-Vorschlags löschen, wenn sie
+    weder aktiv ist noch von einer anderen Fassung genutzt wird."""
+    from . import storage
+
+    if entry.kind != "template" or page_version is None or page_version == keep:
+        return
+    page = template_page(db, entry)
+    if page_version == page.active_version:
+        return
+    db.flush()  # autoflush ist aus: Entscheidungen erst schreiben, dann zählen
+    used = db.execute(
+        select(func.count(KnowledgeVersion.id)).where(
+            KnowledgeVersion.entry_id == entry.id,
+            KnowledgeVersion.page_version == page_version,
+            or_(KnowledgeVersion.decision.is_(None), KnowledgeVersion.decision == "accepted"),
+            KnowledgeVersion.version != entry.pending_version,
+        )
+    ).scalar_one()
+    if not used:
+        storage.drop_version(db, page, page_version)
+
+
+def _supersede_pending(db: Session, entry: KnowledgeEntry, *, keep: int | None = None) -> None:
     """Ein offener Vorschlag fällt weg, sobald eine neuere Fassung kommt (K1)."""
     old = version_row(db, entry, entry.pending_version)
     if old is not None and old.decision is None:
         old.decision = "rejected"
         old.decided_at = _now()
+        _drop_page_version(db, entry, old.page_version, keep=keep)
     entry.pending_version = None
 
 
+def _activate_page(db: Session, entry: KnowledgeEntry, row: KnowledgeVersion) -> None:
+    """Vorlage: Seite auf die Seitenversion der gültigen Fassung stellen."""
+    from . import storage
+
+    if entry.kind != "template" or row.page_version is None:
+        return
+    page = template_page(db, entry)
+    page.title = row.title
+    if page.active_version != row.page_version:
+        storage.activate_version(db, page, row.page_version)
+
+
 def _place(db: Session, entry: KnowledgeEntry, row: KnowledgeVersion) -> str:
-    _supersede_pending(db, entry)
+    _supersede_pending(db, entry, keep=row.page_version)
     if row.flag is not None:
         entry.pending_version = row.version
         status = "proposed"
     else:
         entry.active_version = row.version
+        _activate_page(db, entry, row)
         status = "active"
     entry.updated_at = _now()
     db.flush()
@@ -539,20 +577,8 @@ def update(
 ) -> Written:
     """Neue Fassung. Fehlende Felder kommen aus der neuesten Fassung."""
     if entry.kind == "template":
-        raise _invalid("Vorlagen werden über die Vorlagenseite geändert.", "kind")
-    latest = latest_version(db, entry)
-    if (
-        not isinstance(expected_version, int)
-        or isinstance(expected_version, bool)
-        or expected_version != latest
-    ):
-        raise AppError(
-            409,
-            "VERSION_CHANGED",
-            f"Der Eintrag hat sich inzwischen geändert (neueste Version {latest}). "
-            "Bitte neu laden und die Änderung noch einmal machen.",
-            "expected_version",
-        )
+        raise _invalid("Vorlagen bekommen neues HTML über update_template.", "kind")
+    latest = _check_expected(db, entry, expected_version)
     base = version_row(db, entry, latest)
     assert base is not None
     title_ = clean_title(title) if title is not None else base.title
@@ -566,6 +592,24 @@ def update(
     return Written(entry, row, status)
 
 
+def _check_expected(db: Session, entry: KnowledgeEntry, expected_version: object) -> int:
+    """``expected_version`` muss die neueste Fassung sein (gültig oder Vorschlag)."""
+    latest = latest_version(db, entry)
+    if (
+        not isinstance(expected_version, int)
+        or isinstance(expected_version, bool)
+        or expected_version != latest
+    ):
+        raise AppError(
+            409,
+            "VERSION_CHANGED",
+            f"Der Eintrag hat sich inzwischen geändert (neueste Version {latest}). "
+            "Bitte neu laden und die Änderung noch einmal machen.",
+            "expected_version",
+        )
+    return latest
+
+
 def accept(db: Session, entry: KnowledgeEntry) -> KnowledgeVersion:
     """Vorschlag übernehmen (nur Browser)."""
     row = version_row(db, entry, entry.pending_version)
@@ -575,6 +619,7 @@ def accept(db: Session, entry: KnowledgeEntry) -> KnowledgeVersion:
     row.decided_at = _now()
     entry.active_version = row.version
     entry.pending_version = None
+    _activate_page(db, entry, row)
     entry.updated_at = _now()
     db.flush()
     _prune(db, entry)
@@ -587,11 +632,21 @@ def reject(db: Session, entry: KnowledgeEntry) -> bool:
     if row is None:
         raise AppError(409, "NO_PENDING", "Zu diesem Eintrag gibt es keinen offenen Vorschlag.")
     if entry.active_version is None:
+        if entry.kind == "template":
+            # Nie gültig gewesen: Seite samt Dateien weg, der Eintrag mit ihr.
+            from . import storage
+
+            page = template_page(db, entry)
+            storage.delete_page_files(page)
+            db.delete(page)
+            db.flush()
+            return True
         delete(db, entry)
         return True
     row.decision = "rejected"
     row.decided_at = _now()
     entry.pending_version = None
+    _drop_page_version(db, entry, row.page_version)
     entry.updated_at = _now()
     db.flush()
     return False
@@ -603,9 +658,11 @@ def was_valid(row: KnowledgeVersion) -> bool:
 
 
 def rollback(db: Session, entry: KnowledgeEntry, version: object, *, origin: Origin) -> Written:
-    """Eine früher gültige Fassung als neue gültige Fassung zurückholen."""
-    if entry.kind == "template":
-        raise _invalid("Vorlagen werden über die Vorlagenseite zurückgerollt.", "kind")
+    """Eine früher gültige Fassung als neue gültige Fassung zurückholen.
+
+    Vorlagen: Die Seitenversion wird wie bei „Zurückrollen“ einer Seite als
+    neue Version kopiert.
+    """
     target = version_row(db, entry, version) if isinstance(version, int) else None
     if target is None:
         raise AppError(404, "VERSION_NOT_FOUND", "Diese Version gibt es nicht (mehr).")
@@ -618,9 +675,20 @@ def rollback(db: Session, entry: KnowledgeEntry, version: object, *, origin: Ori
     if target.version == entry.active_version and entry.pending_version is None:
         raise AppError(409, "ROLLBACK_NOT_ALLOWED", "Das ist schon die gültige Fassung.")
     latest = latest_version(db, entry)
+    page_version, size = None, None
+    if entry.kind == "template":
+        from . import storage
+
+        page = template_page(db, entry)
+        if target.page_version is None or storage._version_dir(  # noqa: SLF001
+            page.uuid, target.page_version
+        ).is_dir() is False:
+            raise AppError(404, "VERSION_NOT_FOUND", "Diese Version gibt es nicht (mehr).")
+        written = storage.rollback_to_version(db, page, target.page_version)
+        page_version, size = written.version, written.size_bytes
     row = _add_version(
         db, entry, latest + 1, title=target.title, use_when=target.use_when, body=target.body,
-        origin=origin, flag=None,
+        origin=origin, flag=None, page_version=page_version, size_bytes=size,
     )
     status = _place(db, entry, row)
     return Written(entry, row, status)
@@ -731,3 +799,234 @@ def count_all(db: Session, user_id: int) -> int:
             select(func.count(KnowledgeEntry.id)).where(KnowledgeEntry.user_id == user_id)
         ).scalar_one()
     )
+
+
+# ---------------------------------------------------------------------------
+# Vorlagen (``kind = template``, K2, K4, K7)
+# ---------------------------------------------------------------------------
+#
+# Der Inhalt einer Vorlage ist eine eigene Seite mit ``is_template``: ohne
+# Freigabe, ohne Ordner. Jede Fassung des Eintrags zeigt mit
+# ``page_version`` auf eine Seitenversion. Ein Vorschlag ist eine
+# Seitenversion oberhalb der aktiven (``storage.write_new_version(activate=
+# False)``); erst Bestätigen stellt die Seite um.
+
+TEMPLATE_NOTE = "Vorlage (Mein Wissen)"
+
+
+def _page_source(origin: Origin) -> str:
+    """Quelle der Seitenversion (``page_versions.source``) zur Herkunft."""
+    return {"mcp": "mcp", "import": "import", "backup": "import"}.get(origin.source, "upload")
+
+
+def _html_limit() -> int:
+    from .mcp_tools import html_limit_bytes
+
+    return html_limit_bytes()
+
+
+def clean_html(value: object) -> bytes:
+    html = value if isinstance(value, str) else ""
+    if not html.strip():
+        raise _invalid("Das HTML der Vorlage fehlt.", "html")
+    data = html.encode("utf-8")
+    limit = _html_limit()
+    if len(data) > limit:
+        raise AppError(
+            413, "FILE_TOO_LARGE", f"Das HTML ist größer als {limit // 1024} KB.", "html"
+        )
+    return data
+
+
+def template_page(db: Session, entry: KnowledgeEntry) -> Page:
+    page = db.get(Page, entry.page_id) if entry.page_id is not None else None
+    if page is None:
+        raise NotFound("knowledge", "Diesen Eintrag gibt es nicht.")
+    return page
+
+
+def page_version_html(page: Page, version: int | None) -> str:
+    """Startdatei einer Seitenversion als Text (für die Prüfregel)."""
+    from . import storage
+
+    if version is None:
+        return ""
+    pv_dir = storage._version_dir(page.uuid, version)  # noqa: SLF001
+    entry = page.entry_file if version == page.active_version else None
+    candidates = [entry] if entry else []
+    candidates.append("index.html")
+    for name in candidates:
+        path = pv_dir / name
+        if path.is_file():
+            return path.read_bytes()[: _html_limit()].decode("utf-8", "replace")
+    return ""
+
+
+def _key_free(db: Session, user_id: int, kind: str, key: str) -> None:
+    exists = db.execute(
+        select(KnowledgeEntry.id).where(
+            KnowledgeEntry.user_id == user_id,
+            KnowledgeEntry.kind == kind,
+            KnowledgeEntry.key == key,
+        )
+    ).first()
+    if exists is not None:
+        raise AppError(
+            409,
+            "KEY_TAKEN",
+            f"Diesen Schlüssel gibt es bei dieser Art schon (Eintrag {exists[0]}). "
+            "Bitte den Eintrag ändern statt neu anlegen.",
+            "key",
+        )
+
+
+def _new_template_page(db: Session, user: User, title: str) -> Page:
+    page = Page(user_id=user.id, folder_id=None, title=title, is_template=True)
+    db.add(page)
+    db.flush()
+    return page
+
+
+def create_template(
+    db: Session,
+    user: User,
+    *,
+    key: object,
+    title: object,
+    use_when: object = None,
+    html: object,
+    origin: Origin,
+) -> Written:
+    """Neue Vorlage aus HTML: eigene Seite ohne Freigabe (K2)."""
+    from . import storage
+
+    key_ = clean_key(key)
+    title_ = clean_title(title)
+    when = clean_use_when(use_when)
+    data = clean_html(html)
+    _key_free(db, user.id, "template", key_)
+    _ensure_room(db, user.id)
+    storage.check_quota(db, user.id, storage.effective_quota_mb(db, user), len(data))
+    flag = classify("template", data.decode("utf-8", "replace"), origin.source)
+    page = _new_template_page(db, user, title_)
+    written = storage.write_new_version(
+        db, page, content=data, upload_filename="index.html", source=_page_source(origin),
+        note=TEMPLATE_NOTE,
+    )
+    entry = KnowledgeEntry(
+        user_id=user.id, kind="template", key=key_, page_id=page.id,
+        active_version=None if flag else 1, pending_version=1 if flag else None,
+    )
+    db.add(entry)
+    db.flush()
+    row = _add_version(
+        db, entry, 1, title=title_, use_when=when, body=None, origin=origin, flag=flag,
+        page_version=written.version, size_bytes=written.size_bytes,
+    )
+    return Written(entry, row, "proposed" if flag else "active")
+
+
+def create_template_from_page(
+    db: Session,
+    user: User,
+    page: Page,
+    *,
+    key: object,
+    title: object,
+    use_when: object = None,
+    origin: Origin,
+) -> Written:
+    """Kopie der aktiven Version einer eigenen HTML-Seite als Vorlage (K2).
+
+    Das Original, seine Freigaben und Adressen bleiben unberührt. Eine Kopie
+    aus dem Browser gilt sofort; per Token gilt die Prüfregel.
+    """
+    import shutil
+
+    from . import storage
+
+    if page.user_id != user.id or page.deleted_at is not None:
+        raise NotFound("page", "Diese Seite gibt es nicht.")
+    if (page.kind or "html") != "html" or page.is_template:
+        raise _invalid("Nur eigene HTML-Seiten lassen sich als Vorlage verwenden.", "page_id")
+    key_ = clean_key(key)
+    title_ = clean_title(title if title is not None else page.title)
+    when = clean_use_when(use_when)
+    _key_free(db, user.id, "template", key_)
+    _ensure_room(db, user.id)
+    src = storage.active_version_dir(page)
+    if not src.is_dir():
+        raise AppError(409, "PAGE_FILES_MISSING", "Die Dateien dieser Seite fehlen.")
+    size = sum(p.stat().st_size for p in src.rglob("*") if p.is_file())
+    storage.check_quota(db, user.id, storage.effective_quota_mb(db, user), size)
+    flag = classify("template", page_version_html(page, page.active_version), origin.source)
+    copy = _new_template_page(db, user, title_)
+    vdir = storage.first_version_dir(copy)
+    shutil.copytree(src, vdir, dirs_exist_ok=True)
+    size = storage.register_first_version(
+        db, copy, entry_file=page.entry_file or "index.html", source=_page_source(origin),
+        note=TEMPLATE_NOTE,
+    )
+    entry = KnowledgeEntry(
+        user_id=user.id, kind="template", key=key_, page_id=copy.id,
+        active_version=None if flag else 1, pending_version=1 if flag else None,
+    )
+    db.add(entry)
+    db.flush()
+    row = _add_version(
+        db, entry, 1, title=title_, use_when=when, body=None, origin=origin, flag=flag,
+        page_version=1, size_bytes=size,
+    )
+    return Written(entry, row, "proposed" if flag else "active")
+
+
+def update_template(
+    db: Session,
+    user: User,
+    entry: KnowledgeEntry,
+    *,
+    expected_version: object,
+    title: object = None,
+    use_when: object = None,
+    html: object = None,
+    origin: Origin,
+) -> Written:
+    """Neue Fassung einer Vorlage. Ohne ``html`` bleibt die Seitenversion der
+    neuesten Fassung; die Prüfregel liest dann deren HTML."""
+    from . import storage
+
+    page = template_page(db, entry)
+    latest = _check_expected(db, entry, expected_version)
+    base = version_row(db, entry, latest)
+    assert base is not None
+    title_ = clean_title(title) if title is not None else base.title
+    when = clean_use_when(use_when) if use_when is not None else base.use_when
+    if html is not None:
+        data = clean_html(html)
+        flag = classify("template", data.decode("utf-8", "replace"), origin.source)
+        storage.check_quota(db, user.id, storage.effective_quota_mb(db, user), len(data))
+        written = storage.write_new_version(
+            db, page, content=data, upload_filename="index.html", source=_page_source(origin),
+            note=TEMPLATE_NOTE, activate=flag is None,
+        )
+        page_version, size = written.version, written.size_bytes
+    else:
+        page_version, size = base.page_version, base.size_bytes
+        flag = classify("template", page_version_html(page, page_version), origin.source)
+    if title is not None and flag is None:
+        page.title = title_
+    row = _add_version(
+        db, entry, latest + 1, title=title_, use_when=when, body=None, origin=origin, flag=flag,
+        page_version=page_version, size_bytes=size,
+    )
+    status = _place(db, entry, row)
+    return Written(entry, row, status)
+
+
+def trash_template(db: Session, entry: KnowledgeEntry) -> Page:
+    """Vorlage löschen = ihre Seite in den Papierkorb. Wiederherstellen holt sie
+    zurück, Papierkorb leeren löscht Eintrag und Fassungen mit (Fremdschlüssel)."""
+    page = template_page(db, entry)
+    page.deleted_at = _now()
+    db.flush()
+    return page

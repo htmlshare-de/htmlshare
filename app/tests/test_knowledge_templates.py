@@ -1,0 +1,197 @@
+"""Mein Wissen: Vorlagen (ADR 0015, K2, K3, K4, L2).
+
+Abgedeckt:
+
+- Vorlage aus HTML und aus einer eigenen Seite: ohne Freigabe, ohne Ordner;
+  das Original behält Inhalt, Freigaben und ``/p/``-Adresse
+- Vorschlag einer Vorlage: Seitenversion oberhalb der aktiven, die Seite
+  bleibt unverändert, bis die Lehrkraft bestätigt; Verwerfen löscht die
+  Seitenversion; ein neuerer Vorschlag ersetzt den alten
+- Nur den Titel ändern übernimmt kein vorgeschlagenes HTML
+- Offener Vorschlag überlebt „Ältere Versionen aufräumen“ und das Kürzen
+- Zurückholen, Papierkorb und Wiederherstellen
+"""
+from __future__ import annotations
+
+import io
+
+import pytest
+from sqlalchemy import select
+
+from app.models import Page, PageShare, PageVersion
+from app.services import permissions as perms
+from app.services import settings as settings_repo
+from app.services import storage
+
+API = "/api/v1/knowledge"
+QUIZ = "<!doctype html><html><body><h1>Quiz</h1><script>let a = 1;</script></body></html>"
+EXTERNAL = '<!doctype html><html><body><img src="https://cdn.example.org/x.png"></body></html>'
+
+
+def _set(db, **values):
+    for key, value in values.items():
+        settings_repo.set_value(db, key, value)
+    db.commit()
+    perms.invalidate_cache()
+
+
+@pytest.fixture(autouse=True)
+def _on(db):
+    _set(db, knowledge_enabled=True)
+
+
+def _code(r) -> str:
+    return r.json()["error"]["code"]
+
+
+def _token(client, scopes=("knowledge:read", "knowledge:write", "pages:read")):
+    r = client.post("/api/v1/api-tokens",
+                    json={"name": "Claude", "scopes": list(scopes), "expires_in_days": 30})
+    assert r.status_code == 201, r.text
+    return {"Authorization": f"Bearer {r.json()['data']['token']}"}
+
+
+def _template(c, html=QUIZ, key="quiz", headers=None):
+    r = c.post(API, json={"kind": "template", "key": key, "title": "Quiz-Vorlage",
+                          "use_when": "Abfragen", "html": html}, headers=headers or {})
+    assert r.status_code == 201, r.text
+    return r.json()["data"]
+
+
+def _upload(c, title="Original", html=b"<h1>Original</h1>"):
+    r = c.post("/api/v1/pages", files={"file": ("index.html", io.BytesIO(html), "text/html")},
+               data={"title": title, "is_public": "true"})
+    assert r.status_code == 201, r.text
+    return r.json()["data"]
+
+
+def _page(db, page_id) -> Page:
+    db.expire_all()
+    return db.get(Page, page_id)
+
+
+def _files(db, page: Page, version: int) -> bytes:
+    return (storage._version_dir(page.uuid, version) / "index.html").read_bytes()
+
+
+def test_template_from_html_has_no_share(client, completed_setup, db):
+    w = _template(client)
+    assert w["status"] == "active"  # Inline-Skript allein ist kein Vorschlag (K3)
+    page = _page(db, w["entry"]["page_id"])
+    assert page.is_template and page.folder_id is None and page.active_version == 1
+    assert db.execute(select(PageShare).where(PageShare.page_id == page.id)).first() is None
+    assert _files(db, page, 1).decode() == QUIZ
+
+
+def test_template_from_page_keeps_original(client, completed_setup, db):
+    original = _upload(client)
+    share_before = client.get(f"/api/v1/pages/{original['id']}/shares").json()["data"]
+    r = client.post(f"/api/v1/pages/{original['id']}/as-template",
+                    json={"key": "arbeitsblatt", "use_when": "Arbeitsblätter"})
+    assert r.status_code == 201, r.text
+    data = r.json()["data"]
+    assert data["status"] == "active" and data["entry"]["active"]["title"] == "Original"
+    copy = _page(db, data["entry"]["page_id"])
+    assert copy.id != original["id"] and copy.is_template
+    assert _files(db, copy, 1) == b"<h1>Original</h1>"
+    assert client.get(f"/api/v1/pages/{original['id']}/shares").json()["data"] == share_before
+    orig = _page(db, original["id"])
+    assert not orig.is_template and orig.active_version == 1
+
+    # Keine Vorlage aus einer Vorlage, keine aus fremden Seiten.
+    r = client.post(f"/api/v1/pages/{copy.id}/as-template", json={"key": "x"})
+    assert r.status_code == 422
+
+
+def test_proposal_does_not_switch_the_page(client, completed_setup, db):
+    w = _template(client)
+    eid, pid = w["entry"]["id"], w["entry"]["page_id"]
+    token = _token(client)
+    r = client.put(f"{API}/{eid}", headers=token, json={"expected_version": 1, "html": EXTERNAL})
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["status"] == "proposed"
+    page = _page(db, pid)
+    assert page.active_version == 1 and _files(db, page, 2).decode() == EXTERNAL
+
+    # Nur den Titel ändern: Die Prüfregel liest das HTML des Vorschlags.
+    r = client.put(f"{API}/{eid}", headers=token, json={"expected_version": 2, "title": "Neu"})
+    assert r.json()["data"]["status"] == "proposed"
+    assert _page(db, pid).active_version == 1
+
+    # Ein sauberer Vorschlag ersetzt den alten; dessen Seitenversion fällt weg.
+    r = client.put(f"{API}/{eid}", headers=token, json={"expected_version": 3, "html": QUIZ + " "})
+    assert r.json()["data"]["status"] == "active"
+    page = _page(db, pid)
+    assert page.active_version == 3
+    versions = {v for (v,) in db.execute(
+        select(PageVersion.version).where(PageVersion.page_id == pid)).all()}
+    assert 2 not in versions
+
+
+def test_accept_and_reject_template(client, completed_setup, db):
+    w = _template(client)
+    eid, pid = w["entry"]["id"], w["entry"]["page_id"]
+    token = _token(client)
+    client.put(f"{API}/{eid}", headers=token, json={"expected_version": 1, "html": EXTERNAL})
+    assert client.post(f"{API}/{eid}/accept").status_code == 200
+    page = _page(db, pid)
+    assert page.active_version == 2 and page.preview_state == "pending"
+
+    client.put(f"{API}/{eid}", headers=token, json={"expected_version": 2, "html": EXTERNAL + " "})
+    assert client.post(f"{API}/{eid}/reject").status_code == 204
+    page = _page(db, pid)
+    assert page.active_version == 2
+    assert not storage._version_dir(page.uuid, 3).exists()
+
+
+def test_reject_never_valid_template_removes_page(client, completed_setup, db):
+    w = _template(client, html=EXTERNAL, headers=_token(client))
+    assert w["status"] == "proposed"
+    pid = w["entry"]["page_id"]
+    assert client.post(f"{API}/{w['entry']['id']}/reject").status_code == 204
+    assert _page(db, pid) is None
+
+
+def test_pending_survives_cleanup_and_pruning(client, completed_setup, db, monkeypatch):
+    w = _template(client)
+    eid, pid = w["entry"]["id"], w["entry"]["page_id"]
+    client.put(f"{API}/{eid}", headers=_token(client),
+               json={"expected_version": 1, "html": EXTERNAL})
+    # „Ältere Versionen“ sehen Vorlagen gar nicht.
+    assert storage.versions_summary(db, completed_setup_user(db).id)["versions"] == 0
+
+    # Kürzen: höchstens zwei Versionen, der Vorschlag bleibt.
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "max_versions", 2)
+    page = _page(db, pid)
+    for n in range(3):
+        storage.write_new_version(db, page, content=f"<p>{n}</p>".encode(),
+                                  upload_filename="index.html")
+        db.flush()
+    db.commit()
+    versions = {v for (v,) in db.execute(
+        select(PageVersion.version).where(PageVersion.page_id == pid)).all()}
+    assert 2 in versions and _page(db, pid).active_version in versions
+
+
+def completed_setup_user(db):
+    from app.models import User
+
+    return db.execute(select(User).where(User.email == "admin@example.com")).scalar_one()
+
+
+def test_rollback_and_trash(client, completed_setup, db):
+    w = _template(client)
+    eid, pid = w["entry"]["id"], w["entry"]["page_id"]
+    client.put(f"{API}/{eid}", json={"expected_version": 1, "html": "<p>Zwei</p>"})
+    r = client.post(f"{API}/{eid}/rollback", json={"version": 1})
+    assert r.status_code == 200, r.text
+    page = _page(db, pid)
+    assert _files(db, page, page.active_version).decode() == QUIZ
+
+    assert client.delete(f"{API}/{eid}").status_code == 204
+    assert client.get(f"{API}/{eid}").status_code == 404
+    assert _page(db, pid).deleted_at is not None
+    assert client.post(f"/api/v1/pages/{pid}/restore").status_code in (200, 204)
+    assert client.get(f"{API}/{eid}").status_code == 200
