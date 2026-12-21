@@ -26,10 +26,13 @@ def _args(tool, w) -> dict:
     """Pflichtfelder und alle ID-Felder; IDs aus A."""
     props = tool.input_schema.get("properties", {})
     required = set(tool.input_schema.get("required", []))
-    ids = {"page_id": w.a["page"], "folder_id": w.a["folder"], "parent_id": w.a["folder"]}
+    ids = {"page_id": w.a["page"], "folder_id": w.a["folder"], "parent_id": w.a["folder"],
+           # Mein Wissen: Eintrags-ID (ADR 0015)
+           "id": w.a["knowledge"]}
     fill = {
         "html": "<p>gekapert</p>", "title": "Gekapert", "name": "Gekapert", "version": 1,
         "replacements": [{"old": "Geheim", "new": "Gekapert"}], "expected_versions": 0,
+        "kind": "topic", "key": "gekapert", "expected_version": 1,
     }
     out = {k: v for k, v in ids.items() if k in props}
     for key in required - set(out):
@@ -39,7 +42,7 @@ def _args(tool, w) -> dict:
 
 
 def _takes_ids(tool) -> bool:
-    return bool({"page_id", "folder_id", "parent_id"} & set(tool.input_schema.get("properties", {})))
+    return bool({"page_id", "folder_id", "parent_id", "id"} & set(tool.input_schema.get("properties", {})))
 
 
 def _call(c, bearer: str, name: str, args: dict):
@@ -82,6 +85,8 @@ def test_every_tool_is_covered():
         # Nimmt eine Auftragsnummer (UUID), keine Seiten-ID; fremde Aufträge
         # prüft test_video_link_jobs.py.
         "video_job_status",
+        # Mein Wissen: nur eigene Einträge, legt höchstens einen eigenen an.
+        "list_knowledge", "save_knowledge",
     ]), without_ids
 
 
