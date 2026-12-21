@@ -7,7 +7,7 @@
 <main class="container py-4" style="max-width: 820px;">
   <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     <h1 class="h3 mb-0 me-auto"><i class="bi bi-robot"></i> Seite von einer KI bauen lassen</h1>
-    <a class="btn btn-outline-secondary" href="/hilfe/ki-prompt.txt">
+    <a class="btn btn-outline-secondary" href="/hilfe/ki-prompt.txt" id="ki-prompt-download">
       <i class="bi bi-download"></i> Als .txt
     </a>
     <button type="button" class="btn btn-primary" id="ki-prompt-copy">
@@ -44,6 +44,36 @@
   </p>
   {% endif %}
 
+  {% if knowledge_on %}
+  {# Mein Wissen (ADR 0015, W6): Hausregeln und gewählte Themen in den Prompt. #}
+  <div class="card mb-3" data-hs="ki-prompt-knowledge">
+    <div class="card-body py-2">
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="ki-prompt-wissen"
+               {% if knowledge_include %}checked{% endif %}>
+        <label class="form-check-label" for="ki-prompt-wissen">
+          <strong>Mein Wissen einbeziehen</strong> — deine Hausregeln und die Themen, die du hier wählst
+        </label>
+      </div>
+      {% if knowledge_topics %}
+      <div class="mt-2 d-flex flex-wrap gap-3" id="ki-prompt-themen">
+        {% for t in knowledge_topics %}
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" value="{{ t.key }}" id="kp-t-{{ loop.index }}"
+                 {% if t.key in knowledge_chosen %}checked{% endif %}>
+          <label class="form-check-label small" for="kp-t-{{ loop.index }}">{{ t.title }}</label>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="form-text">
+        Vorlagen stehen nicht im Prompt. Eine verbundene KI liest sie selbst aus
+        <a href="/wissen">Mein Wissen</a>.
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   <textarea class="form-control font-monospace small" id="ki-prompt-text" rows="22"
             readonly spellcheck="false" aria-label="KI-Prompt">{{ prompt_text }}</textarea>
   <div class="text-muted small mt-1">
@@ -65,6 +95,36 @@
     area.select();
     try { document.execCommand('copy'); done('Kopiert'); }
     catch (e) { done('Text ist markiert: Strg+C'); }
+  }
+  // Mein Wissen: Text bei jeder Änderung neu holen, Download-Adresse mitziehen.
+  var wissen = document.getElementById('ki-prompt-wissen');
+  var download = document.getElementById('ki-prompt-download');
+  function query() {
+    if (!wissen) return '';
+    var keys = Array.prototype.map.call(
+      document.querySelectorAll('#ki-prompt-themen input:checked'), function (i) { return i.value; });
+    var q = '?wissen=' + (wissen.checked ? '1' : '0');
+    if (wissen.checked && keys.length) q += '&themen=' + encodeURIComponent(keys.join(','));
+    return q;
+  }
+  function reload() {
+    var q = query();
+    download.href = '/hilfe/ki-prompt.txt' + q;
+    history.replaceState(null, '', location.pathname + q);
+    fetch('/hilfe/ki-prompt.txt' + q, { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+      .then(function (t) { area.value = t; })
+      .catch(function () { /* Text bleibt, wie er war */ });
+  }
+  if (wissen) {
+    download.href = '/hilfe/ki-prompt.txt' + query();
+    wissen.addEventListener('change', reload);
+    document.querySelectorAll('#ki-prompt-themen input').forEach(function (i) {
+      i.addEventListener('change', function () {
+        if (i.checked && !wissen.checked) wissen.checked = true;
+        reload();
+      });
+    });
   }
   btn.addEventListener('click', function () {
     if (navigator.clipboard && window.isSecureContext) {

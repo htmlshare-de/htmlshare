@@ -24,7 +24,7 @@ from ..deps import (
     require_admin_role,
     require_permission,
 )
-from ..exceptions import NotFound
+from ..exceptions import AppError, NotFound
 from ..models import Group, User
 from .. import doctor as doctor_svc
 from ..services import admin_nav as admin_nav_svc
@@ -638,23 +638,54 @@ def hilfe(
     )
 
 
+def _prompt_options(
+    db: Session, user: User, wissen: str | None, themen: str | None, *, default: bool
+) -> ki_prompt_svc.KnowledgeOptions | None:
+    """``?wissen=1&themen=quiz,vokabeln`` → Optionen; nur wenn Mein Wissen gilt."""
+    if not knowledge_svc.is_on(db, user):
+        return None
+    include = default if wissen is None else wissen in ("1", "true", "ja")
+    keys: list[str] = []
+    for raw in (themen or "").split(",")[:20]:
+        try:
+            keys.append(knowledge_svc.clean_key(raw.strip()))
+        except AppError:
+            continue
+    return ki_prompt_svc.KnowledgeOptions(include=include, topics=keys)
+
+
 @router.get("/hilfe/ki-prompt", response_class=HTMLResponse)
 def hilfe_ki_prompt(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+    wissen: str | None = None,
+    themen: str | None = None,
 ):
-    """Kontextprompt zum Kopieren — Seiten von einer KI bauen lassen."""
+    """Kontextprompt zum Kopieren — Seiten von einer KI bauen lassen.
+
+    Gilt Mein Wissen für das Konto, ist „Mein Wissen einbeziehen“ vorgewählt
+    (Hausregeln); Themen wählt die Lehrkraft dazu (ADR 0015, W6).
+    """
     if user is None:
         return RedirectResponse(url="/", status_code=303)
     if not permissions_svc.has(db, user.user, "feature.ki_prompt"):
         return RedirectResponse(url="/hilfe", status_code=303)
+    options = _prompt_options(db, user.user, wissen, themen, default=True)
+    topics = []
+    if options is not None:
+        items, _ = knowledge_svc.list_items(db, user.id, kind="topic", limit=knowledge_svc.MAX_LIST)
+        topics = [{"key": it.entry.key, "title": it.active.title} for it in items]
     return templates.TemplateResponse(
         "hilfe_ki_prompt.html",
         {
             **_ctx(request, db, user.user),
             "user": user.user,
-            "prompt_text": ki_prompt_svc.render(db),
+            "prompt_text": ki_prompt_svc.render(db, user.user, options),
+            "knowledge_on": options is not None,
+            "knowledge_include": bool(options and options.include),
+            "knowledge_topics": topics,
+            "knowledge_chosen": list(options.topics) if options else [],
             "prompt_version": ki_prompt_svc.PROMPT_VERSION,
             "responses_enabled": responses_svc.is_enabled(db),
             "mcp_enabled": mcp_svc.is_enabled(db),
@@ -666,13 +697,17 @@ def hilfe_ki_prompt(
 def hilfe_ki_prompt_txt(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+    wissen: str | None = None,
+    themen: str | None = None,
 ):
+    """Derselbe Text als Datei. Ohne ``wissen=1`` der allgemeine Text."""
     if user is None:
         return RedirectResponse(url="/", status_code=303)
     if not permissions_svc.has(db, user.user, "feature.ki_prompt"):
         return RedirectResponse(url="/hilfe", status_code=303)
+    options = _prompt_options(db, user.user, wissen, themen, default=False)
     return PlainTextResponse(
-        ki_prompt_svc.render(db),
+        ki_prompt_svc.render(db, user.user, options),
         headers={
             "Content-Disposition": f'attachment; filename="{ki_prompt_svc.FILENAME}"'
         },

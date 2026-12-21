@@ -99,8 +99,9 @@ ROUTES: dict[str, str] = {
 
     # Hilfe: für alle Gruppen gleich (routers/web.py, routers/help.py)
     "GET /hilfe": GLOBAL,
-    "GET /hilfe/ki-prompt": GLOBAL,
-    "GET /hilfe/ki-prompt.txt": GLOBAL,
+    # Mit „Mein Wissen einbeziehen“ stehen die eigenen Hausregeln darin (ADR 0015).
+    "GET /hilfe/ki-prompt": OWN,
+    "GET /hilfe/ki-prompt.txt": OWN,
     "GET /hilfe/neu": GLOBAL,
     "GET /hilfe/zu": GLOBAL,
     "GET /hilfe/themen": GLOBAL,

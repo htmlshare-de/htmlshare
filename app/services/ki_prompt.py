@@ -13,6 +13,8 @@ hochzählen — so erkennt man weitergereichte alte Fassungen.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from sqlalchemy.orm import Session
 
@@ -21,7 +23,7 @@ from . import mcp_tools
 from . import responses as responses_svc
 from . import settings as settings_repo
 
-PROMPT_VERSION = "5 (2026-12)"
+PROMPT_VERSION = "6 (2026-12)"
 FILENAME = "HTMLShare-KI-Prompt.txt"
 
 # Reiner Text: kein Autoescape, sonst würden < und & in Beispielen verbogen.
@@ -62,5 +64,40 @@ def knowledge_any(db: Session) -> bool:
     return group_settings.scoped_or_any(db, knowledge_svc.setting_on)
 
 
-def render(db: Session) -> str:
-    return _env.get_template("ki-seite.txt.j2").render(**context(db))
+@dataclass
+class KnowledgeOptions:
+    """„Mein Wissen einbeziehen“ (ADR 0015, W6): Hausregeln und gewählte Themen."""
+
+    include: bool = False
+    topics: list[str] = field(default_factory=list)
+
+
+def _knowledge_block(db: Session, user, options: KnowledgeOptions | None) -> dict | None:
+    """Gültige Hausregeln und Themen des Kontos für den Prompt. Vorlagen-HTML
+    steht nie im Prompt. ``None``, wenn nichts dazukommt."""
+    from . import knowledge as knowledge_svc
+
+    if user is None or options is None or not options.include:
+        return None
+    if not knowledge_svc.is_on(db, user):
+        return None
+    rules = [
+        {"key": it.entry.key, "title": it.active.title, "body": (it.active.body or "").strip()}
+        for it in knowledge_svc.rules(db, user.id)
+    ]
+    topics = []
+    for key in dict.fromkeys(options.topics):
+        for it in knowledge_svc.by_key(db, user.id, key):
+            if it.entry.kind == "topic":
+                topics.append({
+                    "key": it.entry.key, "title": it.active.title,
+                    "use_when": it.active.use_when, "body": (it.active.body or "").strip(),
+                })
+    return {"rules": rules, "topics": topics}
+
+
+def render(db: Session, user=None, knowledge: KnowledgeOptions | None = None) -> str:
+    """Ohne ``knowledge`` (oder ohne ``include``) Byte für Byte der allgemeine Text."""
+    return _env.get_template("ki-seite.txt.j2").render(
+        **context(db), knowledge=_knowledge_block(db, user, knowledge)
+    )
