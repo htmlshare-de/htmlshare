@@ -253,6 +253,9 @@ def _ui_flags(db: Session, user: User, ctx: dict, visible: set[str]) -> dict:
         knowledge_svc.pending_count(db, user.id)
         if flags["nav_knowledge"] and user.knowledge_enabled else 0
     )
+    # Bereich „Vorlagen“ im Dashboard und „Als Vorlage verwenden“: nur, wenn
+    # Mein Wissen für dieses Konto an ist (sonst lehnt die API ab).
+    flags["templates_area"] = bool(flags["nav_knowledge"] and user.knowledge_enabled)
     # Offline-Kopie (ADR 0014): Menüpunkte an YouTube-Kacheln und im Dialog.
     flags["youtube_offline"] = flags["youtube_create"] and youtube_svc.offline_permitted(db, user)
     if ctx["transfers_enabled"] and not flags["transfers_send"]:
@@ -769,14 +772,20 @@ def wissen_vorschlaege(
             if it.pending is None:
                 continue
             old = it.active
+            old_text, new_text = (old.body or "") if old else "", it.pending.body or ""
+            if it.entry.kind == "template":
+                # Bei Vorlagen zählt das HTML: Dort stehen Adressen und Netzaufrufe.
+                page = knowledge_svc.template_page(db, it.entry)
+                old_text = knowledge_svc.page_version_html(page, old.page_version) if old else ""
+                new_text = knowledge_svc.page_version_html(page, it.pending.page_version)
             proposals.append({
                 "entry": it.entry,
                 "active": old,
                 "pending": it.pending,
                 "reason": knowledge_svc.FLAG_TEXT.get(it.pending.flag or "", ""),
                 "diff": _diff_lines(
-                    f"{old.title}\n{old.use_when}\n\n{old.body or ''}" if old else "",
-                    f"{it.pending.title}\n{it.pending.use_when}\n\n{it.pending.body or ''}",
+                    f"{old.title}\n{old.use_when}\n\n{old_text}" if old else "",
+                    f"{it.pending.title}\n{it.pending.use_when}\n\n{new_text}",
                 ),
             })
     ctx["proposals"] = proposals
@@ -806,13 +815,24 @@ def wissen_eintrag(
     item = knowledge_svc.item(db, entry)
     shown = item.active or item.pending
     md = _knowledge_md()
+    template_html = None
+    if entry.kind == "template":
+        page = knowledge_svc.template_page(db, entry)
+        template_html = {
+            "page_id": page.id,
+            "pending": (
+                knowledge_svc.page_version_html(page, item.pending.page_version)
+                if item.pending else None
+            ),
+        }
     ctx.update({
         "entry": entry,
         "active": item.active,
         "pending": item.pending,
         "latest_version": knowledge_svc.latest_version(db, entry),
         "shown": shown,
-        "body_html": md.render(shown.body or "") if shown else "",
+        "body_html": md.render(shown.body or "") if shown and entry.kind != "template" else "",
+        "template_html": template_html,
         "versions": knowledge_svc.versions(db, entry),
         "was_valid": knowledge_svc.was_valid,
         "flag_text": knowledge_svc.FLAG_TEXT,

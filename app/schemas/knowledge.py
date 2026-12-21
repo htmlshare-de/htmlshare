@@ -27,6 +27,8 @@ class KnowledgeVersionOut(BaseModel):
     was_valid: bool
     body: str | None = None
     page_version: int | None = None
+    # Vorlage, einzeln abgerufen: HTML der Startdatei dieser Fassung.
+    html: str | None = None
 
 
 class KnowledgeEntryOut(BaseModel):

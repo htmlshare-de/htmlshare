@@ -1,0 +1,59 @@
+{# „Als Vorlage verwenden“ (ADR 0015): Kopie der aktiven Version einer
+   eigenen HTML-Seite als Vorlage. Die Seite selbst bleibt, wie sie ist. #}
+<div class="modal" tabindex="-1" x-cloak data-hs="as-template-modal"
+     :style="tpAsForm.open ? 'display:block;background:rgba(0,0,0,.5);' : 'display:none'"
+     @click.self="tpCloseAs()">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-file-earmark-richtext"></i> Als Vorlage verwenden</h5>
+        <button type="button" class="btn-close" @click="tpCloseAs()" aria-label="Schließen"></button>
+      </div>
+      <template x-if="!tpAsForm.done">
+        <form @submit.prevent="tpSaveAs()">
+          <div class="modal-body">
+            <p class="small text-body-secondary">
+              Eine Kopie von „<span x-text="tpAsForm.page && tpAsForm.page.title"></span>“ wird zur Vorlage in
+              Mein Wissen. Die Seite selbst, ihre Freigaben und Links bleiben, wie sie sind.
+            </p>
+            <div class="mb-3">
+              <label class="form-label" for="tp-as-key">Schlüssel</label>
+              <input id="tp-as-key" class="form-control" x-model="tpAsForm.key" required maxlength="60"
+                     pattern="[a-z0-9]+(-[a-z0-9]+)*" aria-describedby="tp-as-key-help">
+              <div id="tp-as-key-help" class="form-text">Kurzname für die KI, z. B. <code>quiz</code> oder <code>vokabeltrainer</code>.</div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="tp-as-title">Titel</label>
+              <input id="tp-as-title" class="form-control" x-model="tpAsForm.title" maxlength="120">
+            </div>
+            <div class="mb-0">
+              <label class="form-label" for="tp-as-when">Wann passt diese Vorlage?</label>
+              <input id="tp-as-when" class="form-control" x-model="tpAsForm.use_when" maxlength="300"
+                     placeholder="z. B. Abfrage mit Auswertung am Ende">
+            </div>
+            <div class="alert alert-danger mt-3 py-2 mb-0" x-show="tpAsForm.error" x-text="tpAsForm.error"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" @click="tpCloseAs()">Abbrechen</button>
+            <button type="submit" class="btn btn-primary" :disabled="tpAsForm.busy">
+              <span x-show="!tpAsForm.busy">Als Vorlage speichern</span>
+              <span x-show="tpAsForm.busy"><span class="spinner-border spinner-border-sm"></span> Speichern …</span>
+            </button>
+          </div>
+        </form>
+      </template>
+      <template x-if="tpAsForm.done">
+        <div>
+          <div class="modal-body">
+            <p class="mb-0"><i class="bi bi-check-circle text-success"></i> Die Vorlage
+              <code x-text="tpAsForm.done.key"></code> liegt jetzt unter „Vorlagen“.</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" @click="tpCloseAs()">Schließen</button>
+            <button type="button" class="btn btn-primary" @click="tpCloseAs(); setArea('templates')">Zu den Vorlagen</button>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>

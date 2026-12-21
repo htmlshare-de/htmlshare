@@ -293,6 +293,8 @@ ROUTES: dict[str, str] = {
     "GET /api/v1/knowledge/{entry_id}/versions": OWN,
     "GET /api/v1/knowledge/{entry_id}/versions/{version}": OWN,
     "POST /api/v1/knowledge/{entry_id}/rollback": OWN,
+    # Kopie einer eigenen Seite als Vorlage; fremde Seiten → 404.
+    "POST /api/v1/pages/{page_id}/as-template": OWN,
     "POST /api/v1/knowledge/{entry_id}/accept": OWN,
     "POST /api/v1/knowledge/{entry_id}/reject": OWN,
 

@@ -1053,7 +1053,7 @@ def ensure_shareable(page: Page) -> None:
             409,
             "TEMPLATE_NO_SHARE",
             "Eine Vorlage aus Mein Wissen lässt sich nicht freigeben und in keinen Ordner legen. "
-            "Mit „Neue Seite aus Vorlage“ entsteht eine normale Seite.",
+            "Für eine Seite zum Teilen baut die KI aus der Vorlage eine neue Seite.",
         )
 
 

@@ -33,8 +33,10 @@ function hsLinks() {
   // lesen, damit beim Neuladen nicht erst die Seiten aufblitzen.
   const wanted = new URLSearchParams(window.location.search).get('bereich');
   return {
-    // 'pages' = Seiten wie bisher, 'links' = Linksammlung.
-    area: (enabled && wanted === 'links') ? 'links' : 'pages',
+    // 'pages' = Seiten wie bisher, 'links' = Linksammlung,
+    // 'templates' = Vorlagen aus Mein Wissen (static/js/templates_area.js).
+    area: (enabled && wanted === 'links') ? 'links'
+      : (window.TEMPLATES_AREA && wanted === 'vorlagen') ? 'templates' : 'pages',
     lkEnabled: enabled,
     lkLoading: false,
     lkTree: [],            // Baum der Link-Ordner für die Seitenleiste
@@ -57,18 +59,22 @@ function hsLinks() {
 
     lkInit() {
       if (this.area === 'links') this.lkLoad();
+      if (this.area === 'templates' && typeof this.tpLoad === 'function') this.tpLoad();
     },
 
     setArea(area) {
       if (area === 'links' && !this.lkEnabled) area = 'pages';
+      if (area === 'templates' && !this.tpEnabled) area = 'pages';
       this.area = area;
       this.showTrash = false;
       // Der Bereich steht in der Adresse, damit Neuladen dort bleibt.
       const url = new URL(window.location.href);
       if (area === 'links') url.searchParams.set('bereich', 'links');
+      else if (area === 'templates') url.searchParams.set('bereich', 'vorlagen');
       else url.searchParams.delete('bereich');
       window.history.replaceState(null, '', url);
       if (area === 'links') this.lkLoad();
+      if (area === 'templates') this.tpLoad();
     },
 
     async lkLoad() {

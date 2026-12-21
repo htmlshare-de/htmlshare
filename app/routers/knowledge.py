@@ -181,7 +181,11 @@ def get_version(entry_id: int, version: int, user: Reader, db: Db):
     row = knowledge_service.version_row(db, entry, version)
     if row is None or (not _browser(user) and not knowledge_service.was_valid(row)):
         raise AppError(404, "VERSION_NOT_FOUND", "Diese Version gibt es nicht (mehr).")
-    return envelope(version_out(row, with_body=True))
+    out = version_out(row, with_body=True)
+    if entry.kind == "template":
+        page = knowledge_service.template_page(db, entry)
+        out.html = knowledge_service.page_version_html(page, row.page_version)
+    return envelope(out)
 
 
 # --- Schreiben (auch per Token) ------------------------------------------------------

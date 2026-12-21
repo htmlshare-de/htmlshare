@@ -284,3 +284,44 @@ def test_transfer_of_template_arrives_as_normal_page(client, completed_setup, ma
     assert got["is_template"] is False and got["share_count"] == 1
     _set(db, knowledge_enabled=True)
     assert anne.get(API).json()["data"]["items"] == []
+
+
+# --- Oberfläche (2.5) ---------------------------------------------------------------
+
+def _account_on(client):
+    assert client.post("/api/v1/me/notifications",
+                       data={"knowledge_enabled": "true"}).status_code == 204
+
+
+def test_dashboard_shows_template_area_only_when_on(client, completed_setup, db):
+    # Konto aus: kein Bereich, kein Menüpunkt.
+    assert client.post("/api/v1/me/notifications",
+                       data={"knowledge_enabled": "false"}).status_code == 204
+    html = client.get("/dashboard").text
+    assert 'data-hs="templates-entry"' not in html and 'data-hs="menu-as-template"' not in html
+    _account_on(client)
+    html = client.get("/dashboard").text
+    assert 'data-hs="templates-entry"' in html and 'data-hs="templates-area"' in html
+    assert 'data-hs="menu-as-template"' in html and "templates_area.js" in html
+    _set(db, knowledge_enabled=False)
+    assert 'data-hs="templates-entry"' not in client.get("/dashboard").text
+
+
+def test_entry_page_for_template(client, completed_setup, db):
+    _account_on(client)
+    w = _template(client)
+    eid = w["entry"]["id"]
+    client.put(f"{API}/{eid}", headers=_token(client),
+               json={"expected_version": 1, "html": EXTERNAL})
+    html = client.get(f"/wissen/{eid}").text
+    assert 'data-hs="knowledge-template-view"' in html
+    assert 'data-hs="knowledge-template-preview"' in html
+    assert '&lt;img src=&#34;https://cdn.example.org/x.png&#34;&gt;' in html  # escaped in srcdoc
+    assert "Vorlage in den Papierkorb" in html
+
+    page = client.get("/wissen/vorschlaege").text
+    assert "cdn.example.org" in page  # HTML-Vergleich, nicht nur Titel
+
+    r = client.get(f"{API}/{eid}/versions/2")
+    assert r.json()["data"]["html"] == EXTERNAL
+    assert 'data-hs="knowledge-tab-templates"' in client.get("/wissen?art=vorlage").text

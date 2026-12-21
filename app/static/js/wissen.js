@@ -10,7 +10,7 @@ async function wissenJson(r) {
 function wissen() {
   const params = new URLSearchParams(location.search);
   return {
-    tab: params.get('art') === 'thema' ? 'topic' : 'rule',
+    tab: { thema: 'topic', vorlage: 'template' }[params.get('art')] || 'rule',
     loading: true,
     busy: false,
     error: '',
@@ -24,7 +24,8 @@ function wissen() {
     setTab(tab) {
       this.tab = tab;
       this.form.open = false;
-      history.replaceState(null, '', tab === 'topic' ? '?art=thema' : location.pathname);
+      const art = { topic: '?art=thema', template: '?art=vorlage' }[tab];
+      history.replaceState(null, '', art || location.pathname);
       this.load();
     },
 
@@ -115,12 +116,15 @@ function wissenEintrag(id, latest) {
       if (ok) location.reload();
     },
 
-    async remove() {
-      if (!confirm('Diesen Eintrag mit allen Versionen endgültig löschen?')) return;
+    async remove(template = false) {
+      const ask = template
+        ? 'Diese Vorlage in den Papierkorb legen? Von dort lässt sie sich zurückholen.'
+        : 'Diesen Eintrag mit allen Versionen endgültig löschen?';
+      if (!confirm(ask)) return;
       this.busy = true;
       const r = await HS.fetch(`/api/v1/knowledge/${this.id}`, { method: 'DELETE' });
       this.busy = false;
-      if (r.ok) location.href = '/wissen';
+      if (r.ok) location.href = template ? '/wissen?art=vorlage' : '/wissen';
       else this.error = 'Löschen fehlgeschlagen.';
     },
   };

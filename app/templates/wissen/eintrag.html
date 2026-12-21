@@ -10,7 +10,7 @@
     <h1 class="h3 mb-0 me-auto">
       <i class="bi bi-journal-text"></i> {{ shown.title if shown else entry.key }}
     </h1>
-    <a href="/wissen{% if entry.kind == 'topic' %}?art=thema{% endif %}" class="btn btn-outline-secondary btn-sm">
+    <a href="/wissen{% if entry.kind == 'topic' %}?art=thema{% elif entry.kind == 'template' %}?art=vorlage{% endif %}" class="btn btn-outline-secondary btn-sm">
       <i class="bi bi-arrow-left"></i> Zurück zu Mein Wissen
     </a>
   </div>
@@ -38,14 +38,36 @@
         <h2 class="h6 mb-0 me-auto">
           {% if active %}Gültige Fassung (Version {{ active.version }}){% else %}Vorschlag (Version {{ pending.version }}){% endif %}
         </h2>
-        {% if entry.kind != "template" %}
+        {% if entry.kind == "template" %}
+        {% if active %}
+        <a class="btn btn-outline-primary btn-sm me-2" href="/preview/p/{{ template_html.page_id }}" target="_blank" rel="noopener"
+           data-hs="knowledge-template-view"><i class="bi bi-eye"></i> Ansehen</a>
+        {% endif %}
+        <button class="btn btn-outline-primary btn-sm" data-hs="knowledge-edit"
+                @click='startEdit({{ shown.title|tojson }}, {{ shown.use_when|tojson }}, null)'>
+          <i class="bi bi-pencil"></i> Titel ändern
+        </button>
+        {% else %}
         <button class="btn btn-outline-primary btn-sm" data-hs="knowledge-edit"
                 @click='startEdit({{ shown.title|tojson }}, {{ shown.use_when|tojson }}, {{ (shown.body or "")|tojson }})'>
           <i class="bi bi-pencil"></i> Bearbeiten
         </button>
         {% endif %}
       </div>
+      {% if entry.kind == "template" %}
+      <p class="small text-muted mb-2">
+        Eine Vorlage ist eine Seite ohne Freigabe. Neue Versionen lädst du im Dashboard unter
+        <a href="/dashboard?bereich=vorlagen">Vorlagen</a> hoch.
+      </p>
+      {% if template_html.pending is not none %}
+      <h3 class="h6">Vorschau des Vorschlags <span class="small text-muted fw-normal">(vereinfacht, ohne Zusatzdateien und Skripte)</span></h3>
+      <iframe class="w-100 border rounded" style="height: 28rem;" sandbox="" referrerpolicy="no-referrer"
+              title="Vorschau des Vorschlags" data-hs="knowledge-template-preview"
+              srcdoc="{{ template_html.pending }}"></iframe>
+      {% endif %}
+      {% else %}
       <div class="hs-knowledge-body" data-hs="knowledge-body">{{ body_html|safe }}</div>
+      {% endif %}
     </div>
   </div>
 
@@ -60,10 +82,12 @@
           <label class="form-label small" for="kn-when">Wann passt es?</label>
           <input class="form-control" id="kn-when" x-model="form.use_when" maxlength="300">
         </div>
+        {% if entry.kind != "template" %}
         <div class="col-12">
           <label class="form-label small" for="kn-body">Text (Markdown)</label>
           <textarea class="form-control font-monospace" id="kn-body" rows="14" x-model="form.body"></textarea>
         </div>
+        {% endif %}
       </div>
       <p class="small text-muted mt-2 mb-0">Speichern legt Version {{ latest_version + 1 }} an; was du selbst schreibst, gilt sofort.</p>
       <div class="mt-3 d-flex gap-2">
@@ -91,7 +115,7 @@
           </td>
           <td class="small text-muted">{{ v.created_at.strftime("%d.%m.%Y %H:%M") }}</td>
           <td class="text-end">
-            {% if entry.kind != "template" and was_valid(v) and v.version != entry.active_version %}
+            {% if was_valid(v) and v.version != entry.active_version %}
             <button class="btn btn-outline-secondary btn-sm" @click="rollback({{ v.version }})" :disabled="busy">
               Zurückholen
             </button>
@@ -103,9 +127,15 @@
     </table>
   </div>
 
+  {% if entry.kind == "template" %}
+  <button class="btn btn-outline-danger btn-sm mt-2" @click="remove(true)" :disabled="busy" data-hs="knowledge-delete">
+    <i class="bi bi-trash"></i> Vorlage in den Papierkorb
+  </button>
+  {% else %}
   <button class="btn btn-outline-danger btn-sm mt-2" @click="remove()" :disabled="busy" data-hs="knowledge-delete">
     <i class="bi bi-trash"></i> Eintrag endgültig löschen
   </button>
+  {% endif %}
 </main>
 
 <script src="/static/js/wissen.js"></script>

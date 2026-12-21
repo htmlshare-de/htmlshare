@@ -121,6 +121,7 @@ BODIES = {
     "POST /api/v1/pages/{page_id}/upload": lambda w: {"files": html_file("Gekapert")},
     "POST /api/v1/pages/{page_id}/cover": lambda w: {"files": png_file()},
     "POST /api/v1/pages/{page_id}/rollback": lambda w: {"json": {"version": 1}},
+    "POST /api/v1/pages/{page_id}/as-template": lambda w: {"json": {"key": "gekapert"}},
     "PUT /api/v1/pages/{page_id}/tags": lambda w: {"json": {"tag_ids": [w.a["tag"]]}},
     "POST /api/v1/pages/{page_id}/github": lambda w: {"json": {"repo": "x/y"}},
     "POST /api/v1/pages/{page_id}/shares": lambda w: {"json": {"name": "Gekapert"}},
