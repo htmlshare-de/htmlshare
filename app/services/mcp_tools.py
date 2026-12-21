@@ -216,6 +216,19 @@ def _own_page(db: Session, user: CurrentUser, page_id: int) -> Page:
     return page
 
 
+def _own_writable_page(db: Session, user: CurrentUser, page_id: int) -> Page:
+    """Wie ``_own_page``, aber keine Vorlage aus „Mein Wissen“ (ADR 0015):
+    Deren Fassungen ändern nur ``update_knowledge`` und die Lehrkraft."""
+    page = _own_page(db, user, page_id)
+    if page.is_template:
+        raise ToolError(
+            "TEMPLATE_USE_KNOWLEDGE",
+            "Diese Seite ist eine Vorlage aus Mein Wissen. Ändern geht nur mit update_knowledge.",
+            page_id=page_id,
+        )
+    return page
+
+
 def _is_html(page: Page) -> bool:
     return (page.entry_file or "").lower().endswith((".html", ".htm"))
 
@@ -286,7 +299,8 @@ def list_pages(db: Session, user: CurrentUser, args: dict, ctx: ToolContext) -> 
     limit = _int(args, "limit", default=20, minimum=1, maximum=LIST_LIMIT_MAX)
     offset = _int(args, "offset", default=0, minimum=0)
 
-    clauses = [Page.user_id == user.id, Page.deleted_at.is_(None)]
+    # Vorlagen aus „Mein Wissen“ zeigt list_knowledge, nicht diese Liste.
+    clauses = [Page.user_id == user.id, Page.deleted_at.is_(None), Page.is_template.is_(False)]
     if folder_id is not None:
         clauses.append(Page.folder_id == folder_id)
     if query and query.strip():
@@ -535,7 +549,7 @@ def update_html(db: Session, user: CurrentUser, args: dict, ctx: ToolContext) ->
     page_id = _int(args, "page_id", required=True, minimum=1)
     note = _str(args, "note", max_len=NOTE_MAX)
     content = _html_bytes(args)
-    page = _own_page(db, user, page_id)
+    page = _own_writable_page(db, user, page_id)
     _require_html(page)
     if storage.is_bundle(page):
         raise ToolError(
@@ -599,7 +613,7 @@ def patch_html(db: Session, user: CurrentUser, args: dict, ctx: ToolContext) -> 
     page_id = _int(args, "page_id", required=True, minimum=1)
     note = _str(args, "note", max_len=NOTE_MAX)
     replacements = _replacements(args)
-    page = _own_page(db, user, page_id)
+    page = _own_writable_page(db, user, page_id)
     _require_html(page)
     _check_expected(page, args)
     try:
@@ -657,7 +671,7 @@ def rollback_page(db: Session, user: CurrentUser, args: dict, ctx: ToolContext) 
     _check_keys(args, {"page_id", "version"})
     page_id = _int(args, "page_id", required=True, minimum=1)
     version = _int(args, "version", required=True, minimum=1)
-    page = _own_page(db, user, page_id)
+    page = _own_writable_page(db, user, page_id)
     written = storage.rollback_to_version(db, page, version)
     _audit(
         db, user, ctx, action="page.version.rollback", tool="rollback_page", page=page,
@@ -769,7 +783,7 @@ def move_page(db: Session, user: CurrentUser, args: dict, ctx: ToolContext) -> d
     if "folder_id" not in args:
         raise _invalid("'folder_id' fehlt (null = ohne Ordner).", "folder_id")
     folder_id = _int(args, "folder_id", minimum=1)
-    page = _own_page(db, user, page_id)
+    page = _own_writable_page(db, user, page_id)
     pages_service.verify_folder(db, folder_id, user.id)
     if page.folder_id != folder_id:
         page.folder_id = folder_id
@@ -784,7 +798,7 @@ def rename_page(db: Session, user: CurrentUser, args: dict, ctx: ToolContext) ->
     _check_keys(args, {"page_id", "title"})
     page_id = _int(args, "page_id", required=True, minimum=1)
     title = _str(args, "title", required=True, max_len=TITLE_MAX, allow_empty=False).strip()
-    page = _own_page(db, user, page_id)
+    page = _own_writable_page(db, user, page_id)
     if page.title != title:
         page.title = title
         page.updated_at = _now()
@@ -798,7 +812,7 @@ def trash_page(db: Session, user: CurrentUser, args: dict, ctx: ToolContext) -> 
     """In den Papierkorb — wie ``DELETE /api/v1/pages/{id}`` ohne ``purge``."""
     _check_keys(args, {"page_id"})
     page_id = _int(args, "page_id", required=True, minimum=1)
-    page = _own_page(db, user, page_id)
+    page = _own_writable_page(db, user, page_id)
     page.deleted_at = _now()
     relink.refresh_user(db, page.user_id)
     _audit(db, user, ctx, action="page.deleted", tool="trash_page", page=page,

@@ -195,3 +195,42 @@ def test_rollback_and_trash(client, completed_setup, db):
     assert _page(db, pid).deleted_at is not None
     assert client.post(f"/api/v1/pages/{pid}/restore").status_code in (200, 204)
     assert client.get(f"{API}/{eid}").status_code == 200
+
+
+# --- Schutz und Ausblenden (2.3) ---------------------------------------------------
+
+def test_template_cannot_be_shared_or_changed_directly(client, completed_setup, db):
+    w = _template(client)
+    pid = w["entry"]["page_id"]
+    r = client.post(f"/api/v1/pages/{pid}/shares", json={"name": "Klasse 7"})
+    assert r.status_code == 409 and _code(r) == "TEMPLATE_NO_SHARE"
+    r = client.put(f"/api/v1/pages/{pid}", json={"title": "Anders"})
+    assert r.status_code == 409 and _code(r) == "TEMPLATE_USE_KNOWLEDGE"
+    r = client.post(f"/api/v1/pages/{pid}/upload",
+                    files={"file": ("index.html", io.BytesIO(b"<p>x</p>"), "text/html")})
+    assert r.status_code == 409 and _code(r) == "TEMPLATE_USE_KNOWLEDGE"
+    r = client.post(f"/api/v1/pages/{pid}/rollback", json={"version": 1})
+    assert r.status_code == 409 and _code(r) == "TEMPLATE_USE_KNOWLEDGE"
+    # Per Token auch kein Löschen.
+    token = _token(client, ("pages:read", "pages:write"))
+    r = client.delete(f"/api/v1/pages/{pid}", headers=token)
+    assert r.status_code == 409 and _code(r) == "TEMPLATE_USE_KNOWLEDGE"
+    assert db.execute(select(PageShare).where(PageShare.page_id == pid)).first() is None
+
+
+def test_template_is_hidden_from_page_lists(client, completed_setup, db):
+    original = _upload(client)
+    w = _template(client)
+    pid = w["entry"]["page_id"]
+    ids = [p["id"] for p in client.get("/api/v1/pages").json()["data"]]
+    assert ids == [original["id"]]
+    only = client.get("/api/v1/pages", params={"templates": "only"}).json()["data"]
+    assert [p["id"] for p in only] == [pid] and only[0]["is_template"] is True
+    both = client.get("/api/v1/pages", params={"templates": "include"}).json()["data"]
+    assert {p["id"] for p in both} == {original["id"], pid}
+    # Einzeln abrufbar (Besitzer-Vorschau, get_html).
+    assert client.get(f"/api/v1/pages/{pid}").status_code == 200
+    # Im Papierkorb erscheint sie, damit sie sich zurückholen lässt.
+    client.delete(f"{API}/{w['entry']['id']}")
+    trash = client.get("/api/v1/pages", params={"deleted": "true"}).json()["data"]
+    assert pid in [p["id"] for p in trash]

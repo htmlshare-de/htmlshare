@@ -1030,3 +1030,28 @@ def trash_template(db: Session, entry: KnowledgeEntry) -> Page:
     page.deleted_at = _now()
     db.flush()
     return page
+
+
+# ---------------------------------------------------------------------------
+# Schutz der Vorlagenseiten (§9.7)
+# ---------------------------------------------------------------------------
+
+def ensure_not_template(page: Page) -> None:
+    """409 ``TEMPLATE_USE_KNOWLEDGE``: Fassungen einer Vorlage ändert nur Mein Wissen."""
+    if page.is_template:
+        raise AppError(
+            409,
+            "TEMPLATE_USE_KNOWLEDGE",
+            "Diese Seite ist eine Vorlage aus Mein Wissen. Ändern geht dort.",
+        )
+
+
+def ensure_shareable(page: Page) -> None:
+    """409 ``TEMPLATE_NO_SHARE``: Eine Vorlage hat nie eine Freigabe."""
+    if page.is_template:
+        raise AppError(
+            409,
+            "TEMPLATE_NO_SHARE",
+            "Eine Vorlage aus Mein Wissen lässt sich nicht freigeben und in keinen Ordner legen. "
+            "Mit „Neue Seite aus Vorlage“ entsteht eine normale Seite.",
+        )

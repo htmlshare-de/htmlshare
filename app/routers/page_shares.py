@@ -43,6 +43,7 @@ from ..services.crypto import hash_password
 
 # Zwei Router: Liste pro Page + Einzeloperationen am Share
 from ..services import reports as reports_service
+from ..services import knowledge as knowledge_service
 
 list_router = APIRouter(prefix="/api/v1/pages/{page_id}/shares", tags=["page_shares"])
 share_router = APIRouter(prefix="/api/v1/page-shares", tags=["page_shares"])
@@ -106,6 +107,7 @@ def create_share(
     """
     ensure_feature(db, user, "feature.shares")
     page = _load_page(db, user, page_id)
+    knowledge_service.ensure_shareable(page)
     # Solange eine Freigabe dieser Seite gesperrt ist: keine neue Adresse.
     reports_service.ensure_item_free(db, reports_service.PAGE, page.id)
     shares_service.assert_under_limit(db, PageShare, PageShare.page_id, page.id)
