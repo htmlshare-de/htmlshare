@@ -6,6 +6,11 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+### Added
+
+- **Mein Wissen** (Wissensspeicher je Konto, ADR 0015; Schalter `knowledge_enabled`, Vorgabe aus, je Gruppe abweichend, Recht `feature.knowledge`, Schalter des Kontos im Profil): Lehrkräfte legen **Hausregeln** (gelten für jede Seite) und **Themen** (Wissen zu einer Seitenart wie Quiz oder Vokabelabfrage) ab. Jede Fassung ist eine Version mit Herkunft (Browser, Name des Tokens bzw. der KI, Sicherung) und lässt sich zurückholen. Was eine KI schreibt, ist ein **Vorschlag**, wenn es eine Hausregel ist oder Adressen nach außen oder Skripte enthält; Vorschläge bestätigt oder verwirft die Lehrkraft unter **Mein Wissen → Vorschläge** mit Textvergleich. Je Eintrag gibt es höchstens einen offenen Vorschlag. Menüeintrag **Mein Wissen** im Menü des Kontos mit Zähler. Grenzen `knowledge_max_entries` (500), `knowledge_max_kb` (32, je Gruppe) und `knowledge_max_versions` (20). Sicherung nimmt die gültige Fassung und den offenen Vorschlag mit. Migration 0058 (Tabellen `knowledge_entries`, `knowledge_versions`, Spalten `pages.is_template`, `users.knowledge_enabled`).
+- **REST `/api/v1/knowledge`** mit den Scopes `knowledge:read` und `knowledge:write`: Liste, Eintrag, Versionen, anlegen, ändern (`expected_version`), zurückrollen. Bestätigen, Verwerfen und Löschen nur im Browser. Tokens sehen keine offenen Vorschläge.
+
 ## [0.44.2] — 2026-12-20
 
 ### Added
