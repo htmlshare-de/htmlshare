@@ -234,3 +234,53 @@ def test_template_is_hidden_from_page_lists(client, completed_setup, db):
     client.delete(f"{API}/{w['entry']['id']}")
     trash = client.get("/api/v1/pages", params={"deleted": "true"}).json()["data"]
     assert pid in [p["id"] for p in trash]
+
+
+# --- Pakete, Sicherung, Postkorb (2.4) ----------------------------------------------
+
+def test_backup_roundtrip_brings_template_back(client, completed_setup, db):
+    from app.models import KnowledgeEntry
+    from app.tests.test_backups import _enable
+    from app.tests.test_backups_import import _apply, _backup_blob, _uploaded
+
+    _enable(db)
+    _upload(client)
+    w = _template(client)
+    blob = _backup_blob(client)
+
+    # Ins selbe Konto: Schlüssel vergeben, also eine normale Seite ohne Freigabe.
+    res = _apply(client, _uploaded(client, blob))
+    assert res.status_code == 200, res.text
+    db.expire_all()
+    assert db.execute(select(KnowledgeEntry).where(KnowledgeEntry.kind == "template")).scalars().all().__len__() == 1
+
+    # Vorlage weg (Papierkorb und endgültig), dann einspielen: Vorlage kommt zurück.
+    eid, pid = w["entry"]["id"], w["entry"]["page_id"]
+    client.delete(f"{API}/{eid}")
+    assert client.delete(f"/api/v1/pages/{pid}", params={"purge": "true"}).status_code == 204
+    res = _apply(client, _uploaded(client, blob))
+    assert res.status_code == 200, res.text
+    items = client.get(API, params={"kind": "template"}).json()["data"]["items"]
+    assert [i["key"] for i in items] == ["quiz"]
+    restored = items[0]
+    assert restored["active"]["title"] == "Quiz-Vorlage"
+    assert restored["active"]["use_when"] == "Abfragen"
+    page = _page(db, restored["page_id"])
+    assert page.is_template and page.folder_id is None
+    assert db.execute(select(PageShare).where(PageShare.page_id == page.id)).first() is None
+    assert _files(db, page, page.active_version).decode() == QUIZ
+
+
+def test_transfer_of_template_arrives_as_normal_page(client, completed_setup, make_teacher, db):
+    from app.tests.test_transfers import _send
+
+    anne, anne_id = make_teacher()
+    w = _template(client)
+    r = _send(client, [anne_id], page_ids=[w["entry"]["page_id"]])
+    assert r.status_code == 201, r.text
+    (item,) = anne.get("/api/v1/transfers/inbox").json()["data"]
+    assert anne.post(f"/api/v1/transfers/{item['id']}/accept", json={}).status_code == 200
+    (got,) = anne.get("/api/v1/pages").json()["data"]
+    assert got["is_template"] is False and got["share_count"] == 1
+    _set(db, knowledge_enabled=True)
+    assert anne.get(API).json()["data"]["items"] == []

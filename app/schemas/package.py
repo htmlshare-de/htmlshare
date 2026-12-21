@@ -35,6 +35,16 @@ class PackageFile(_Lenient):
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+class PackageTemplate(_Lenient):
+    """Vermerk „Vorlage aus Mein Wissen“ (ADR 0015). Nur das Einspielen einer
+    Sicherung macht daraus wieder eine Vorlage; Postkorb und Paket-Import
+    legen eine normale Seite an."""
+
+    key: str = Field(min_length=1, max_length=60)
+    title: Optional[str] = Field(default=None, max_length=200)
+    use_when: Optional[str] = Field(default=None, max_length=300)
+
+
 class PackagePage(_Lenient):
     type: Literal["page"]
     title: str = Field(min_length=1, max_length=200)
@@ -55,6 +65,7 @@ class PackagePage(_Lenient):
     # ``{"slugs": [...]}``. Absichtlich ``Any`` — geprüft wird nachsichtig in
     # ``services/relink.clean_slugs``, ein kaputter Wert bricht nie den Import.
     origin: Optional[Any] = None
+    template: Optional[PackageTemplate] = None
 
 
 class PackageFolder(_Lenient):

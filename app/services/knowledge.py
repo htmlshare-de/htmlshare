@@ -1055,3 +1055,68 @@ def ensure_shareable(page: Page) -> None:
             "Eine Vorlage aus Mein Wissen lässt sich nicht freigeben und in keinen Ordner legen. "
             "Mit „Neue Seite aus Vorlage“ entsteht eine normale Seite.",
         )
+
+
+# ---------------------------------------------------------------------------
+# Vorlagen in Paketen und Sicherungen (§9.8)
+# ---------------------------------------------------------------------------
+
+def template_manifest(db: Session | None, page: Page) -> dict | None:
+    """Vermerk ``template`` im Paket-Manifest: Schlüssel, Titel, „Wann verwenden“
+    der gültigen Fassung. Ohne gültige Fassung kein Vermerk (wird normale Seite)."""
+    if db is None:
+        return None
+    entry = db.execute(
+        select(KnowledgeEntry).where(
+            KnowledgeEntry.page_id == page.id, KnowledgeEntry.kind == "template"
+        )
+    ).scalar_one_or_none()
+    if entry is None or entry.active_version is None:
+        return None
+    row = version_row(db, entry, entry.active_version)
+    if row is None:
+        return None
+    return {"key": entry.key, "title": row.title, "use_when": row.use_when}
+
+
+def template_key_free(db: Session, user_id: int, key: object) -> bool:
+    """Darf eine gesicherte Vorlage mit diesem Schlüssel zurückkommen?"""
+    try:
+        key_ = clean_key(key)
+    except AppError:
+        return False
+    return db.execute(
+        select(KnowledgeEntry.id).where(
+            KnowledgeEntry.user_id == user_id,
+            KnowledgeEntry.kind == "template",
+            KnowledgeEntry.key == key_,
+        )
+    ).first() is None
+
+
+def register_template(db: Session, user: User, page: Page, meta: dict) -> KnowledgeEntry:
+    """Eintrag zu einer eben eingespielten Vorlagenseite (Sicherung). Die Seite
+    hat genau Version 1; die Fassung gilt, wie in der Sicherung."""
+    key_ = clean_key(meta.get("key"))
+    try:
+        title_ = clean_title(meta.get("title") or page.title)
+    except AppError:
+        title_ = (page.title or "Vorlage")[:TITLE_MAX]
+    try:
+        when = clean_use_when(meta.get("use_when"))
+    except AppError:
+        when = ""
+    page.title = title_
+    entry = KnowledgeEntry(
+        user_id=user.id, kind="template", key=key_, page_id=page.id,
+        active_version=1, pending_version=None,
+    )
+    db.add(entry)
+    db.flush()
+    _add_version(
+        db, entry, 1, title=title_, use_when=when, body=None, flag=None,
+        origin=Origin("backup", None, "Sicherung"), page_version=page.active_version or 1,
+        size_bytes=page.storage_bytes or 0,
+    )
+    db.flush()
+    return entry

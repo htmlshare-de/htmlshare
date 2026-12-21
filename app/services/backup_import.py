@@ -1521,6 +1521,7 @@ def apply(
                 folder_paths=folders,
                 created_uuids=created_uuids,
                 record_origin=True,
+                templates=True,
             )
             tags_created, tags_merged = _apply_tags(db, user.id, account, pages)
             target_pages_host = settings_repo.get_scalar(db, "pages_host", "") or ""
