@@ -117,6 +117,7 @@ PUBLIC_SWITCHES: tuple[str, ...] = (
     "backups_enabled",
     "video_enabled",
     "youtube_enabled",
+    "knowledge_enabled",
 )
 PUBLIC_URL = "/info/hilfe"
 PUBLIC_IMAGE_URL = "/info/hilfe/bilder/"

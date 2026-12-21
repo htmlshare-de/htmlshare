@@ -26,6 +26,7 @@ Nicht jede Funktion ist an jeder Instanz eingeschaltet, und manche Knöpfe ersch
 - [Videos](videos.md) – kurze Videos ablegen und in Seiten einbauen
 - [YouTube-Videos teilen](youtube.md) – ohne dass vor dem Klick etwas an YouTube geht, auf Wunsch nur ein Ausschnitt
 - [Linksammlung](linksammlung.md) – Adressen fremder Webseiten mit Vorschaubild sammeln und in Ordner sortieren
+- [Mein Wissen](mein-wissen.md) – Hausregeln, Wissen zu Seitenarten und Vorlagen, die jede verbundene KI liest
 
 ## Teilen
 

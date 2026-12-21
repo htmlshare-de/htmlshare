@@ -64,6 +64,7 @@ def _set_transfers(db, enabled: bool) -> None:
 def _set_features(
     db, *, privacy=True, reminders=False, smtp=True, tokens=True, mcp=False, scorm=False,
     links=False, video=False, convert=False, youtube=False, youtube_offline=False,
+    knowledge=False,
 ) -> None:
     """Schalter der Schritte seit Version 4 (Datenschutz-Check, Erinnerung, MCP)."""
     from app.services import settings as settings_repo
@@ -85,12 +86,17 @@ def _set_features(
     settings_repo.set_value(db, "video_convert_enabled", convert)
     settings_repo.set_value(db, "youtube_enabled", youtube)
     settings_repo.set_value(db, "youtube_offline_enabled", youtube_offline)
+    settings_repo.set_value(db, "knowledge_enabled", knowledge)
     db.commit()
+    from app.services import permissions as perms
+
+    perms.invalidate_cache()
 
 
 ALL_ON = dict(
     privacy=True, reminders=True, smtp=True, tokens=True, mcp=True, scorm=True,
     links=True, video=True, convert=True, youtube=True, youtube_offline=True,
+    knowledge=True,
 )
 
 
@@ -199,7 +205,7 @@ def test_whats_new_lists_steps_since_last_seen(client, completed_setup, db, prev
     """Bestandskonten bekommen genau die Schritte, die seit ihrem Stand dazukamen."""
     _set_transfers(db, True)
     _set_features(db, **ALL_ON)
-    assert tour.TOUR_VERSION == 9
+    assert tour.TOUR_VERSION == 10
     _accept_terms(client)
 
     def fresh_after(seen: int) -> list[str]:
@@ -209,14 +215,15 @@ def test_whats_new_lists_steps_since_last_seen(client, completed_setup, db, prev
         assert cfg["autostart"] == "new"
         return [s["id"] for s in cfg["steps"] if not s["frame"] and s["since"] > cfg["seen"]]
 
-    assert fresh_after(1) == ["postkorb-drop", "previews", *V4, "scorm", "ui-mode", *V7, *V8, *V9]
-    assert fresh_after(2) == ["previews", *V4, "scorm", "ui-mode", *V7, *V8, *V9]
-    assert fresh_after(3) == [*V4, "scorm", "ui-mode", *V7, *V8, *V9]
-    assert fresh_after(4) == ["scorm", "ui-mode", *V7, *V8, *V9]
-    assert fresh_after(5) == ["ui-mode", *V7, *V8, *V9]
-    assert fresh_after(6) == [*V7, *V8, *V9]
-    assert fresh_after(7) == [*V8, *V9]
-    assert fresh_after(8) == V9
+    assert fresh_after(1) == ["postkorb-drop", "previews", *V4, "scorm", "ui-mode", *V7, *V8, *V9, *V10]
+    assert fresh_after(2) == ["previews", *V4, "scorm", "ui-mode", *V7, *V8, *V9, *V10]
+    assert fresh_after(3) == [*V4, "scorm", "ui-mode", *V7, *V8, *V9, *V10]
+    assert fresh_after(4) == ["scorm", "ui-mode", *V7, *V8, *V9, *V10]
+    assert fresh_after(5) == ["ui-mode", *V7, *V8, *V9, *V10]
+    assert fresh_after(6) == [*V7, *V8, *V9, *V10]
+    assert fresh_after(7) == [*V8, *V9, *V10]
+    assert fresh_after(8) == [*V9, *V10]
+    assert fresh_after(9) == V10
     html = _dashboard(client)
     assert 'data-hs-drop="postkorb"' in html
     assert 'data-tour="previews-toggle"' in html
@@ -328,6 +335,8 @@ V7 = ["links", "video"]
 V8 = ["video-convert"]
 # YouTube-Seiten (Version 9)
 V9 = ["youtube"]
+# Version 10: Mein Wissen (ADR 0015)
+V10 = ["knowledge"]
 
 
 @pytest.mark.parametrize(

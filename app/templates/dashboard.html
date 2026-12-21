@@ -177,7 +177,7 @@
           {# Vorlagen aus Mein Wissen (ADR 0015): eigener Bereich, nie in Ordnern. #}
           <button type="button"
                   class="list-group-item list-group-item-action"
-                  data-hs="templates-entry"
+                  data-hs="templates-entry" data-tour="knowledge"
                   :class="(area === 'templates' && !showTrash) ? 'active' : ''"
                   @click="setArea('templates'); closeSidebar()">
             <i class="bi bi-file-earmark-richtext"></i> Vorlagen

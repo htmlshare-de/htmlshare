@@ -7,7 +7,11 @@
     "/hilfe/ki-prompt": "ki",
     "/konto-abgelaufen": "befristetes-konto",
     "/postkorb": "postkorb",
-    "/profil": "profil"
+    "/profil": "profil",
+    "/wissen": "mein-wissen",
+    "/wissen/einfuegen": "mein-wissen",
+    "/wissen/vorschlaege": "mein-wissen",
+    "/wissen/{entry_id}": "mein-wissen"
   },
   "admin": {
     "/admin/audit": "audit-log",

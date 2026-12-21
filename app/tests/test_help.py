@@ -443,6 +443,7 @@ _PUBLIC_PAGES = {
     "hochladen": "",
     "ki": "",
     "linksammlung": "links_enabled",
+    "mein-wissen": "knowledge_enabled",
     "modus": "",
     "ordner-und-tags": "",
     "postkorb": "transfers_enabled",
@@ -464,7 +465,7 @@ _PUBLIC_LINK = re.compile(
 
 
 def _switches(db, **values):
-    """Schalter der Instanz setzen; ohne Angabe sind alle neun an."""
+    """Schalter der Instanz setzen; ohne Angabe sind alle zehn an."""
     state = {k: True for k in help_svc.PUBLIC_SWITCHES} | values
     for key, value in state.items():
         settings_repo.set_value(db, key, value)
@@ -1292,7 +1293,7 @@ def test_public_help_card_in_system_settings(client, completed_setup, db, login)
     assert 'data-hs="help-public-legal-missing"' in part
     assert "Impressum oder Datenschutz fehlt" in part
     # Wie viele Seiten öffentlich wären, und welche fehlen, weil ihre Funktion aus ist.
-    assert "19 von 21 Hilfeseiten" in " ".join(part.split())
+    assert "20 von 22 Hilfeseiten" in " ".join(part.split())
     hidden = part[part.index('data-hs="help-public-hidden"'):]
     assert "Linksammlung" in hidden and "SCORM-Pakete" in hidden and "Postkorb" not in hidden
     # Hinweis auf den Video-Schalter und auf die Kontaktadresse.
@@ -1304,7 +1305,7 @@ def test_public_help_card_in_system_settings(client, completed_setup, db, login)
     _switches(db)
     part = card(client.get("/admin/settings").text)
     assert 'data-hs="help-public-legal-missing"' not in part
-    assert "21 von 21 Hilfeseiten" in " ".join(part.split())
+    assert "22 von 22 Hilfeseiten" in " ".join(part.split())
     assert 'data-hs="help-public-hidden"' not in part
 
     # Admin ohne Superadmin-Rolle: keine Karte, nur je ein Satz.

@@ -292,6 +292,18 @@ Gut zu wissen:
 - **Rechtlich verantwortlich ist, wer den Schalter einschaltet.** Die Nutzungsbedingungen von YouTube verbieten das Herunterladen ohne Erlaubnis der Rechteinhaber. Ergänzt die Datenschutzerklärung (Vorlage unter [Datenschutz](datenschutz.md)).
 - YouTube verlangt von Servern in Rechenzentren öfter eine Bestätigung. HTMLShare umgeht das nicht; der Auftrag scheitert dann, und die Seite bleibt verlinkt.
 
+### Mein Wissen (Wissensspeicher)
+
+Lehrkräfte legen Hausregeln, Wissen zu Seitenarten und Vorlagen ab, die jede KI liest, die sie mit ihrem Konto verbinden (siehe [Mein Wissen](../lehrkraefte/mein-wissen.md)). Das Wissen bleibt auf eurer Instanz, nicht beim Anbieter der KI.
+
+- **Mein Wissen einschalten**: Vorgabe aus. Je Gruppe lässt es sich ein- oder ausschalten; eine Gruppe kann es auch einschalten, wenn die Instanz aus ist. Jede Lehrkraft kann es im Profil für sich abschalten. Das Recht **Mein Wissen** lässt sich unter Admin → **Berechtigungen** je Rolle und je Konto entziehen.
+- **Höchstens Einträge je Konto** (Vorgabe 500) und **Höchstgröße je Text** (Vorgabe 32 KB) begrenzen, was ein Konto ablegt. Vorlagen sind Seiten und zählen zum Speicher-Kontingent.
+- **Versionen je Eintrag** (Vorgabe 20, nur Superadmin) begrenzt die Geschichte; ältere Versionen fallen weg, die gültige und ein offener Vorschlag nie.
+- Hausregeln, die eine KI schreibt, und Texte mit Adressen oder Skripten werden ein **Vorschlag**, den die Lehrkraft bestätigt. Bis dahin liest ihn keine KI.
+- Admins sehen das Wissen anderer Konten nicht. Im [Audit-Protokoll](audit-log.md) stehen Bestätigen, Verwerfen, Zurückholen, Löschen, Einfügen und der Schalter am Konto, immer ohne Text.
+- **Bereits verbundene KI-Assistenten** bekommen die neuen Rechte `knowledge:read` und `knowledge:write` erst, wenn die Lehrkraft sie neu verbindet. Sagt das euren Lehrkräften beim Einschalten.
+- Ergänze vor dem Einschalten die Datenschutzerklärung; eine Vorlage steht unter [Datenschutz](datenschutz.md).
+
 ### Datenschutz-Check
 
 Nach jedem Upload prüft die App, welche fremden Anbieter eine Seite beim Öffnen lädt und ob Dateien fehlen. Die Lehrkraft sieht einen kurzen Bericht. Der Check blockiert keinen Upload.
