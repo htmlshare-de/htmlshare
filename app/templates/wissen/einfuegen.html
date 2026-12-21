@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Wissensblöcke einfügen — Mein Wissen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container-fluid py-3" style="max-width: 1100px;" data-hs="knowledge-import"
+      x-data="wissenEinfuegen()">
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+    <h1 class="h3 mb-0 me-auto"><i class="bi bi-box-arrow-in-down"></i> Wissensblöcke einfügen</h1>
+    <a href="/wissen" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Zurück zu Mein Wissen
+    </a>
+  </div>
+  <p class="text-muted small">
+    Ist deine KI nicht mit {{ app_name }} verbunden, gibt sie neues Wissen als Block aus, der mit
+    <code>```htmlshare-wissen</code> beginnt. Füge hier die ganze Antwort oder nur die Blöcke ein,
+    höchstens {{ block_max }} auf einmal. Gibt es den Schlüssel schon, entsteht eine neue Version.
+  </p>
+  <div class="alert alert-warning small py-2">
+    <i class="bi bi-shield-exclamation"></i>
+    Prüfe vor dem Speichern, dass keine Daten über Schüler:innen darin stehen.
+  </div>
+
+  <textarea class="form-control font-monospace small mb-2" rows="12" x-model="text"
+            aria-label="Text mit Wissensblöcken" data-hs="knowledge-import-text"
+            placeholder="```htmlshare-wissen&#10;art: thema&#10;schluessel: vokabelabfrage&#10;titel: Vokabelabfrage&#10;wann: Seiten zum Üben von Vokabeln&#10;---&#10;Der Text …&#10;```"></textarea>
+  <div class="d-flex gap-2 mb-3">
+    <button class="btn btn-outline-primary" @click="preview()" :disabled="busy || !text.trim()"
+            data-hs="knowledge-import-preview">Vorschau</button>
+    <button class="btn btn-primary" @click="save()" :disabled="busy || !canSave()"
+            data-hs="knowledge-import-save">Speichern</button>
+  </div>
+  <div class="alert alert-danger" x-show="error" x-cloak x-text="error"></div>
+  <div class="alert alert-success" x-show="saved !== null" x-cloak
+       x-text="saved === 1 ? '1 Eintrag gespeichert.' : saved + ' Einträge gespeichert.'"></div>
+
+  <div class="table-responsive" x-show="rows.length > 0" x-cloak>
+    <table class="table table-sm align-middle" data-hs="knowledge-import-rows">
+      <thead><tr><th>#</th><th>Art</th><th>Schlüssel</th><th>Titel</th><th>Ergebnis</th></tr></thead>
+      <tbody>
+        <template x-for="r in rows" :key="r.index">
+          <tr>
+            <td x-text="r.index"></td>
+            <td x-text="{ rule: 'Hausregel', topic: 'Thema' }[r.kind] || '—'"></td>
+            <td><code x-text="r.key || '—'"></code></td>
+            <td x-text="r.title || '—'"></td>
+            <td>
+              <span class="badge text-bg-danger" x-show="r.action === 'error'" x-text="'Fehler: ' + (r.message || '')"></span>
+              <span class="badge text-bg-success" x-show="r.action === 'new' && !r.status">neu</span>
+              <span class="badge text-bg-info" x-show="r.action === 'update' && !r.status">ändert</span>
+              <span class="badge text-bg-success" x-show="r.status === 'active'">gespeichert</span>
+              <span class="badge text-bg-warning" x-show="r.status === 'proposed'">gespeichert als Vorschlag</span>
+              <a x-show="r.id" :href="'/wissen/' + r.id" class="small ms-1">ansehen</a>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<script src="/static/js/wissen.js"></script>
+{% endblock %}

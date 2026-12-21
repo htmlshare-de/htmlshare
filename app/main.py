@@ -438,6 +438,8 @@ app.include_router(pages_router.router)
 app.include_router(folders_router.router)
 app.include_router(links_router.folder_router)
 app.include_router(links_router.router)
+# Export vor dem Haupt-Router: sonst fängt GET /{entry_id} die Adresse /export.
+app.include_router(knowledge_router.export_router)
 app.include_router(knowledge_router.router)
 app.include_router(knowledge_router.pages_router)
 app.include_router(imports_router.router)

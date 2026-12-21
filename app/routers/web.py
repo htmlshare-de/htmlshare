@@ -786,6 +786,24 @@ def _diff_lines(old: str, new: str) -> list[tuple[str, str]]:
     return out
 
 
+@router.get("/wissen/einfuegen", response_class=HTMLResponse)
+def wissen_einfuegen(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+):
+    """Wissensblöcke aus einem KI-Chat einfügen: Vorschau, dann Speichern."""
+    if user is None:
+        return RedirectResponse(url="/", status_code=303)
+    ctx = _knowledge_ctx(request, db, user.user)
+    if ctx is None:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    if not user.user.knowledge_enabled:
+        return RedirectResponse(url="/wissen", status_code=303)
+    ctx["block_max"] = knowledge_svc.BLOCK_MAX
+    return templates.TemplateResponse("wissen/einfuegen.html", ctx)
+
+
 @router.get("/wissen/vorschlaege", response_class=HTMLResponse)
 def wissen_vorschlaege(
     request: Request,

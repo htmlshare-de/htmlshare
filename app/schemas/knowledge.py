@@ -91,3 +91,29 @@ class KnowledgeFromPage(BaseModel):
 
 class KnowledgeRollback(BaseModel):
     version: int
+
+
+class KnowledgeImportIn(BaseModel):
+    """Eingefügter Text mit Wissensblöcken; ``dry_run`` zeigt nur die Vorschau."""
+
+    text: str = Field(max_length=300_000)
+    dry_run: bool = True
+
+
+class KnowledgeImportRow(BaseModel):
+    index: int
+    kind: str | None = None
+    key: str | None = None
+    title: str | None = None
+    # new | update | error
+    action: str
+    message: str | None = None
+    # Nach dem Speichern: active | proposed
+    status: str | None = None
+    id: int | None = None
+
+
+class KnowledgeImportOut(BaseModel):
+    dry_run: bool
+    blocks: list[KnowledgeImportRow]
+    saved: int

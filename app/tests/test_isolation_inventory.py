@@ -75,6 +75,7 @@ ROUTES: dict[str, str] = {
     "GET /postkorb": OWN,                    # prüfen: Empfängerliste kommt aus /api/v1/users/directory
     "GET /wissen": OWN,                      # Mein Wissen (ADR 0015), nur eigene Einträge
     "GET /wissen/vorschlaege": OWN,
+    "GET /wissen/einfuegen": OWN,
     "GET /wissen/{entry_id}": OWN,
     "GET /ergebnisse/{share_id}": OWN,       # nur die Besitzerin, auch Admins nicht (ADR 0005)
     "GET /admin/bestaetigen": OWN,           # Bestätigung des eigenen zweiten Faktors
@@ -294,6 +295,8 @@ ROUTES: dict[str, str] = {
     "GET /api/v1/knowledge/{entry_id}/versions": OWN,
     "GET /api/v1/knowledge/{entry_id}/versions/{version}": OWN,
     "POST /api/v1/knowledge/{entry_id}/rollback": OWN,
+    "POST /api/v1/knowledge/import-block": OWN,
+    "GET /api/v1/knowledge/export": OWN,
     # Kopie einer eigenen Seite als Vorlage; fremde Seiten → 404.
     "POST /api/v1/pages/{page_id}/as-template": OWN,
     "POST /api/v1/knowledge/{entry_id}/accept": OWN,

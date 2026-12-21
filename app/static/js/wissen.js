@@ -151,3 +151,47 @@ function wissenVorschlaege() {
     },
   };
 }
+
+function wissenEinfuegen() {
+  return {
+    text: '',
+    busy: false,
+    error: '',
+    rows: [],
+    saved: null,
+    previewed: '',
+
+    canSave() {
+      return this.previewed === this.text && this.rows.some(r => r.action !== 'error');
+    },
+
+    async _send(dryRun) {
+      this.busy = true;
+      this.error = '';
+      try {
+        const j = await wissenJson(await HS.fetch('/api/v1/knowledge/import-block', {
+          method: 'POST', json: { text: this.text, dry_run: dryRun },
+        }));
+        this.rows = j.data.blocks;
+        return j.data;
+      } catch (e) {
+        this.error = e.message;
+        this.rows = [];
+        return null;
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async preview() {
+      this.saved = null;
+      const d = await this._send(true);
+      this.previewed = d ? this.text : '';
+    },
+
+    async save() {
+      const d = await this._send(false);
+      if (d) { this.saved = d.saved; this.previewed = ''; }
+    },
+  };
+}

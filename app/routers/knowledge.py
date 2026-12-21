@@ -24,6 +24,9 @@ from ..schemas.knowledge import (
     KnowledgeCreate,
     KnowledgeEntryOut,
     KnowledgeFromPage,
+    KnowledgeImportIn,
+    KnowledgeImportOut,
+    KnowledgeImportRow,
     KnowledgeListOut,
     KnowledgeRollback,
     KnowledgeUpdate,
@@ -272,6 +275,45 @@ def delete_entry(entry_id: int, request: Request, user: Browser, db: Db):
         knowledge_service.delete(db, entry)
     db.commit()
     return Response(status_code=204)
+
+
+# --- Wissensblöcke einfügen (nur Browser) ------------------------------------------
+
+@router.post("/import-block", response_model=Envelope[KnowledgeImportOut])
+def import_block(payload: KnowledgeImportIn, request: Request, user: Browser, db: Db):
+    """Wissensblöcke aus einem KI-Chat: Vorschau (``dry_run``) oder Speichern.
+    Gespeichert wird mit Herkunft „Wissensblock“; die Prüfregel gilt."""
+    blocks = knowledge_service.parse_blocks(payload.text)
+    rows = knowledge_service.import_blocks(db, user.user, blocks, dry_run=payload.dry_run)
+    saved = sum(1 for r in rows if r.get("status"))
+    if not payload.dry_run:
+        audit.write(
+            db, action="knowledge.import", actor_user_id=user.id, target_type="user",
+            target_id=user.id, payload={"blocks": len(rows), "saved": saved}, request=request,
+        )
+        db.commit()
+    return envelope(KnowledgeImportOut(
+        dry_run=payload.dry_run, blocks=[KnowledgeImportRow(**r) for r in rows], saved=saved,
+    ))
+
+
+# --- Markdown-Export (nur Browser, auch wenn Mein Wissen aus ist) ---------------------
+
+export_router = APIRouter(prefix="/api/v1/knowledge", tags=["knowledge"])
+
+
+@export_router.get("/export")
+def export_markdown(user: Browser, db: Db):
+    """ZIP mit Hausregeln, Themen und Vorlagen als Markdown/HTML (§9.9). Geht
+    auch bei abgeschaltetem Speicher, damit niemand seine Daten verliert."""
+    from datetime import date
+
+    data = knowledge_service.export_markdown_zip(db, user.id)
+    name = f"mein-wissen-{date.today().isoformat()}.zip"
+    return Response(
+        content=data, media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 # --- Seite als Vorlage (``/api/v1/pages/{id}/as-template``) ------------------------

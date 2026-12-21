@@ -7,6 +7,14 @@
       x-data="wissen()" x-init="init()">
   <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
     <h1 class="h3 mb-0 me-auto"><i class="bi bi-journal-bookmark"></i> Mein Wissen</h1>
+    {% if knowledge_account_on %}
+    <a href="/wissen/einfuegen" class="btn btn-outline-primary btn-sm" data-hs="knowledge-import-link">
+      <i class="bi bi-box-arrow-in-down"></i> Wissensblock einfügen
+    </a>
+    {% endif %}
+    <a href="/api/v1/knowledge/export" class="btn btn-outline-secondary btn-sm" data-hs="knowledge-export">
+      <i class="bi bi-file-earmark-zip"></i> Als Markdown herunterladen
+    </a>
     <a href="/dashboard" class="btn btn-outline-secondary btn-sm">
       <i class="bi bi-arrow-left"></i> Zurück zum Dashboard
     </a>

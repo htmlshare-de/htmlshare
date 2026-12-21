@@ -1120,3 +1120,169 @@ def register_template(db: Session, user: User, page: Page, meta: dict) -> Knowle
     )
     db.flush()
     return entry
+
+
+# ---------------------------------------------------------------------------
+# Wissensblöcke einfügen (K9, §9.8) und Markdown-Export (§9.9)
+# ---------------------------------------------------------------------------
+
+BLOCK_MAX = 50
+BLOCK_TEXT_MAX = 256 * 1024
+_BLOCK_RE = re.compile(r"```htmlshare-wissen[ \t]*\r?\n(.*?)\r?\n[ \t]*```", re.DOTALL)
+_BLOCK_KINDS = {"hausregel": "rule", "thema": "topic"}
+IMPORT_ORIGIN = Origin("import", None, "Wissensblock")
+
+
+@dataclass
+class Block:
+    index: int
+    kind: str | None = None
+    key: str | None = None
+    title: str | None = None
+    use_when: str = ""
+    body: str = ""
+    error: str | None = None
+
+
+def parse_blocks(text: object) -> list[Block]:
+    """Wissensblöcke aus eingefügtem Text. Fehler stehen am Block, nicht als Ausnahme."""
+    raw = text if isinstance(text, str) else ""
+    if len(raw.encode("utf-8")) > BLOCK_TEXT_MAX:
+        raise AppError(413, "TEXT_TOO_LARGE",
+                       f"Höchstens {BLOCK_TEXT_MAX // 1024} KB auf einmal einfügen.", "text")
+    found = _BLOCK_RE.findall(raw)
+    if not found:
+        raise _invalid("Kein Wissensblock gefunden. Ein Block beginnt mit ```htmlshare-wissen.",
+                       "text")
+    if len(found) > BLOCK_MAX:
+        raise _invalid(f"Höchstens {BLOCK_MAX} Wissensblöcke auf einmal.", "text")
+    blocks = []
+    for n, inner in enumerate(found, start=1):
+        block = Block(index=n)
+        head, sep, body = inner.partition("\n---")
+        if not sep:
+            block.error = "Die Trennlinie --- zwischen Kopf und Text fehlt."
+            blocks.append(block)
+            continue
+        fields: dict[str, str] = {}
+        for line in head.splitlines():
+            name, colon, value = line.partition(":")
+            if colon:
+                fields[name.strip().lower()] = value.strip()
+        try:
+            kind = _BLOCK_KINDS.get(fields.get("art", "").lower())
+            if kind is None:
+                raise _invalid("art muss hausregel oder thema sein.", "art")
+            block.kind = kind
+            block.key = clean_key(fields.get("schluessel") or fields.get("schlüssel"))
+            block.title = clean_title(fields.get("titel"))
+            block.use_when = clean_use_when(fields.get("wann"))
+            block.body = body.lstrip("-").strip("\r\n")
+            if not block.body.strip():
+                raise _invalid("Der Text fehlt.", "body")
+        except AppError as exc:
+            detail = exc.detail if isinstance(exc.detail, dict) else {}
+            block.error = detail.get("message") or str(exc.detail)
+        blocks.append(block)
+    return blocks
+
+
+def import_blocks(db: Session, user: User, blocks: list[Block], *, dry_run: bool) -> list[dict]:
+    """Je Block „neu“, „ändert“ oder „Fehler“; ohne ``dry_run`` gespeichert
+    (``source = import``, die Prüfregel gilt). Kein Commit."""
+    out = []
+    for block in blocks:
+        row = {"index": block.index, "kind": block.kind, "key": block.key,
+               "title": block.title, "action": "error", "message": block.error, "status": None}
+        if block.error:
+            out.append(row)
+            continue
+        existing = db.execute(
+            select(KnowledgeEntry).where(
+                KnowledgeEntry.user_id == user.id,
+                KnowledgeEntry.kind == block.kind,
+                KnowledgeEntry.key == block.key,
+            )
+        ).scalar_one_or_none()
+        row["action"] = "update" if existing is not None else "new"
+        if not dry_run:
+            nested = db.begin_nested()
+            try:
+                if existing is not None:
+                    w = update(
+                        db, user, existing, expected_version=latest_version(db, existing),
+                        title=block.title, use_when=block.use_when, body=block.body,
+                        origin=IMPORT_ORIGIN,
+                    )
+                else:
+                    w = create(
+                        db, user, kind=block.kind, key=block.key, title=block.title,
+                        use_when=block.use_when, body=block.body, origin=IMPORT_ORIGIN,
+                    )
+                nested.commit()
+                row["status"] = w.status
+                row["id"] = w.entry.id
+            except AppError as exc:
+                nested.rollback()
+                detail = exc.detail if isinstance(exc.detail, dict) else {}
+                row["action"] = "error"
+                row["message"] = detail.get("message") or str(exc.detail)
+        out.append(row)
+    return out
+
+
+def _yaml(value: object) -> str:
+    import json
+
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _md_head(entry: KnowledgeEntry, row: KnowledgeVersion) -> str:
+    return (
+        "---\n"
+        f"art: {_yaml({'rule': 'hausregel', 'topic': 'thema', 'template': 'vorlage'}[entry.kind])}\n"
+        f"schluessel: {_yaml(entry.key)}\n"
+        f"titel: {_yaml(row.title)}\n"
+        f"wann: {_yaml(row.use_when or '')}\n"
+        f"version: {row.version}\n"
+        f"geaendert: {_yaml(row.created_at.date().isoformat() if row.created_at else '')}\n"
+        f"herkunft: {_yaml(row.origin_label or row.source)}\n"
+        "---\n"
+    )
+
+
+EXPORT_README = """# Mein Wissen
+
+Dieser Ordner enthält dein Wissen aus HTMLShare, jeweils die gültige Fassung:
+
+- `hausregeln/` – Vorgaben für jede Seite
+- `themen/` – Wissen zu einer Seitenart
+- `vorlagen/` – Grundgerüste: `<schluessel>.html` ist die Startdatei, `<schluessel>.md` die Angaben dazu
+
+Jede `.md`-Datei beginnt mit einem Kopf (Titel, „wann“, Version, Datum, Herkunft).
+Offene Vorschläge und ältere Versionen sind nicht dabei. Eine vollständige
+Sicherung mit Vorlagenseiten gibt es im Profil unter „Sicherung“.
+"""
+
+
+def export_markdown_zip(db: Session, user_id: int) -> bytes:
+    """ZIP mit ``hausregeln/``, ``themen/``, ``vorlagen/`` und ``LIESMICH.md``.
+    Nur gültige Fassungen; Vorlagen im Papierkorb fehlen."""
+    import io
+    import zipfile
+
+    folders = {"rule": "hausregeln", "topic": "themen", "template": "vorlagen"}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("LIESMICH.md", EXPORT_README)
+        items, _ = list_items(db, user_id, only_active=True, limit=10_000)
+        for it in items:
+            entry, row = it.entry, it.active
+            base = f"{folders[entry.kind]}/{entry.key}"
+            if entry.kind == "template":
+                page = template_page(db, entry)
+                zf.writestr(f"{base}.html", page_version_html(page, row.page_version))
+                zf.writestr(f"{base}.md", _md_head(entry, row))
+            else:
+                zf.writestr(f"{base}.md", _md_head(entry, row) + "\n" + (row.body or "") + "\n")
+    return buf.getvalue()
