@@ -49,7 +49,17 @@ def context(db: Session) -> dict:
         responses_enabled=responses_svc.is_enabled(db),
         mcp_enabled=mcp_tools.is_enabled(db),
         mcp_max_mb=mcp_tools.html_limit_bytes() // (1024 * 1024),
+        # Mein Wissen (ADR 0015): Instanz oder irgendeine Gruppe an — je Instanz
+        # gleich, damit die Skills für alle Konten denselben Text haben (K5).
+        knowledge_any=knowledge_any(db),
     )
+
+
+def knowledge_any(db: Session) -> bool:
+    from . import group_settings
+    from . import knowledge as knowledge_svc
+
+    return group_settings.scoped_or_any(db, knowledge_svc.setting_on)
 
 
 def render(db: Session) -> str:
