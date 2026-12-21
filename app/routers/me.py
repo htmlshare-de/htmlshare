@@ -245,6 +245,7 @@ def set_notifications(
     notify_expiry: Annotated[bool | None, Form()] = None,
     backup_mode: Annotated[Literal["off", "create"] | None, Form()] = None,
     backup_auto_versions: Annotated[bool | None, Form()] = None,
+    knowledge_enabled: Annotated[bool | None, Form()] = None,
 ):
     """Mail-Benachrichtigungen und automatische Sicherung an/aus. Cookie-only.
 
@@ -256,16 +257,19 @@ def set_notifications(
       Sicherungen und die Automatik erlaubt (sonst 404); ausschalten geht immer.
     - ``backup_auto_versions``: automatische Sicherungen nehmen ältere
       Versionen mit; Eingaben nimmt die Automatik nie mit.
+    - ``knowledge_enabled``: „Mein Wissen“ für dieses Konto (ADR 0014); aus heißt,
+      keine KI liest oder schreibt es, die Einträge bleiben.
     """
     if (
         notify_transfers is None
         and notify_expiry is None
         and backup_mode is None
         and backup_auto_versions is None
+        and knowledge_enabled is None
     ):
         raise ValidationError(
-            "Bitte notify_transfers, notify_expiry, backup_mode oder "
-            "backup_auto_versions angeben.",
+            "Bitte notify_transfers, notify_expiry, backup_mode, "
+            "backup_auto_versions oder knowledge_enabled angeben.",
             "notify_transfers",
         )
     if backup_mode == "create" and not backups_service.autobackup_active(db):
@@ -281,6 +285,16 @@ def set_notifications(
         user.user.notify_expiry = notify_expiry
     if backup_auto_versions is not None:
         user.user.backup_auto_versions = backup_auto_versions
+    if knowledge_enabled is not None and knowledge_enabled != user.user.knowledge_enabled:
+        user.user.knowledge_enabled = knowledge_enabled
+        audit.write(
+            db,
+            action="knowledge.toggle",
+            actor_user_id=user.id,
+            target_type="user",
+            target_id=user.id,
+            payload={"enabled": knowledge_enabled},
+        )
     if backup_mode is not None and backup_mode != user.user.backup_mode:
         user.user.backup_mode = backup_mode
         audit.write(

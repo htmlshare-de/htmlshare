@@ -281,6 +281,17 @@ ROUTES: dict[str, str] = {
     "GET /api/v1/links/{lid}/image": OWN,
     "POST /api/v1/links/{lid}/image": OWN,
     "DELETE /api/v1/links/{lid}/image": OWN,
+    # Mein Wissen (routers/knowledge.py, ADR 0014)
+    "GET /api/v1/knowledge": OWN,
+    "POST /api/v1/knowledge": OWN,
+    "GET /api/v1/knowledge/{entry_id}": OWN,
+    "PUT /api/v1/knowledge/{entry_id}": OWN,
+    "DELETE /api/v1/knowledge/{entry_id}": OWN,
+    "GET /api/v1/knowledge/{entry_id}/versions": OWN,
+    "GET /api/v1/knowledge/{entry_id}/versions/{version}": OWN,
+    "POST /api/v1/knowledge/{entry_id}/rollback": OWN,
+    "POST /api/v1/knowledge/{entry_id}/accept": OWN,
+    "POST /api/v1/knowledge/{entry_id}/reject": OWN,
 
     # Export/Import, Rückmeldung (routers/exports.py, imports.py, feedback.py)
     "POST /api/v1/exports": OWN,
