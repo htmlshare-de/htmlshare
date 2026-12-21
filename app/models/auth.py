@@ -104,6 +104,11 @@ class User(Base):
     notify_transfers: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
     )
+    # „Mein Wissen“ für KI-Assistenten (ADR 0014, Migration 0058). Opt-out:
+    # wirkt nur, wenn Instanz bzw. Gruppe und Recht den Speicher erlauben.
+    knowledge_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
     # Mail, bevor eigene Freigaben oder API-Tokens ablaufen (Migration 0022;
     # nur wenn der Admin die Erinnerungen eingeschaltet hat).
     notify_expiry: Mapped[bool] = mapped_column(

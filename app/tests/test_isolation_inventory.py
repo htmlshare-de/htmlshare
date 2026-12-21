@@ -401,6 +401,9 @@ MODELS: dict[str, tuple[str, str | None, str | None]] = {
     "tags": (OWNER, "user_id", "users"),
     "links": (OWNER, "user_id", "users"),
     "link_folders": (OWNER, "user_id", "users"),
+    # Wissensspeicher (ADR 0014): je Konto, Fassungen hängen am Eintrag.
+    "knowledge_entries": (OWNER, "user_id", "users"),
+    "knowledge_versions": (VIA, "entry_id", "knowledge_entries"),
     "api_tokens": (OWNER, "user_id", "users"),
     "oauth_authorization_codes": (OWNER, "user_id", "users"),
     "partner_links": (OWNER, "user_id", "users"),

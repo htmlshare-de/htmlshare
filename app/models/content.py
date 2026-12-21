@@ -15,6 +15,7 @@ from sqlalchemy import (
     Integer,
     SmallInteger,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -64,6 +65,7 @@ class Page(Base):
             "preview_state IN ('pending','ready','failed')", name="preview_state"
         ),
         CheckConstraint("kind IN ('html','scorm','video','youtube')", name="kind"),
+        Index("ix_pages_templates", "user_id", postgresql_where=text("is_template")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -125,6 +127,11 @@ class Page(Base):
     origin_hosts: Mapped[list | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     relink_pending: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
+    )
+    # Vorlage aus „Mein Wissen“ (ADR 0014, Migration 0058): ohne Freigabe,
+    # nicht in Listen, neue Versionen über API/MCP nur über den Wissensspeicher.
+    is_template: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -674,5 +681,98 @@ class Link(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class KnowledgeEntry(Base):
+    """Ein Eintrag in „Mein Wissen“ (ADR 0014, ``services/knowledge.py``).
+
+    ``kind``: ``rule`` (Hausregel), ``topic`` (Wissen zu einer Seitenart),
+    ``template`` (Vorlage; ``page_id`` zeigt auf die Vorlagenseite). Derselbe
+    ``key`` bündelt Wissen und Vorlage zu einem Thema. ``active_version`` ist
+    die gültige Fassung (``NULL``: noch nie bestätigt), ``pending_version`` ein
+    offener Vorschlag (höchstens einer, ein neuer ersetzt ihn).
+    """
+
+    __tablename__ = "knowledge_entries"
+    __table_args__ = (
+        UniqueConstraint("user_id", "kind", "key", name="uq_knowledge_entries_user_kind_key"),
+        CheckConstraint("kind IN ('rule','topic','template')", name="kind"),
+        CheckConstraint("key ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name="key_format"),
+        CheckConstraint("(kind = 'template') = (page_id IS NOT NULL)", name="template_page"),
+        CheckConstraint(
+            "active_version IS NOT NULL OR pending_version IS NOT NULL", name="has_version"
+        ),
+        Index("ix_knowledge_entries_user_kind", "user_id", "kind"),
+        Index("ix_knowledge_entries_page", "page_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    uuid: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), nullable=False, unique=True, default=uuid.uuid4
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    key: Mapped[str] = mapped_column(String(60), nullable=False)
+    page_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("pages.id", ondelete="CASCADE"), nullable=True
+    )
+    active_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pending_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class KnowledgeVersion(Base):
+    """Eine Fassung eines Eintrags, mit Herkunft.
+
+    ``origin_label`` ist eine Kopie des Token- bzw. OAuth-Client-Namens
+    („Browser“ bei eigener Eingabe), damit die Herkunft lesbar bleibt, wenn das
+    Token gelöscht wird. ``flag`` sagt, warum die Fassung ein Vorschlag wurde.
+    Bei Vorlagen steht der Text in der Seite; ``page_version`` nennt die
+    zugehörige Seitenversion.
+    """
+
+    __tablename__ = "knowledge_versions"
+    __table_args__ = (
+        UniqueConstraint("entry_id", "version", name="uq_knowledge_versions_entry_version"),
+        CheckConstraint("source IN ('browser','mcp','api','import','backup')", name="source"),
+        CheckConstraint(
+            "flag IS NULL OR flag IN ('rule','external','script','network')", name="flag"
+        ),
+        CheckConstraint(
+            "decision IS NULL OR decision IN ('accepted','rejected')", name="decision"
+        ),
+        Index("ix_knowledge_versions_token", "token_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    entry_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("knowledge_entries.id", ondelete="CASCADE"), nullable=False
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    use_when: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    page_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    source: Mapped[str] = mapped_column(String, nullable=False)
+    token_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("api_tokens.id", ondelete="SET NULL"), nullable=True
+    )
+    origin_label: Mapped[str] = mapped_column(
+        String(120), nullable=False, default="", server_default=""
+    )
+    flag: Mapped[str | None] = mapped_column(String, nullable=True)
+    decision: Mapped[str | None] = mapped_column(String, nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
