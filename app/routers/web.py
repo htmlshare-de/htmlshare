@@ -790,15 +790,19 @@ def wissen_eintrag(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
 ):
-    """Ein Eintrag: gültige Fassung gerendert, Bearbeiten, Versionen."""
+    """Ein Eintrag: gültige Fassung gerendert, Bearbeiten, Versionen.
+
+    Erst der Eintrag, dann der Kontext: Eine fremde ID endet mit 404, bevor
+    ``_ctx`` irgendetwas anlegt.
+    """
     if user is None:
         return RedirectResponse(url="/", status_code=303)
+    entry = knowledge_svc.get_entry(db, user.id, entry_id)
     ctx = _knowledge_ctx(request, db, user.user)
     if ctx is None:
         return RedirectResponse(url="/dashboard", status_code=303)
     if not user.user.knowledge_enabled:
         return RedirectResponse(url="/wissen", status_code=303)
-    entry = knowledge_svc.get_entry(db, user.id, entry_id)
     item = knowledge_svc.item(db, entry)
     shown = item.active or item.pending
     md = _knowledge_md()
