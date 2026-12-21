@@ -73,6 +73,9 @@ ROUTES: dict[str, str] = {
     "GET /freigaben": OWN,
     "GET /profil": OWN,
     "GET /postkorb": OWN,                    # prüfen: Empfängerliste kommt aus /api/v1/users/directory
+    "GET /wissen": OWN,                      # Mein Wissen (ADR 0015), nur eigene Einträge
+    "GET /wissen/vorschlaege": OWN,
+    "GET /wissen/{entry_id}": OWN,
     "GET /ergebnisse/{share_id}": OWN,       # nur die Besitzerin, auch Admins nicht (ADR 0005)
     "GET /admin/bestaetigen": OWN,           # Bestätigung des eigenen zweiten Faktors
 

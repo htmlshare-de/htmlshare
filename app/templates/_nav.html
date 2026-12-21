@@ -137,6 +137,10 @@
               <i class="bi bi-archive-fill"></i> Sicherung abholen</a></li>
             <li><hr class="dropdown-divider"></li>
             {% endif %}
+            {% if nav_knowledge %}
+            <li><a class="dropdown-item" href="/wissen" data-hs="nav-knowledge" data-tour="wissen"><i class="bi bi-journal-bookmark"></i> Mein Wissen
+              {% if knowledge_pending %}<span class="badge rounded-pill text-bg-warning ms-1" title="Offene Vorschläge" data-hs="nav-knowledge-pending">{{ knowledge_pending }}</span>{% endif %}</a></li>
+            {% endif %}
             <li><a class="dropdown-item" href="/profil"><i class="bi bi-person"></i> Profil</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><button class="dropdown-item" onclick="HS.logout()"><i class="bi bi-box-arrow-right"></i> Abmelden</button></li>

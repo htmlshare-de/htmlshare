@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}{{ shown.title if shown else entry.key }} — Mein Wissen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+{% set kind_label = {"rule": "Hausregel", "topic": "Thema", "template": "Vorlage"}[entry.kind] %}
+<main class="container-fluid py-3" style="max-width: 1100px;" data-hs="knowledge-entry"
+      x-data='wissenEintrag({{ entry.id }}, {{ latest_version }})'>
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+    <h1 class="h3 mb-0 me-auto">
+      <i class="bi bi-journal-text"></i> {{ shown.title if shown else entry.key }}
+    </h1>
+    <a href="/wissen{% if entry.kind == 'topic' %}?art=thema{% endif %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Zurück zu Mein Wissen
+    </a>
+  </div>
+  <p class="small text-muted mb-3">
+    {{ kind_label }} · Schlüssel <code>{{ entry.key }}</code>
+    {% if shown and shown.use_when %} · Wann: {{ shown.use_when }}{% endif %}
+  </p>
+
+  {% if pending %}
+  <div class="alert alert-warning d-flex align-items-center gap-2" data-hs="knowledge-entry-pending">
+    <i class="bi bi-hourglass-split"></i>
+    <span class="me-auto">
+      Version {{ pending.version }} ist ein Vorschlag ({{ flag_text.get(pending.flag, "") }}, von {{ pending.origin_label }}).
+      {% if not active %}Bis du ihn bestätigst, liest keine KI diesen Eintrag.{% endif %}
+    </span>
+    <a href="/wissen/vorschlaege" class="btn btn-sm btn-warning">Entscheiden</a>
+  </div>
+  {% endif %}
+
+  <div class="alert alert-danger" x-show="error" x-cloak x-text="error"></div>
+
+  <div class="card mb-3" x-show="!editing">
+    <div class="card-body">
+      <div class="d-flex align-items-center mb-2">
+        <h2 class="h6 mb-0 me-auto">
+          {% if active %}Gültige Fassung (Version {{ active.version }}){% else %}Vorschlag (Version {{ pending.version }}){% endif %}
+        </h2>
+        {% if entry.kind != "template" %}
+        <button class="btn btn-outline-primary btn-sm" data-hs="knowledge-edit"
+                @click='startEdit({{ shown.title|tojson }}, {{ shown.use_when|tojson }}, {{ (shown.body or "")|tojson }})'>
+          <i class="bi bi-pencil"></i> Bearbeiten
+        </button>
+        {% endif %}
+      </div>
+      <div class="hs-knowledge-body" data-hs="knowledge-body">{{ body_html|safe }}</div>
+    </div>
+  </div>
+
+  <div class="card mb-3" x-show="editing" x-cloak data-hs="knowledge-edit-form">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-12">
+          <label class="form-label small" for="kn-title">Titel</label>
+          <input class="form-control" id="kn-title" x-model="form.title" maxlength="120">
+        </div>
+        <div class="col-12">
+          <label class="form-label small" for="kn-when">Wann passt es?</label>
+          <input class="form-control" id="kn-when" x-model="form.use_when" maxlength="300">
+        </div>
+        <div class="col-12">
+          <label class="form-label small" for="kn-body">Text (Markdown)</label>
+          <textarea class="form-control font-monospace" id="kn-body" rows="14" x-model="form.body"></textarea>
+        </div>
+      </div>
+      <p class="small text-muted mt-2 mb-0">Speichern legt Version {{ latest_version + 1 }} an; was du selbst schreibst, gilt sofort.</p>
+      <div class="mt-3 d-flex gap-2">
+        <button class="btn btn-primary" @click="save()" :disabled="busy">Speichern</button>
+        <button class="btn btn-outline-secondary" @click="editing = false">Abbrechen</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="h5">Versionen</h2>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle" data-hs="knowledge-versions">
+      <thead><tr><th>Version</th><th>Titel</th><th>Von</th><th>Stand</th><th>Erstellt</th><th></th></tr></thead>
+      <tbody>
+      {% for v in versions %}
+        <tr>
+          <td>{{ v.version }}</td>
+          <td>{{ v.title }}</td>
+          <td>{{ v.origin_label }}</td>
+          <td>
+            {% if v.version == entry.active_version %}<span class="badge text-bg-success">gültig</span>
+            {% elif v.version == entry.pending_version %}<span class="badge text-bg-warning">Vorschlag</span>
+            {% elif v.decision == "rejected" %}<span class="badge text-bg-secondary">verworfen</span>
+            {% elif was_valid(v) %}<span class="text-muted small">früher gültig</span>{% endif %}
+          </td>
+          <td class="small text-muted">{{ v.created_at.strftime("%d.%m.%Y %H:%M") }}</td>
+          <td class="text-end">
+            {% if entry.kind != "template" and was_valid(v) and v.version != entry.active_version %}
+            <button class="btn btn-outline-secondary btn-sm" @click="rollback({{ v.version }})" :disabled="busy">
+              Zurückholen
+            </button>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <button class="btn btn-outline-danger btn-sm mt-2" @click="remove()" :disabled="busy" data-hs="knowledge-delete">
+    <i class="bi bi-trash"></i> Eintrag endgültig löschen
+  </button>
+</main>
+
+<script src="/static/js/wissen.js"></script>
+{% endblock %}

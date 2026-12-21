@@ -39,6 +39,7 @@ from ..services import help as help_svc
 from ..services import iserv as iserv_svc
 from ..services import landing as landing_svc
 from ..services import ki_prompt as ki_prompt_svc
+from ..services import knowledge as knowledge_svc
 from .. import version as version_info
 from ..services import localtime
 from ..services import user_purge as user_purge_svc
@@ -246,6 +247,12 @@ def _ui_flags(db: Session, user: User, ctx: dict, visible: set[str]) -> dict:
         # YouTube-Seiten (services/youtube.py): Knopf „YouTube“ und Dialog.
         "youtube_create": "ui.youtube" in visible and youtube_svc.allowed(db, user),
     }
+    # Mein Wissen (ADR 0015): Eintrag im Menü des Kontos, Zähler bei Vorschlägen.
+    flags["nav_knowledge"] = "ui.knowledge" in visible
+    flags["knowledge_pending"] = (
+        knowledge_svc.pending_count(db, user.id)
+        if flags["nav_knowledge"] and user.knowledge_enabled else 0
+    )
     # Offline-Kopie (ADR 0014): Menüpunkte an YouTube-Kacheln und im Dialog.
     flags["youtube_offline"] = flags["youtube_create"] and youtube_svc.offline_permitted(db, user)
     if ctx["transfers_enabled"] and not flags["transfers_send"]:
@@ -280,6 +287,7 @@ _UI_HINT_NAMES = (
     ("ui.ki_prompt", "KI-Prompt"),
     ("ui.previews", "Vorschaubilder"),
     ("ui.links", "Linksammlung"),
+    ("ui.knowledge", "Mein Wissen"),
 )
 
 
@@ -680,6 +688,132 @@ def postkorb(
     return templates.TemplateResponse(
         "postkorb.html", {**_ctx(request, db, user.user), "user": user.user}
     )
+
+
+# --- Mein Wissen (ADR 0015) ---------------------------------------------------
+#
+# Die Seiten lesen und schreiben über ``/api/v1/knowledge``; hier entsteht nur,
+# was serverseitig besser geht: Markdown ohne rohes HTML und der Textvergleich
+# der Vorschläge.
+
+def _knowledge_md():
+    from markdown_it import MarkdownIt
+
+    return MarkdownIt("commonmark", {"html": False}).enable("table")
+
+
+def _knowledge_ctx(request: Request, db: Session, user: User) -> dict | None:
+    """``None``: Menüpunkt nicht sichtbar (Instanz, Gruppe, Recht oder Modus)."""
+    ctx = _ctx(request, db, user)
+    if not ctx.get("nav_knowledge"):
+        return None
+    ctx["user"] = user
+    ctx["knowledge_account_on"] = bool(user.knowledge_enabled)
+    ctx["knowledge_limits"] = {
+        "entries": knowledge_svc.max_entries(db),
+        "kb": knowledge_svc.max_body_bytes(db) // 1024,
+    }
+    return ctx
+
+
+@router.get("/wissen", response_class=HTMLResponse)
+def wissen(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+):
+    """„Mein Wissen“: Hausregeln, Themen (und ab Etappe 2 Vorlagen)."""
+    if user is None:
+        return RedirectResponse(url="/", status_code=303)
+    ctx = _knowledge_ctx(request, db, user.user)
+    if ctx is None:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    ctx["knowledge_count"] = knowledge_svc.count_entries(db, user.id)
+    return templates.TemplateResponse("wissen/index.html", ctx)
+
+
+def _diff_lines(old: str, new: str) -> list[tuple[str, str]]:
+    """Zeilenvergleich als ``(art, zeile)`` mit art ``same``/``add``/``del``."""
+    import difflib
+
+    out: list[tuple[str, str]] = []
+    for line in difflib.ndiff(old.splitlines(), new.splitlines()):
+        tag, text = line[:2], line[2:]
+        if tag == "  ":
+            out.append(("same", text))
+        elif tag == "+ ":
+            out.append(("add", text))
+        elif tag == "- ":
+            out.append(("del", text))
+    return out
+
+
+@router.get("/wissen/vorschlaege", response_class=HTMLResponse)
+def wissen_vorschlaege(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+):
+    """Offene Vorschläge: gültige und neue Fassung im Vergleich, Grund in Klartext."""
+    if user is None:
+        return RedirectResponse(url="/", status_code=303)
+    ctx = _knowledge_ctx(request, db, user.user)
+    if ctx is None:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    proposals = []
+    if user.user.knowledge_enabled:
+        items, _ = knowledge_svc.list_items(
+            db, user.id, only_active=False, limit=knowledge_svc.MAX_LIST
+        )
+        for it in items:
+            if it.pending is None:
+                continue
+            old = it.active
+            proposals.append({
+                "entry": it.entry,
+                "active": old,
+                "pending": it.pending,
+                "reason": knowledge_svc.FLAG_TEXT.get(it.pending.flag or "", ""),
+                "diff": _diff_lines(
+                    f"{old.title}\n{old.use_when}\n\n{old.body or ''}" if old else "",
+                    f"{it.pending.title}\n{it.pending.use_when}\n\n{it.pending.body or ''}",
+                ),
+            })
+    ctx["proposals"] = proposals
+    return templates.TemplateResponse("wissen/vorschlaege.html", ctx)
+
+
+@router.get("/wissen/{entry_id}", response_class=HTMLResponse)
+def wissen_eintrag(
+    entry_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+):
+    """Ein Eintrag: gültige Fassung gerendert, Bearbeiten, Versionen."""
+    if user is None:
+        return RedirectResponse(url="/", status_code=303)
+    ctx = _knowledge_ctx(request, db, user.user)
+    if ctx is None:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    if not user.user.knowledge_enabled:
+        return RedirectResponse(url="/wissen", status_code=303)
+    entry = knowledge_svc.get_entry(db, user.id, entry_id)
+    item = knowledge_svc.item(db, entry)
+    shown = item.active or item.pending
+    md = _knowledge_md()
+    ctx.update({
+        "entry": entry,
+        "active": item.active,
+        "pending": item.pending,
+        "latest_version": knowledge_svc.latest_version(db, entry),
+        "shown": shown,
+        "body_html": md.render(shown.body or "") if shown else "",
+        "versions": knowledge_svc.versions(db, entry),
+        "was_valid": knowledge_svc.was_valid,
+        "flag_text": knowledge_svc.FLAG_TEXT,
+    })
+    return templates.TemplateResponse("wissen/eintrag.html", ctx)
 
 
 @router.get("/freigaben", response_class=HTMLResponse)
