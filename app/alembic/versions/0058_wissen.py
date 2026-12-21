@@ -1,4 +1,4 @@
-"""Wissensspeicher („Mein Wissen“, ADR 0014).
+"""Wissensspeicher („Mein Wissen“, ADR 0015).
 
 Zwei neue Tabellen:
 

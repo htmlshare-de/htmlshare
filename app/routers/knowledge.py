@@ -1,4 +1,4 @@
-"""„Mein Wissen“: ``/api/v1/knowledge`` (ADR 0014).
+"""„Mein Wissen“: ``/api/v1/knowledge`` (ADR 0015).
 
 Lesen mit Scope ``knowledge:read``, schreiben mit ``knowledge:write``.
 Bestätigen, Verwerfen und Löschen gehen nur im Browser (``cookie_only``):

@@ -152,7 +152,7 @@ DEFAULTS: dict[str, Any] = {
     # Obergrenze je Konto zählt Links außerhalb des Papierkorbs (10–5000).
     "links_enabled": False,
     "links_max_per_account": 500,
-    # Wissensspeicher „Mein Wissen“ (ADR 0014, services/knowledge.py)
+    # Wissensspeicher „Mein Wissen“ (ADR 0015, services/knowledge.py)
     "knowledge_enabled": False,
     "knowledge_max_entries": 500,
     "knowledge_max_kb": 32,

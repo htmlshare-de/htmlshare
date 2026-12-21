@@ -1,4 +1,4 @@
-"""Wissensspeicher „Mein Wissen“: REST ``/api/v1/knowledge`` (ADR 0014).
+"""Wissensspeicher „Mein Wissen“: REST ``/api/v1/knowledge`` (ADR 0015).
 
 Abgedeckt:
 

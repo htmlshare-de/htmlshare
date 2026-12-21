@@ -126,7 +126,7 @@ _ENTRIES: list[Permission] = [
     # Linksammlung.
     Permission("feature.links", "feature", "Linksammlung", defaults=_TA,
                setting="links_enabled"),
-    # Wissensspeicher (ADR 0014).
+    # Wissensspeicher (ADR 0015).
     Permission("feature.knowledge", "feature", "Mein Wissen (Wissensspeicher)", defaults=_TA,
                setting="knowledge_enabled"),
     # Feedback-Knopf.

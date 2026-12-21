@@ -1,4 +1,4 @@
-"""Wissensspeicher „Mein Wissen“: Dienst ``services/knowledge.py`` (ADR 0014).
+"""Wissensspeicher „Mein Wissen“: Dienst ``services/knowledge.py`` (ADR 0015).
 
 Abgedeckt:
 

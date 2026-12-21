@@ -281,7 +281,7 @@ ROUTES: dict[str, str] = {
     "GET /api/v1/links/{lid}/image": OWN,
     "POST /api/v1/links/{lid}/image": OWN,
     "DELETE /api/v1/links/{lid}/image": OWN,
-    # Mein Wissen (routers/knowledge.py, ADR 0014)
+    # Mein Wissen (routers/knowledge.py, ADR 0015)
     "GET /api/v1/knowledge": OWN,
     "POST /api/v1/knowledge": OWN,
     "GET /api/v1/knowledge/{entry_id}": OWN,
@@ -412,7 +412,7 @@ MODELS: dict[str, tuple[str, str | None, str | None]] = {
     "tags": (OWNER, "user_id", "users"),
     "links": (OWNER, "user_id", "users"),
     "link_folders": (OWNER, "user_id", "users"),
-    # Wissensspeicher (ADR 0014): je Konto, Fassungen hängen am Eintrag.
+    # Wissensspeicher (ADR 0015): je Konto, Fassungen hängen am Eintrag.
     "knowledge_entries": (OWNER, "user_id", "users"),
     "knowledge_versions": (VIA, "entry_id", "knowledge_entries"),
     "api_tokens": (OWNER, "user_id", "users"),

@@ -257,7 +257,7 @@ def set_notifications(
       Sicherungen und die Automatik erlaubt (sonst 404); ausschalten geht immer.
     - ``backup_auto_versions``: automatische Sicherungen nehmen ältere
       Versionen mit; Eingaben nimmt die Automatik nie mit.
-    - ``knowledge_enabled``: „Mein Wissen“ für dieses Konto (ADR 0014); aus heißt,
+    - ``knowledge_enabled``: „Mein Wissen“ für dieses Konto (ADR 0015); aus heißt,
       keine KI liest oder schreibt es, die Einträge bleiben.
     """
     if (

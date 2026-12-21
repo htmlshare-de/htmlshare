@@ -128,7 +128,7 @@ class Page(Base):
     relink_pending: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
-    # Vorlage aus „Mein Wissen“ (ADR 0014, Migration 0058): ohne Freigabe,
+    # Vorlage aus „Mein Wissen“ (ADR 0015, Migration 0058): ohne Freigabe,
     # nicht in Listen, neue Versionen über API/MCP nur über den Wissensspeicher.
     is_template: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
@@ -686,7 +686,7 @@ class Link(Base):
 
 
 class KnowledgeEntry(Base):
-    """Ein Eintrag in „Mein Wissen“ (ADR 0014, ``services/knowledge.py``).
+    """Ein Eintrag in „Mein Wissen“ (ADR 0015, ``services/knowledge.py``).
 
     ``kind``: ``rule`` (Hausregel), ``topic`` (Wissen zu einer Seitenart),
     ``template`` (Vorlage; ``page_id`` zeigt auf die Vorlagenseite). Derselbe

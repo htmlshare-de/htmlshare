@@ -1,4 +1,4 @@
-"""Schemata für „Mein Wissen“ (``/api/v1/knowledge``, ADR 0014)."""
+"""Schemata für „Mein Wissen“ (``/api/v1/knowledge``, ADR 0015)."""
 from __future__ import annotations
 
 from datetime import datetime

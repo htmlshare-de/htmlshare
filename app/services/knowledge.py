@@ -1,4 +1,4 @@
-"""Wissensspeicher „Mein Wissen“ (ADR 0014).
+"""Wissensspeicher „Mein Wissen“ (ADR 0015).
 
 Jede Lehrkraft legt hier Wissen über den Bau ihrer Seiten ab, damit jede per
 MCP verbundene KI es lesen und ergänzen kann, nicht nur der Anbieter, bei
