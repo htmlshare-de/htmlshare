@@ -147,6 +147,11 @@ class AppSettingsOut(BaseModel):
     # --- Linksammlung (services/links.py) ---
     links_enabled: bool = False
     links_max_per_account: int = 500
+    # --- Wissensspeicher (services/knowledge.py) ---
+    knowledge_enabled: bool = False
+    knowledge_max_entries: int = 500
+    knowledge_max_kb: int = 32
+    knowledge_max_versions: int = 20
     # --- Datenschutz-Check (services/privacy_check.py) ---
     privacy_check_enabled: bool = True
     # --- Hilfe: Lehrkräfte-Video ohne Anmeldung (services/help.py) ---
@@ -303,6 +308,10 @@ class AppSettingsUpdate(BaseModel):
     youtube_max_download_mb: int | None = None
     links_enabled: bool | None = None
     links_max_per_account: int | None = None
+    knowledge_enabled: bool | None = None
+    knowledge_max_entries: int | None = None
+    knowledge_max_kb: int | None = None
+    knowledge_max_versions: int | None = None
     privacy_check_enabled: bool | None = None
     help_video_public: bool | None = None
     help_public: bool | None = None

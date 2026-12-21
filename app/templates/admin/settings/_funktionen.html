@@ -132,6 +132,40 @@
       </button>
     </div>
   </div>
+
+  <div class="card mb-3" data-hs="knowledge-settings">
+    <div class="card-body">
+      <h2 class="h5">Mein Wissen (Wissensspeicher) <span class="badge text-bg-secondary fw-normal ms-1" data-hs="superadmin-only">nur Superadmin</span></h2>
+      <p class="small text-muted">
+        Lehrkräfte legen Hausregeln, Wissen zu Seitenarten und Vorlagen für ihre Seiten ab. Jede KI, die das Konto
+        per MCP verbindet, kann es lesen und ergänzen. Hausregeln einer KI gelten erst, wenn die Lehrkraft sie im
+        Browser bestätigt. Jedes Konto kann den Speicher im Profil ausschalten. Vor dem Einschalten den Abschnitt
+        in der Datenschutzerklärung ergänzen. Ausschalten blendet den Bereich aus; Einträge bleiben gespeichert.
+      </p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="knowledgeOn" x-model="form.knowledge_enabled" :disabled="!canEdit('knowledge_enabled')">
+        <label class="form-check-label" for="knowledgeOn">Mein Wissen erlauben</label>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small" for="knowledgeMax">Einträge je Konto (höchstens)</label>
+          <input type="number" class="form-control" id="knowledgeMax" min="10" max="5000" x-model.number="form.knowledge_max_entries" :disabled="!canEdit('knowledge_max_entries')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="knowledgeKb">Größe eines Textes (KB)</label>
+          <input type="number" class="form-control" id="knowledgeKb" min="1" max="256" x-model.number="form.knowledge_max_kb" :disabled="!canEdit('knowledge_max_kb')">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="knowledgeVersions">Versionen je Eintrag</label>
+          <input type="number" class="form-control" id="knowledgeVersions" min="5" max="200" x-model.number="form.knowledge_max_versions" :disabled="!canEdit('knowledge_max_versions')">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"
+              @click="save({knowledge_enabled: !!form.knowledge_enabled, knowledge_max_entries: form.knowledge_max_entries, knowledge_max_kb: form.knowledge_max_kb, knowledge_max_versions: form.knowledge_max_versions})">
+        Speichern
+      </button>
+    </div>
+  </div>
   {% endif %}
 
   {% if can('system.settings') %}

@@ -126,6 +126,9 @@ _ENTRIES: list[Permission] = [
     # Linksammlung.
     Permission("feature.links", "feature", "Linksammlung", defaults=_TA,
                setting="links_enabled"),
+    # Wissensspeicher (ADR 0014).
+    Permission("feature.knowledge", "feature", "Mein Wissen (Wissensspeicher)", defaults=_TA,
+               setting="knowledge_enabled"),
     # Feedback-Knopf.
     Permission("feature.feedback", "feature", "Feedback", defaults=_TA,
                setting="feedback_enabled"),
@@ -146,6 +149,10 @@ _ENTRIES: list[Permission] = [
     Permission("folders:write", "api", "Scope: Ordner anlegen, ändern, löschen", defaults=_TA),
     Permission("links:read", "api", "Scope: Linksammlung lesen", defaults=_TA),
     Permission("links:write", "api", "Scope: Links und Link-Ordner anlegen, ändern, löschen",
+               defaults=_TA),
+    Permission("knowledge:read", "api", "Scope: Mein Wissen lesen", defaults=_TA),
+    Permission("knowledge:write", "api",
+               "Scope: Mein Wissen schreiben (Vorschläge, nie bestätigen oder löschen)",
                defaults=_TA),
     Permission("tags:read", "api", "Scope: Tags lesen", defaults=_TA),
     Permission("tags:write", "api", "Scope: Tags anlegen, ändern, löschen", defaults=_TA),
@@ -479,6 +486,8 @@ UI_ITEMS: tuple[UiItem, ...] = (
            "KI-Prompt im Hilfe-Menü und in der Ablage"),
     UiItem("ui.previews", "Vorschaubilder", "feature.previews", True,
            "Knopf Vorschaubilder im Dashboard"),
+    UiItem("ui.knowledge", "Mein Wissen", "feature.knowledge", True,
+           "Eintrag „Mein Wissen“ im Menü des Kontos, Bereich „Vorlagen“ im Dashboard"),
     UiItem("ui.links", "Linksammlung", "feature.links", True,
            "Eintrag „Linksammlung“ in der Seitenleiste"),
     # Seit 0.27.2 schon im Standardmodus: Rückmeldungen sollen von allen kommen.
@@ -938,6 +947,11 @@ SETTING_OWNER: dict[str, str] = {
     # Linksammlung
     "links_enabled": _SYSTEM,
     "links_max_per_account": _SYSTEM,
+    # Wissensspeicher
+    "knowledge_enabled": _SYSTEM,
+    "knowledge_max_entries": _SYSTEM,
+    "knowledge_max_kb": _SYSTEM,
+    "knowledge_max_versions": _SYSTEM,
     # SCORM
     "scorm_enabled": _SYSTEM,
     "scorm_max_upload_mb": _SYSTEM,
@@ -1052,6 +1066,7 @@ FEATURE_SWITCHES = (
     "groups_enabled",
     "feedback_enabled",
     "links_enabled",
+    "knowledge_enabled",
 )
 
 

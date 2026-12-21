@@ -122,6 +122,8 @@ def test_ui_catalog_is_consistent():
         "ui.mcp",
         # YouTube-Videos teilen (Migration 0057 ergänzt gespeicherte Listen).
         "ui.youtube",
+        # Mein Wissen (Migration 0058 ergänzt gespeicherte Listen).
+        "ui.knowledge",
     }
 
 

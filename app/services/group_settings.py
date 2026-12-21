@@ -63,6 +63,7 @@ SECTIONS: tuple[tuple[str, str], ...] = (
     ("video", "Videos"),
     ("youtube", "YouTube-Videos"),
     ("links", "Linksammlung"),
+    ("knowledge", "Mein Wissen (Wissensspeicher)"),
     ("privacy", "Datenschutz-Prüfung"),
     ("reminders", "Erinnerung vor Ablauf"),
     ("expiry", "Befristete Konten"),
@@ -134,6 +135,9 @@ SPECS: dict[str, Spec] = {
     # --- Linksammlung -----------------------------------------------------
     "links_enabled": Spec("links", "Linksammlung erlauben", BOOL),
     "links_max_per_account": Spec("links", "Links je Konto", INT, 10, 5000),
+    "knowledge_enabled": Spec("knowledge", "Mein Wissen (Wissensspeicher) erlauben", BOOL),
+    "knowledge_max_entries": Spec("knowledge", "Einträge je Konto", INT, 10, 5000),
+    "knowledge_max_kb": Spec("knowledge", "Größe eines Textes (KB)", INT, 1, 256),
     # --- Datenschutz-Prüfung ----------------------------------------------
     "privacy_check_enabled": Spec("privacy", "Datenschutz-Prüfung nach dem Hochladen", BOOL),
     "privacy_check_extra_hosts": Spec(
@@ -239,6 +243,8 @@ INSTANCE_ONLY = frozenset(
         # Offline-Kopie von YouTube: Grenzen gehören der Instanz; je Gruppe
         # gibt es nur den Schalter youtube_offline_enabled (SPECS).
         "youtube_max_source_minutes", "youtube_max_download_mb",
+        # Wissensspeicher: Zahl der Versionen je Eintrag gilt für die Instanz.
+        "knowledge_max_versions",
         # Ausnahmeliste interner IServer (services/safe_fetch.py)
         "iserv_internal_hosts",
         # Fristen der Einladungs- und Rücksetz-Links
