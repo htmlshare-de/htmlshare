@@ -19,12 +19,29 @@ benutzen nur diese Schicht; sie committet nicht.
 """
 from __future__ import annotations
 
+import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
-from ..exceptions import ValidationError
+from ..exceptions import AppError, NotFound, ValidationError
+from ..models import ApiToken, KnowledgeEntry, KnowledgeVersion, Page, User
+from ..models.oauth import OAuthClient
+from . import permissions as permissions_service
 from . import settings as settings_repo
 
 KINDS = ("rule", "topic", "template")
+FEATURE = "feature.knowledge"
+DISABLED = "KNOWLEDGE_DISABLED"
+
+KEY_MAX = 60
+KEY_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+TITLE_MAX = 120
+USE_WHEN_MAX = 300
+# Obergrenze einer Liste in einem Aufruf (Inhaltsverzeichnis seitenweise).
+MAX_LIST = 200
 
 # Grenzen der Einstellungen: (kleinster, größter, Vorgabe).
 LIMITS: dict[str, tuple[int, int, int]] = {
@@ -70,3 +87,546 @@ def check_setting(field: str, value: object) -> int:
     if not (low <= number <= high):
         raise ValidationError(f"Der Wert muss zwischen {low} und {high} liegen.", field=field)
     return number
+
+
+# ---------------------------------------------------------------------------
+# Wann der Speicher wirkt
+# ---------------------------------------------------------------------------
+
+def is_on(db: Session, user: User) -> bool:
+    """Instanz bzw. Gruppe, Recht und Schalter des Kontos."""
+    return permissions_service.feature_on(db, user, FEATURE) and bool(user.knowledge_enabled)
+
+
+def ensure_on(db: Session, user: User) -> None:
+    """403 ``KNOWLEDGE_DISABLED`` mit dem Grund, warum der Speicher nicht wirkt."""
+    if not setting_on(db):
+        raise AppError(403, DISABLED, "Mein Wissen ist auf dieser Instanz ausgeschaltet.")
+    if not permissions_service.has(db, user, FEATURE):
+        raise AppError(403, "PERMISSION_DENIED", "Mein Wissen ist für dein Konto nicht freigegeben.")
+    if not user.knowledge_enabled:
+        raise AppError(
+            403, DISABLED, "Du hast Mein Wissen im Profil ausgeschaltet. Dort lässt es sich wieder einschalten."
+        )
+
+
+# ---------------------------------------------------------------------------
+# Herkunft
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Origin:
+    source: str  # browser | mcp | api | import | backup
+    token_id: int | None = None
+    label: str = ""
+
+
+BROWSER = Origin("browser", None, "Browser")
+
+
+def origin_for(db: Session, auth_method: str, token_id: int | None, *, source: str = "api") -> Origin:
+    """Herkunft einer Änderung: Browser oder Token (Name des OAuth-Clients bzw. Tokens)."""
+    if auth_method == "session" or token_id is None:
+        return BROWSER
+    token = db.get(ApiToken, token_id)
+    label = ""
+    if token is not None:
+        label = token.name or ""
+        if token.oauth_client_id is not None:
+            client = db.get(OAuthClient, token.oauth_client_id)
+            if client is not None and client.client_name:
+                label = client.client_name
+    return Origin(source, token_id, (label or "Token")[:120])
+
+
+# ---------------------------------------------------------------------------
+# Prüfregel (W2, K3): wann eine Fassung erst ein Vorschlag ist
+# ---------------------------------------------------------------------------
+
+# Absolute Adresse: mit Schema oder protokollrelativ (``//host.tld``).
+_ADDRESS = re.compile(
+    r"(?:\bhttps?:)?//(?=[a-z0-9])[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}", re.IGNORECASE
+)
+_TEXT_SCRIPT = re.compile(r"<\s*(?:script|iframe|object|embed)\b|\son[a-z]+\s*=", re.IGNORECASE)
+# In Vorlagen nur Adressen, die der Browser von selbst lädt oder anspringt.
+_TEMPLATE_ADDRESS = re.compile(
+    r"\b(?:src|href|action|formaction|poster|data|srcset|xlink:href)\s*=\s*[\"']?\s*(?:https?:)?//"
+    r"|url\(\s*[\"']?\s*(?:https?:)?//"
+    r"|@import\s+(?:url\()?\s*[\"']?\s*(?:https?:)?//",
+    re.IGNORECASE,
+)
+_TEMPLATE_NETWORK = re.compile(
+    r"\bfetch\s*\(|\bXMLHttpRequest\b|\bsendBeacon\b|\bWebSocket\b|\bEventSource\b|\bimport\s*\(",
+)
+
+
+def classify(kind: str, text: str, source: str) -> str | None:
+    """Grund für einen Vorschlag (``rule``, ``external``, ``script``, ``network``) oder ``None``.
+
+    Eigene Eingaben im Browser gelten immer. Hausregeln einer KI sind immer ein
+    Vorschlag. Sonst machen Adressen nach außen und Skripte (bei Vorlagen:
+    Netzaufrufe) aus einer Fassung einen Vorschlag. Das ist eine Hürde, keine
+    Garantie: Verschleierte Adressen erkennt kein Muster.
+    """
+    if source in ("browser", "backup"):
+        return None
+    if kind == "template":
+        if _TEMPLATE_ADDRESS.search(text):
+            return "external"
+        if _TEMPLATE_NETWORK.search(text):
+            return "network"
+        return None
+    if kind == "rule" and source in ("mcp", "api"):
+        return "rule"
+    if _ADDRESS.search(text):
+        return "external"
+    if _TEXT_SCRIPT.search(text):
+        return "script"
+    return None
+
+
+FLAG_TEXT = {
+    "rule": "Neue oder geänderte Hausregel einer KI",
+    "external": "Enthält eine Adresse nach außen",
+    "script": "Enthält ein Skript oder eingebettete Inhalte",
+    "network": "Die Vorlage ruft Daten aus dem Netz ab",
+}
+
+
+# ---------------------------------------------------------------------------
+# Prüfen der Eingaben
+# ---------------------------------------------------------------------------
+
+def _invalid(message: str, field: str) -> ValidationError:
+    return ValidationError(message, field=field)
+
+
+def clean_key(value: object) -> str:
+    key = value.strip().lower() if isinstance(value, str) else ""
+    if not key or len(key) > KEY_MAX or not KEY_RE.match(key):
+        raise _invalid(
+            "Der Schlüssel besteht aus Kleinbuchstaben, Ziffern und Bindestrichen, z. B. quiz "
+            f"oder vokabel-abfrage (höchstens {KEY_MAX} Zeichen).",
+            "key",
+        )
+    return key
+
+
+def clean_kind(value: object, *, allow_template: bool = False) -> str:
+    if value not in KINDS:
+        raise _invalid("Die Art ist rule (Hausregel), topic (Thema) oder template (Vorlage).", "kind")
+    if value == "template" and not allow_template:
+        raise _invalid("Vorlagen werden über die Vorlagenseite angelegt.", "kind")
+    return str(value)
+
+
+def clean_title(value: object) -> str:
+    title = value.strip() if isinstance(value, str) else ""
+    if not title or len(title) > TITLE_MAX:
+        raise _invalid(f"Der Titel fehlt oder ist länger als {TITLE_MAX} Zeichen.", "title")
+    return title
+
+
+def clean_use_when(value: object) -> str:
+    if value is None:
+        return ""
+    text_ = value.strip() if isinstance(value, str) else None
+    if text_ is None or len(text_) > USE_WHEN_MAX:
+        raise _invalid(f"„Wann passt es“ darf höchstens {USE_WHEN_MAX} Zeichen haben.", "use_when")
+    return text_
+
+
+def clean_body(db: Session, value: object) -> str:
+    body = value.strip() if isinstance(value, str) else ""
+    if not body:
+        raise _invalid("Der Text fehlt.", "body")
+    if "\x00" in body:
+        raise _invalid("Der Text enthält ungültige Zeichen.", "body")
+    limit = max_body_bytes(db)
+    if len(body.encode("utf-8")) > limit:
+        raise AppError(
+            422, "TEXT_TOO_LARGE", f"Der Text ist größer als {limit // 1024} KB.", "body"
+        )
+    return body
+
+
+# ---------------------------------------------------------------------------
+# Lesen
+# ---------------------------------------------------------------------------
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def get_entry(db: Session, user_id: int, entry_id: object, *, lock: bool = False) -> KnowledgeEntry:
+    """Eigener Eintrag oder 404 — fremde IDs sehen aus wie nicht vorhandene."""
+    if not isinstance(entry_id, int) or isinstance(entry_id, bool):
+        raise NotFound("knowledge", "Diesen Eintrag gibt es nicht.")
+    q = select(KnowledgeEntry).where(
+        KnowledgeEntry.id == entry_id, KnowledgeEntry.user_id == user_id
+    )
+    if lock:
+        q = q.with_for_update()
+    entry = db.execute(q).scalar_one_or_none()
+    if entry is None or _template_hidden(db, entry):
+        raise NotFound("knowledge", "Diesen Eintrag gibt es nicht.")
+    return entry
+
+
+def _template_hidden(db: Session, entry: KnowledgeEntry) -> bool:
+    """Vorlage, deren Seite im Papierkorb liegt."""
+    if entry.page_id is None:
+        return False
+    page = db.get(Page, entry.page_id)
+    return page is None or page.deleted_at is not None
+
+
+def version_row(db: Session, entry: KnowledgeEntry, version: int | None) -> KnowledgeVersion | None:
+    if version is None:
+        return None
+    return db.execute(
+        select(KnowledgeVersion).where(
+            KnowledgeVersion.entry_id == entry.id, KnowledgeVersion.version == version
+        )
+    ).scalar_one_or_none()
+
+
+def latest_version(db: Session, entry: KnowledgeEntry) -> int:
+    return int(
+        db.execute(
+            select(func.max(KnowledgeVersion.version)).where(KnowledgeVersion.entry_id == entry.id)
+        ).scalar_one()
+        or 0
+    )
+
+
+def versions(db: Session, entry: KnowledgeEntry) -> list[KnowledgeVersion]:
+    return list(
+        db.execute(
+            select(KnowledgeVersion)
+            .where(KnowledgeVersion.entry_id == entry.id)
+            .order_by(KnowledgeVersion.version.desc())
+        ).scalars()
+    )
+
+
+def _live_entries(user_id: int):
+    """Einträge eines Kontos ohne Vorlagen im Papierkorb."""
+    return (
+        select(KnowledgeEntry)
+        .outerjoin(Page, Page.id == KnowledgeEntry.page_id)
+        .where(
+            KnowledgeEntry.user_id == user_id,
+            or_(KnowledgeEntry.page_id.is_(None), Page.deleted_at.is_(None)),
+        )
+    )
+
+
+def count_entries(db: Session, user_id: int) -> int:
+    sub = _live_entries(user_id).subquery()
+    return int(db.execute(select(func.count()).select_from(sub)).scalar_one())
+
+
+def pending_count(db: Session, user_id: int) -> int:
+    sub = _live_entries(user_id).where(KnowledgeEntry.pending_version.is_not(None)).subquery()
+    return int(db.execute(select(func.count()).select_from(sub)).scalar_one())
+
+
+@dataclass
+class Item:
+    """Eintrag mit gültiger und vorgeschlagener Fassung."""
+
+    entry: KnowledgeEntry
+    active: KnowledgeVersion | None
+    pending: KnowledgeVersion | None
+
+
+def item(db: Session, entry: KnowledgeEntry) -> Item:
+    return Item(entry, version_row(db, entry, entry.active_version),
+                version_row(db, entry, entry.pending_version))
+
+
+def list_items(
+    db: Session,
+    user_id: int,
+    *,
+    kind: str | None = None,
+    only_active: bool = True,
+    offset: int = 0,
+    limit: int = 100,
+) -> tuple[list[Item], int]:
+    """Einträge (sortiert nach Art und Schlüssel) und die Gesamtzahl."""
+    q = _live_entries(user_id)
+    if kind is not None:
+        q = q.where(KnowledgeEntry.kind == kind)
+    if only_active:
+        q = q.where(KnowledgeEntry.active_version.is_not(None))
+    total = int(db.execute(select(func.count()).select_from(q.subquery())).scalar_one())
+    order = case({"rule": 0, "topic": 1, "template": 2}, value=KnowledgeEntry.kind)
+    rows = db.execute(
+        q.order_by(order, KnowledgeEntry.key, KnowledgeEntry.id).offset(offset).limit(limit)
+    ).scalars().all()
+    return [item(db, e) for e in rows], total
+
+
+def rules(db: Session, user_id: int) -> list[Item]:
+    """Alle gültigen Hausregeln."""
+    items, _ = list_items(db, user_id, kind="rule", limit=MAX_LIST)
+    return items
+
+
+def by_key(db: Session, user_id: int, key: str) -> list[Item]:
+    """Gültige Einträge zu einem Schlüssel: Thema, Vorlage, Hausregel."""
+    q = _live_entries(user_id).where(
+        KnowledgeEntry.key == key, KnowledgeEntry.active_version.is_not(None)
+    )
+    order = case({"rule": 0, "topic": 1, "template": 2}, value=KnowledgeEntry.kind)
+    return [item(db, e) for e in db.execute(q.order_by(order)).scalars()]
+
+
+# ---------------------------------------------------------------------------
+# Schreiben
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Written:
+    entry: KnowledgeEntry
+    version: KnowledgeVersion
+    status: str  # active | proposed
+
+    @property
+    def flag(self) -> str | None:
+        return self.version.flag
+
+
+def _add_version(
+    db: Session,
+    entry: KnowledgeEntry,
+    number: int,
+    *,
+    title: str,
+    use_when: str,
+    body: str | None,
+    origin: Origin,
+    flag: str | None,
+    page_version: int | None = None,
+    size_bytes: int | None = None,
+) -> KnowledgeVersion:
+    row = KnowledgeVersion(
+        entry_id=entry.id,
+        version=number,
+        title=title,
+        use_when=use_when,
+        body=body,
+        page_version=page_version,
+        size_bytes=size_bytes if size_bytes is not None else len((body or "").encode("utf-8")),
+        source=origin.source,
+        token_id=origin.token_id,
+        origin_label=origin.label,
+        flag=flag,
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def _supersede_pending(db: Session, entry: KnowledgeEntry) -> None:
+    """Ein offener Vorschlag fällt weg, sobald eine neuere Fassung kommt (K1)."""
+    old = version_row(db, entry, entry.pending_version)
+    if old is not None and old.decision is None:
+        old.decision = "rejected"
+        old.decided_at = _now()
+    entry.pending_version = None
+
+
+def _place(db: Session, entry: KnowledgeEntry, row: KnowledgeVersion) -> str:
+    _supersede_pending(db, entry)
+    if row.flag is not None:
+        entry.pending_version = row.version
+        status = "proposed"
+    else:
+        entry.active_version = row.version
+        status = "active"
+    entry.updated_at = _now()
+    db.flush()
+    _prune(db, entry)
+    return status
+
+
+def _prune(db: Session, entry: KnowledgeEntry) -> None:
+    """Höchstens ``knowledge_max_versions`` Fassungen; nie die gültige, nie den Vorschlag."""
+    keep = max_versions(db)
+    rows = versions(db, entry)
+    protected = {entry.active_version, entry.pending_version}
+    extra = len(rows) - keep
+    for row in reversed(rows):  # älteste zuerst
+        if extra <= 0:
+            break
+        if row.version in protected:
+            continue
+        db.delete(row)
+        extra -= 1
+    db.flush()
+
+
+def _ensure_room(db: Session, user_id: int) -> None:
+    limit = max_entries(db)
+    if count_entries(db, user_id) >= limit:
+        raise AppError(
+            409,
+            "KNOWLEDGE_LIMIT",
+            f"Mein Wissen ist voll ({limit} Einträge). Bitte alte Einträge löschen.",
+        )
+
+
+def create(
+    db: Session,
+    user: User,
+    *,
+    kind: object,
+    key: object,
+    title: object,
+    use_when: object = None,
+    body: object = None,
+    origin: Origin,
+) -> Written:
+    """Neuer Eintrag (Hausregel oder Thema). Vorlagen: ``templates.create``."""
+    kind_ = clean_kind(kind)
+    key_ = clean_key(key)
+    title_ = clean_title(title)
+    when = clean_use_when(use_when)
+    text_ = clean_body(db, body)
+    exists = db.execute(
+        select(KnowledgeEntry.id).where(
+            KnowledgeEntry.user_id == user.id,
+            KnowledgeEntry.kind == kind_,
+            KnowledgeEntry.key == key_,
+        )
+    ).first()
+    if exists is not None:
+        raise AppError(
+            409,
+            "KEY_TAKEN",
+            f"Diesen Schlüssel gibt es bei dieser Art schon (Eintrag {exists[0]}). "
+            "Bitte den Eintrag ändern statt neu anlegen.",
+            "key",
+        )
+    _ensure_room(db, user.id)
+    flag = classify(kind_, f"{title_}\n{when}\n{text_}", origin.source)
+    entry = KnowledgeEntry(
+        user_id=user.id,
+        kind=kind_,
+        key=key_,
+        active_version=None if flag else 1,
+        pending_version=1 if flag else None,
+    )
+    db.add(entry)
+    db.flush()
+    row = _add_version(db, entry, 1, title=title_, use_when=when, body=text_, origin=origin, flag=flag)
+    return Written(entry, row, "proposed" if flag else "active")
+
+
+def update(
+    db: Session,
+    user: User,
+    entry: KnowledgeEntry,
+    *,
+    expected_version: object,
+    title: object = None,
+    use_when: object = None,
+    body: object = None,
+    origin: Origin,
+) -> Written:
+    """Neue Fassung. Fehlende Felder kommen aus der neuesten Fassung."""
+    if entry.kind == "template":
+        raise _invalid("Vorlagen werden über die Vorlagenseite geändert.", "kind")
+    latest = latest_version(db, entry)
+    if (
+        not isinstance(expected_version, int)
+        or isinstance(expected_version, bool)
+        or expected_version != latest
+    ):
+        raise AppError(
+            409,
+            "VERSION_CHANGED",
+            f"Der Eintrag hat sich inzwischen geändert (neueste Version {latest}). "
+            "Bitte neu laden und die Änderung noch einmal machen.",
+            "expected_version",
+        )
+    base = version_row(db, entry, latest)
+    assert base is not None
+    title_ = clean_title(title) if title is not None else base.title
+    when = clean_use_when(use_when) if use_when is not None else base.use_when
+    text_ = clean_body(db, body) if body is not None else (base.body or "")
+    flag = classify(entry.kind, f"{title_}\n{when}\n{text_}", origin.source)
+    row = _add_version(
+        db, entry, latest + 1, title=title_, use_when=when, body=text_, origin=origin, flag=flag
+    )
+    status = _place(db, entry, row)
+    return Written(entry, row, status)
+
+
+def accept(db: Session, entry: KnowledgeEntry) -> KnowledgeVersion:
+    """Vorschlag übernehmen (nur Browser)."""
+    row = version_row(db, entry, entry.pending_version)
+    if row is None:
+        raise AppError(409, "NO_PENDING", "Zu diesem Eintrag gibt es keinen offenen Vorschlag.")
+    row.decision = "accepted"
+    row.decided_at = _now()
+    entry.active_version = row.version
+    entry.pending_version = None
+    entry.updated_at = _now()
+    db.flush()
+    _prune(db, entry)
+    return row
+
+
+def reject(db: Session, entry: KnowledgeEntry) -> bool:
+    """Vorschlag verwerfen (nur Browser). ``True``: Eintrag gab es nur als Vorschlag, er ist weg."""
+    row = version_row(db, entry, entry.pending_version)
+    if row is None:
+        raise AppError(409, "NO_PENDING", "Zu diesem Eintrag gibt es keinen offenen Vorschlag.")
+    if entry.active_version is None:
+        delete(db, entry)
+        return True
+    row.decision = "rejected"
+    row.decided_at = _now()
+    entry.pending_version = None
+    entry.updated_at = _now()
+    db.flush()
+    return False
+
+
+def was_valid(row: KnowledgeVersion) -> bool:
+    """Galt diese Fassung schon einmal?"""
+    return row.flag is None or row.decision == "accepted"
+
+
+def rollback(db: Session, entry: KnowledgeEntry, version: object, *, origin: Origin) -> Written:
+    """Eine früher gültige Fassung als neue gültige Fassung zurückholen."""
+    if entry.kind == "template":
+        raise _invalid("Vorlagen werden über die Vorlagenseite zurückgerollt.", "kind")
+    target = version_row(db, entry, version) if isinstance(version, int) else None
+    if target is None:
+        raise AppError(404, "VERSION_NOT_FOUND", "Diese Version gibt es nicht (mehr).")
+    if not was_valid(target):
+        raise AppError(
+            409,
+            "ROLLBACK_NOT_ALLOWED",
+            "Zurückrollen geht nur auf Fassungen, die schon einmal gegolten haben.",
+        )
+    if target.version == entry.active_version and entry.pending_version is None:
+        raise AppError(409, "ROLLBACK_NOT_ALLOWED", "Das ist schon die gültige Fassung.")
+    latest = latest_version(db, entry)
+    row = _add_version(
+        db, entry, latest + 1, title=target.title, use_when=target.use_when, body=target.body,
+        origin=origin, flag=None,
+    )
+    status = _place(db, entry, row)
+    return Written(entry, row, status)
+
+
+def delete(db: Session, entry: KnowledgeEntry) -> None:
+    """Eintrag mit allen Fassungen löschen (W3). Vorlagenseiten: ``templates.delete``."""
+    db.delete(entry)
+    db.flush()
