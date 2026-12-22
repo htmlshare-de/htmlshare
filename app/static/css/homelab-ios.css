@@ -1,5 +1,24 @@
 /* iOS-anmutender Switch-Override — nach homelab.css einbinden. */
 
+/* Platz für den Schalter, auf Desktop und Touch gleich. Bootstrap rechnet
+ * mit 2em Breite und 1.5em Höhe; der iOS-Schalter ist 3.25em × 2em.
+ * - Einzug 4em = 3.25em Schalter + 0.75em Luft zur Beschriftung.
+ * - padding-top .25em setzt die erste Textzeile (1.5em) mittig zum 2em
+ *   hohen Schalter; der Schalter gleicht das mit margin-top -.25em aus.
+ * - flow-root und min-height halten den Schalter im eigenen Block, sonst
+ *   ragt er in den nächsten und die Schalter stapeln sich treppenartig. */
+.form-switch {
+  display: flow-root;
+  min-height: 2em;
+  padding-left: 4em;
+  padding-top: .25em;
+}
+.form-switch .form-check-input {
+  margin-left: -4em;
+  margin-top: -.25em;
+  flex-shrink: 0;
+}
+
 .form-switch .form-check-input {
   width: 3.25em;
   height: 2em;
