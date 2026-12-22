@@ -107,3 +107,21 @@ def test_proposals_page(client, completed_setup):
 
     assert client.post(f"{API}/{eid}/accept").status_code == 200
     assert 'data-hs="knowledge-proposals-empty"' in client.get("/wissen/vorschlaege").text
+
+
+def test_times_in_local_time(client, completed_setup, db):
+    """Zeitpunkte stehen in UTC in der Datenbank; die Seiten zeigen Ortszeit."""
+    from datetime import datetime, timezone
+
+    from app.models import KnowledgeVersion
+
+    eid = _add(client, body="Zeile eins")
+    r = client.put(f"{API}/{eid}", headers=_token(client),
+                   json={"expected_version": 1, "body": "Lade https://x.example.org"})
+    assert r.json()["data"]["status"] == "proposed"
+    for row in db.query(KnowledgeVersion).filter_by(entry_id=eid):
+        row.created_at = datetime(2026, 12, 22, 5, 52, tzinfo=timezone.utc)
+    db.commit()
+    assert "22.12.2026 06:52" in client.get("/wissen/vorschlaege").text
+    page = client.get(f"/wissen/{eid}").text
+    assert "22.12.2026 06:52" in page and "22.12.2026 05:52" not in page

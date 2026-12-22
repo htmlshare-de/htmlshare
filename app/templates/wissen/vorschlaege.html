@@ -37,7 +37,7 @@
         <span class="badge text-bg-warning">{{ p.reason }}</span>
       </div>
       <p class="small text-muted mb-2">
-        Von {{ p.pending.origin_label }}, {{ p.pending.created_at.strftime("%d.%m.%Y %H:%M") }}.
+        Von {{ p.pending.origin_label }}, {{ local_dt(p.pending.created_at).strftime("%d.%m.%Y %H:%M") }}.
         {% if p.active %}Vergleich mit der gültigen Version {{ p.active.version }}.{% else %}Neuer Eintrag.{% endif %}
       </p>
       <pre class="hs-knowledge-diff border rounded p-2 small mb-2" style="white-space: pre-wrap; max-height: 28rem; overflow: auto;">

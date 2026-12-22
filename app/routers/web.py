@@ -751,6 +751,8 @@ def _knowledge_ctx(request: Request, db: Session, user: User) -> dict | None:
         "entries": knowledge_svc.max_entries(db),
         "kb": knowledge_svc.max_body_bytes(db) // 1024,
     }
+    # Zeitpunkte stehen in UTC in der Datenbank; angezeigt wird Ortszeit.
+    ctx["local_dt"] = localtime.to_local
     return ctx
 
 
