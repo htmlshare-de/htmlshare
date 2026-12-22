@@ -65,6 +65,7 @@ from ..schemas.share import CUSTOM_SLUG_RE, MAX_SHARES_PER_ITEM
 from ..version import APP_VERSION, alembic_revision, git_commit
 from . import localtime
 from . import audit, backups, packages, relink, responses as responses_service
+from . import knowledge as knowledge_service
 from . import links as links_service
 from . import settings as settings_repo, shares as shares_service, storage, video
 from .import_zip import _folder_depth
@@ -203,6 +204,7 @@ class AccountProfile(_Model):
     sidebar_collapsed: Optional[bool] = None
     notify_transfers: Optional[bool] = None
     notify_expiry: Optional[bool] = None
+    knowledge_enabled: Optional[bool] = None
     backup_interval: Optional[Literal["off", "weekly", "monthly", "quarterly"]] = None
     # ``remind`` stammt aus Sicherungen vor Migration 0027 und heißt jetzt ``off``.
     backup_mode: Optional[Literal["off", "remind", "create"]] = None
@@ -237,11 +239,34 @@ class AccountLinks(_Model):
     items: List[AccountLink] = Field(default=[], max_length=links_service.MAX_PER_ACCOUNT_MAX)
 
 
+class AccountKnowledgeVersion(_Model):
+    title: str = Field(min_length=1, max_length=knowledge_service.TITLE_MAX)
+    use_when: str = Field(default="", max_length=knowledge_service.USE_WHEN_MAX)
+    body: str = Field(min_length=1, max_length=knowledge_service.LIMITS["knowledge_max_kb"][1] * 1024)
+    flag: Optional[str] = Field(default=None, max_length=20)
+
+
+class AccountKnowledgeEntry(_Model):
+    kind: Literal["rule", "topic"]
+    key: str = Field(min_length=1, max_length=knowledge_service.KEY_MAX)
+    active: Optional[AccountKnowledgeVersion] = None
+    pending: Optional[AccountKnowledgeVersion] = None
+
+
+class AccountKnowledge(_Model):
+    """Mein Wissen; fehlt in älteren Sicherungen."""
+
+    entries: List[AccountKnowledgeEntry] = Field(
+        default=[], max_length=knowledge_service.LIMITS["knowledge_max_entries"][1]
+    )
+
+
 class AccountData(_Model):
     tags: List[AccountTag] = Field(default=[], max_length=MAX_TAGS)
     shares: List[AccountShare] = Field(default=[], max_length=MAX_SHARES)
     profile: Optional[AccountProfile] = None
     links: Optional[AccountLinks] = None
+    knowledge: Optional[AccountKnowledge] = None
 
 
 # --- Extras (Format 2): streng, unbekannte Felder verboten -------
@@ -1046,6 +1071,7 @@ def preview(
         "responses_forced_off": sum(1 for s in shares_out if s["responses_forced_off"]),
         "profile": account.profile.model_dump(exclude_none=True) if account.profile else {},
         "bookmark_count": len(account.links.items) if account.links else 0,
+        "knowledge_count": len(account.knowledge.entries) if account.knowledge else 0,
         "extras": list(block.extras),
     }
     versions_plan = _plan_versions(analysis)
@@ -1410,6 +1436,19 @@ def _apply_links(db: Session, user: CurrentUser, account: AccountData, mode: str
     )
 
 
+def _apply_knowledge(db: Session, user: CurrentUser, account: AccountData) -> tuple[int, int]:
+    """Mein Wissen aus der Sicherung → ``(angelegt, übersprungen)``.
+
+    Gleiche Art und gleicher Schlüssel im Konto: der vorhandene Eintrag bleibt.
+    """
+    data = account.knowledge
+    if data is None or not data.entries:
+        return 0, 0
+    return knowledge_service.import_data(
+        db, user.user, [e.model_dump() for e in data.entries]
+    )
+
+
 def _apply_profile(user: CurrentUser, account: AccountData) -> list[str]:
     if account.profile is None:
         return []
@@ -1482,6 +1521,7 @@ def apply(
                 folder_paths=folders,
                 created_uuids=created_uuids,
                 record_origin=True,
+                templates=True,
             )
             tags_created, tags_merged = _apply_tags(db, user.id, account, pages)
             target_pages_host = settings_repo.get_scalar(db, "pages_host", "") or ""
@@ -1501,6 +1541,7 @@ def apply(
             relink_report = _count_links(db, user.id, summary)
             profile_fields = _apply_profile(user, account) if apply_profile else []
             bookmark_folders, bookmarks = _apply_links(db, user, account, mode)
+            knowledge_created, knowledge_skipped = _apply_knowledge(db, user, account)
 
             slug_changes = sum(1 for link in links if link["slug_changed"])
             result = {
@@ -1523,6 +1564,8 @@ def apply(
                 # Linksammlung; ``links`` weiter unten sind die Freigabe-Adressen.
                 "bookmarks_created": bookmarks,
                 "bookmark_folders_created": bookmark_folders,
+                "knowledge_created": knowledge_created,
+                "knowledge_skipped": knowledge_skipped,
                 "skipped": [s.model_dump() for s in summary.skipped],
                 "links": links,
                 "extras": list(block.extras),

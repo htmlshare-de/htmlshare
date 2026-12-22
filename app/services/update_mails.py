@@ -23,6 +23,7 @@ from ..exceptions import AppError
 from .. import version as version_mod
 from . import api_tokens as api_tokens_service
 from . import group_settings
+from . import knowledge as knowledge_service
 from . import links as links_service
 from . import mcp_tools as mcp_service
 from . import scorm as scorm_service
@@ -42,7 +43,7 @@ IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg"}
 MAX_IMAGE_BYTES = 300 * 1024
 SWITCHES = (
     "mcp", "video", "video_convert", "links", "feedback", "scorm", "transfers", "auto_update",
-    "youtube", "youtube_offline",
+    "youtube", "youtube_offline", "knowledge",
 )
 # Schriftangabe für Inline-Styles der Vorlagen (Mailprogramme lesen kein <style>).
 FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
@@ -122,6 +123,8 @@ def switches(db: Session, group: int | None) -> dict[str, bool]:
                 and ytfetch_service.configured()
                 and video_jobs_service.configured()
             ),
+            # Mein Wissen an (ADR 0015); ob ein Konto es abgeschaltet hat, zählt hier nicht.
+            "knowledge": knowledge_service.setting_on(db),
             # Die Nutzungsbedingungen sind (noch) die mitgelieferte Vorlage,
             # ein Update ersetzt sie also durch die neueste Fassung.
             "terms_template": _terms_follow_template(db),

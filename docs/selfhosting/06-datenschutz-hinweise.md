@@ -64,7 +64,7 @@ Angaben für die Datenschutzerklärung, die nur der Betreiber kennt:
   Datenschutz-Check beim Hochladen. Einstellbar im Admin-Bereich, beschrieben in
   [`../hilfe/admin/datenschutz.md`](../hilfe/admin/datenschutz.md).
 - Funktionen, die Daten an andere schicken, sind aus, bis ein Admin sie
-  einschaltet: Feedback, Linksammlung, KI-Assistenten über MCP,
+  einschaltet: Feedback, Linksammlung, KI-Assistenten über MCP, Mein Wissen,
   öffentliche Hilfe. Wer sie einschaltet, ergänzt die Datenschutzerklärung.
 
 Die Liste ersetzt keine eigene Prüfung. Lücken und Fehler meldest du dem

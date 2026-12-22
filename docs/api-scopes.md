@@ -24,6 +24,8 @@ Rollen, Rechte-Katalog und Zuständigkeiten: `docs/adr/0009-rollen-und-rechte.md
 | `stats:read` | Page-Statistik abrufen (Aufrufzahlen pro Tag). | – |
 | `links:read` | Linksammlung lesen: Link-Ordner, Links, Vorschaubilder (`/api/v1/link-folders`, `/api/v1/links`). | – |
 | `links:write` | Links und Link-Ordner anlegen, ändern, verschieben, in den Papierkorb legen und endgültig löschen; Vorschaubild neu erzeugen, eigenes Bild hochladen. | – |
+| `knowledge:read` | Mein Wissen lesen: Hausregeln, Themen, Vorlagen und ihre Versionen (`/api/v1/knowledge`), Inhaltsverzeichnis und Einträge über MCP (`list_knowledge`, `get_knowledge`). Offene Vorschläge nur als Zahl. Nur wenn Mein Wissen für das Konto an ist (ADR 0015). | – |
+| `knowledge:write` | Einträge anlegen und ändern, Vorlage aus einer eigenen Seite (`POST /api/v1/pages/{id}/as-template`), MCP `save_knowledge` und `update_knowledge`. Hausregeln und Texte mit Adressen oder Skripten werden ein Vorschlag. **Bestätigen, Verwerfen, Löschen, Wissensblock einfügen und Export nur in der Browser-Anmeldung.** | – |
 | `transfers:read` | Postkorb und gesendete Elemente einsehen. **Nur in der Browser-Anmeldung** — API-Tokens bekommen 403 `SESSION_REQUIRED`. | – |
 | `transfers:write` | Elemente an Kolleg:innen senden, annehmen, ablehnen, zurückziehen. **Nur in der Browser-Anmeldung.** | – |
 

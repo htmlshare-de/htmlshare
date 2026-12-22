@@ -19,6 +19,8 @@ from .content import (  # noqa: F401
     Folder,
     FolderShare,
     GithubLink,
+    KnowledgeEntry,
+    KnowledgeVersion,
     Link,
     LinkFolder,
     Page,

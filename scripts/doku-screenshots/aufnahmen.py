@@ -1727,6 +1727,231 @@ def videos_4(d):
     p.keyboard.press("Escape")
 
 
+# --- Mein Wissen (ADR 0015) ---------------------------------------------
+#
+# Hausregeln und Themen von Lena Berger entstehen bei jedem Lauf frisch, dazu
+# ein Vorschlag einer KI (über ein kurzlebiges API-Token, das danach widerrufen
+# wird). Die Vorlage „quiz“ bleibt liegen und wird nur einmal angelegt.
+
+WISSEN_REGELN = [
+    ("ansprache", "Ansprache und Ton", "Für jede Seite",
+     "- Sprich die Klasse mit „du“ an.\n- Kurze Sätze, höchstens 15 Wörter.\n"
+     "- Arbeitsaufträge beginnen mit einem Verb."),
+    ("schrift", "Schrift und Farben", "Für jede Seite",
+     "- Schrift mindestens 18 Pixel.\n- Hoher Kontrast, nie Rot auf Grün.\n- Überschriften in Blau."),
+    ("bilder", "Bilder und Grafiken", "Wenn eine Seite Bilder braucht",
+     "- Keine Bilder aus dem Netz.\n- Einfache Grafiken als SVG direkt in der Seite."),
+]
+WISSEN_THEMEN = [
+    ("quiz", "Quiz", "Abfragen mit Auswertung am Ende",
+     "- Zehn Fragen, je vier Antworten.\n- Falsch beantwortete Fragen am Ende wiederholen.\n"
+     "- Auswertung mit Punkten und einem Satz zum Weiterlernen."),
+    ("vokabelabfrage", "Vokabelabfrage", "Seiten zum Üben von Vokabeln",
+     "- Karteikarten zum Umdrehen.\n- Richtung wählbar: Deutsch → Englisch und umgekehrt.\n"
+     "- Gewusste Wörter fallen aus dem Stapel."),
+    ("lueckentext", "Lückentext", "Texte mit Lücken zum Ausfüllen",
+     "- Lücken als Eingabefelder, Groß- und Kleinschreibung egal.\n- Prüfen erst auf Knopfdruck."),
+]
+WISSEN_VORSCHLAG = (
+    "- Sprich die Klasse mit „du“ an.\n- Kurze Sätze, höchstens 15 Wörter.\n"
+    "- Arbeitsaufträge beginnen mit einem Verb.\n- Am Ende jeder Seite ein Satz, der lobt."
+)
+WISSEN_VORLAGE = (
+    '<!doctype html><html lang="de"><head><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Quiz</title><style>'
+    "body{font-family:system-ui,sans-serif;font-size:18px;max-width:760px;margin:2rem auto;padding:0 1rem;color:#212529}"
+    "h1{color:#0b5ed7}.frage{background:#f1f5ff;border-radius:12px;padding:1rem 1.25rem;margin:1rem 0}"
+    "label{display:block;margin:.35rem 0}button{font-size:18px;padding:.5rem 1.2rem;border-radius:8px;"
+    "border:0;background:#0b5ed7;color:#fff}</style></head><body>"
+    "<h1>Quiz: Titel des Themas</h1><p>Lies jede Frage genau. Wähle eine Antwort.</p>"
+    '<div class="frage"><strong>Frage 1</strong><label><input type="radio" name="f1"> Antwort A</label>'
+    '<label><input type="radio" name="f1"> Antwort B</label><label><input type="radio" name="f1"> Antwort C</label>'
+    '<label><input type="radio" name="f1"> Antwort D</label></div>'
+    '<div class="frage"><strong>Frage 2</strong><label><input type="radio" name="f2"> Antwort A</label>'
+    '<label><input type="radio" name="f2"> Antwort B</label></div>'
+    "<button>Auswerten</button></body></html>"
+)
+WISSEN_BLOCK = """Hier ist das neue Wissen aus unserem Gespräch:
+
+```htmlshare-wissen
+art: thema
+schluessel: quiz
+titel: Quiz
+wann: Abfragen mit Auswertung am Ende
+---
+- Zehn Fragen, je vier Antworten.
+- Falsch beantwortete Fragen am Ende wiederholen.
+- Auswertung mit Punkten und einem Satz zum Weiterlernen.
+- Nach jeder Frage sofort zeigen, ob sie richtig war.
+```
+
+```htmlshare-wissen
+art: thema
+schluessel: gruppenpuzzle
+titel: Gruppenpuzzle
+wann: Seiten für Arbeit in Stammgruppen und Expertengruppen
+---
+- Je Expertengruppe ein eigener Abschnitt mit Farbe.
+- Am Ende eine Tabelle zum Austausch in der Stammgruppe.
+```
+
+```htmlshare-wissen
+art: thema
+schluessel: zeitstrahl
+titel: Zeitstrahl
+wann: Ereignisse in eine Reihenfolge bringen
+```
+"""
+
+
+def _wissen_bearer(p, token: str, method: str, path: str, body: dict) -> None:
+    """Aufruf mit API-Token statt Sitzung — so schreibt eine verbundene KI."""
+    res = p.evaluate(
+        """async ([token, method, path, body]) => {
+          const r = await fetch(path, {method, credentials: 'omit',
+            headers: {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'},
+            body: JSON.stringify(body)});
+          return {status: r.status, text: (await r.text()).slice(0, 400)};
+        }""",
+        [token, method, path, body],
+    )
+    if res["status"] not in (200, 201):
+        raise RuntimeError(f"{method} {path} mit Token → {res['status']}: {res['text']}")
+
+
+def _wissen_demo(d):
+    """Hausregeln, Themen, Vorlage „quiz“ und ein offener Vorschlag einer KI."""
+    p = d.user("lehrkraft1")
+    p.goto(SHARE + "/wissen")
+    for kind in ("rule", "topic"):
+        for it in api(p, "GET", f"/api/v1/knowledge?kind={kind}&limit=200")["items"]:
+            api(p, "DELETE", f"/api/v1/knowledge/{it['id']}")
+    made = {}
+    for kind, rows in (("rule", WISSEN_REGELN), ("topic", WISSEN_THEMEN)):
+        for key, title, when, body in rows:
+            res = api(p, "POST", "/api/v1/knowledge",
+                      json={"kind": kind, "key": key, "title": title, "use_when": when, "body": body})
+            made[key] = res["entry"]
+    templates = api(p, "GET", "/api/v1/knowledge?kind=template&limit=200")["items"]
+    if not by(templates, "key", "quiz"):
+        api(p, "POST", "/api/v1/knowledge",
+            json={"kind": "template", "key": "quiz", "title": "Quiz-Grundgerüst",
+                  "use_when": "Abfragen mit Auswertung am Ende", "html": WISSEN_VORLAGE})
+    # Vorschlag: Eine KI ändert eine Hausregel — das gilt erst nach „Übernehmen“.
+    tok = api(p, "POST", "/api/v1/api-tokens",
+              json={"name": KI_ASSISTENT, "scopes": ["knowledge:read", "knowledge:write"],
+                    "expires_in_days": 1})
+    try:
+        entry = made["ansprache"]
+        _wissen_bearer(p, tok["token"], "PUT", f"/api/v1/knowledge/{entry['id']}",
+                       {"expected_version": entry["latest_version"], "body": WISSEN_VORSCHLAG})
+    finally:
+        api(p, "POST", f"/api/v1/api-tokens/{tok['id']}/revoke")
+    return p
+
+
+def _wissen_seite(p, path: str, wait: str):
+    p.goto(SHARE + path)
+    p.wait_for_selector(wait, timeout=20000)
+    p.wait_for_timeout(700)
+    return p
+
+
+def mein_wissen_1(d):
+    """Mein Wissen, Reiter „Hausregeln“, mit dem Hinweis auf einen offenen Vorschlag."""
+    p = _wissen_seite(_wissen_demo(d), "/wissen", "[data-hs=knowledge-item]")
+    p.wait_for_selector("[data-hs=knowledge-pending-bar]", state="visible")
+    snap(p, L, "mein-wissen-1.png", "[data-hs=knowledge-new]")
+
+
+def mein_wissen_2(d):
+    """Dialog „Als Vorlage verwenden“ an der Seite „Hauptstädte Europas“ (nicht gespeichert)."""
+    p = dashboard(d.user("lehrkraft1"), "standard", "Erdkunde 7b")
+    tile_menu(p, "Hauptstädte Europas")
+    p.locator(".dropdown-menu.show [data-hs=menu-as-template]").first.click()
+    p.wait_for_selector("#tp-as-key", state="visible")
+    p.fill("#tp-as-key", "abfrage-hauptstaedte")
+    p.fill("#tp-as-title", "Abfrage mit Karte")
+    p.fill("#tp-as-when", "Abfragen zu Orten mit einer Karte")
+    p.wait_for_timeout(300)
+    snap(p, L, "mein-wissen-2.png", "[data-hs=as-template-modal] .modal-content")
+    p.locator("[data-hs=as-template-modal] .btn-close").click()
+
+
+def mein_wissen_3(d):
+    """Vorlagen im Dashboard: Bereich „Vorlagen“ in der linken Leiste."""
+    p = dashboard(d.user("lehrkraft1"), "standard")
+    p.click("[data-hs=templates-entry]")
+    p.wait_for_selector("[data-hs=template-tile]", state="visible", timeout=20000)
+    for _ in range(12):  # Vorschaubild der Vorlage
+        if p.locator("[data-hs=template-tile] img.card-img-top").count():
+            break
+        p.wait_for_timeout(5000)
+        p.reload()
+        p.click("[data-hs=templates-entry]")
+        p.wait_for_selector("[data-hs=template-tile]", state="visible", timeout=20000)
+    p.wait_for_timeout(1200)
+    p.mouse.move(700, 860)
+    snap(p, L, "mein-wissen-3.png", "[data-hs=templates-entry]")
+
+
+def mein_wissen_4(d):
+    """Vorschläge: geänderte Hausregel einer KI mit Vergleich."""
+    _wissen_demo(d)
+    p = _wissen_seite(d.user("lehrkraft1"), "/wissen/vorschlaege", "[data-hs=knowledge-proposal]")
+    snap(p, L, "mein-wissen-4.png", "[data-hs=knowledge-accept]")
+
+
+def mein_wissen_5(d):
+    """Wissensblock einfügen: Vorschau mit „ändert“, „neu“ und einem Fehler (nicht gespeichert)."""
+    p = _wissen_seite(d.user("lehrkraft1"), "/wissen/einfuegen", "[data-hs=knowledge-import-text]")
+    p.fill("[data-hs=knowledge-import-text]", WISSEN_BLOCK)
+    p.click("[data-hs=knowledge-import-preview]")
+    p.wait_for_selector("[data-hs=knowledge-import-rows] tbody tr", state="visible")
+    # Den Anfang der eingefügten Antwort zeigen; die Tabelle samt Rahmen rahmen.
+    p.eval_on_selector("[data-hs=knowledge-import-text]", "(e) => { e.scrollTop = 0; }")
+    p.mouse.move(1400, 880)
+    p.wait_for_timeout(500)
+    snap(p, L, "mein-wissen-5.png", "[data-hs=knowledge-import] .table-responsive")
+
+
+def mein_wissen_6(d):
+    """KI-Prompt mit „Mein Wissen einbeziehen“ und dem Thema „Quiz“."""
+    p = d.user("lehrkraft1")
+    set_mode(p, "standard")
+    _wissen_seite(p, "/hilfe/ki-prompt", "[data-hs=ki-prompt-knowledge]")
+    box = p.locator("#ki-prompt-wissen")
+    if not box.is_checked():
+        box.check()
+        p.wait_for_timeout(800)
+    quiz = p.locator("#ki-prompt-themen label", has_text="Quiz").first
+    if quiz.count():
+        cb = p.locator("#" + quiz.get_attribute("for"))
+        if not cb.is_checked():
+            cb.check()
+            p.wait_for_timeout(800)
+    snap(p, L, "mein-wissen-6.png", "[data-hs=ki-prompt-knowledge]", scroll_to="[data-hs=ki-prompt-knowledge]")
+
+
+def konfiguration_12(d):
+    p = admin_page(d, "/admin/settings", "[data-hs=knowledge-settings]")
+    snap(p, A, "konfiguration-12.png", "[data-hs=knowledge-settings]", scroll_to="[data-hs=knowledge-settings]")
+
+
+def update_info_wissen(d):
+    """Bild der Update-Info 0.45.0: Ausschnitt von Mein Wissen als JPG."""
+    p = _wissen_seite(_wissen_demo(d), "/wissen", "[data-hs=knowledge-item]")
+    p.wait_for_selector("[data-hs=knowledge-pending-bar]", state="visible")
+    p.mouse.move(1400, 880)
+    p.wait_for_timeout(300)
+    box = p.locator("[data-hs=knowledge-page]").bounding_box()
+    target = os.path.join(OUT, "update", "0.45.0-mein-wissen", "wissen.jpg")
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    p.screenshot(path=target, type="jpeg", quality=82,
+                 clip={"x": box["x"], "y": box["y"], "width": box["width"], "height": min(box["height"], 640)})
+    print("ok   update/0.45.0-mein-wissen/wissen.jpg")
+
+
 SHOTS = [
     schnellstart_1, schnellstart_2, hochladen_1, hochladen_2, ordner_und_tags_1,
     freigaben_1, freigaben_2, versionen_1, eingaben_speichern_1, eingaben_speichern_2,
@@ -1752,6 +1977,9 @@ SHOTS = [
     videos_1, videos_2, videos_3, videos_4,
     # Hilfe ohne Anmeldung: schalten sie nur für die Aufnahme ein.
     konfiguration_10, konfiguration_11,
+    # Mein Wissen: Hausregeln und Themen entstehen je Lauf frisch, dazu ein Vorschlag.
+    mein_wissen_1, mein_wissen_2, mein_wissen_3, mein_wissen_4, mein_wissen_5, mein_wissen_6,
+    konfiguration_12, update_info_wissen,
 ]
 
 

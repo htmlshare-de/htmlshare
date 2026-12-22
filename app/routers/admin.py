@@ -94,6 +94,7 @@ from ..services import (
     hosts,
     iserv as iserv_service,
     safe_fetch,
+    knowledge as knowledge_service,
     landing,
     legal,
     links as links_service,
@@ -1506,6 +1507,10 @@ def get_settings_view(
             youtube_max_download_mb=youtube_service.max_download_bytes(db) // (1024 * 1024),
             links_enabled=links_service.is_enabled(db),
             links_max_per_account=links_service.max_per_account(db),
+            knowledge_enabled=knowledge_service.setting_on(db),
+            knowledge_max_entries=knowledge_service.max_entries(db),
+            knowledge_max_kb=knowledge_service.max_body_bytes(db) // 1024,
+            knowledge_max_versions=knowledge_service.max_versions(db),
             privacy_check_enabled=privacy_check.is_enabled(db),
             help_video_public=bool(settings_repo.get_scalar(db, "help_video_public", False)),
             help_public=bool(settings_repo.get_scalar(db, "help_public", False)),
@@ -1894,6 +1899,8 @@ def update_settings(
                     f"Die Zahl der Links je Konto muss zwischen {low} und {high} liegen.",
                     field=field,
                 )
+        if field in knowledge_service.LIMITS:
+            value = knowledge_service.check_setting(field, value)
         if field in BACKUP_LIMITS:
             low, high, label = BACKUP_LIMITS[field]
             if not (low <= int(value) <= high):

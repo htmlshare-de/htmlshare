@@ -104,6 +104,14 @@ Meldet jemand eine Freigabe, speichert die App: die Freigabe, den gewählten Gru
 
 Ist der Feedback-Knopf eingeschaltet, schickt eine Lehrkraft auf eigenen Wunsch Text, Screenshots und eine Sprachnachricht als Mail an die eingetragene Adresse. Mitgeschickt werden Name, E-Mail-Adresse, Rolle, Gruppe, die geöffnete Seite, die Version der App, der Browser und die Bildschirmgröße. Die Instanz speichert davon nichts. Im Audit-Log stehen nur Art und Zahlen, nicht der Inhalt. Das Fenster sagt, dass das Feedback beim Empfänger von einer KI zusammengefasst und ausgewertet wird, und bittet, keine Daten von Schüler:innen auf Screenshots zu zeigen. Nenne in der Datenschutzerklärung der Instanz den Empfänger und den KI-Dienst.
 
+### Mein Wissen
+
+Ist [Mein Wissen](../lehrkraefte/mein-wissen.md) an, speichert die App je Konto Hausregeln, Wissen zu Seitenarten und Vorlagen mit allen Versionen: Schlüssel, Titel, „Wann passt es?“, Text bzw. HTML, Zeitpunkt, Herkunft (Lehrkraft, Name der verbundenen KI, Wissensblock, Sicherung) und den Grund eines offenen Vorschlags. Admins sehen die Einträge anderer Konten nicht. Im Audit-Log stehen nur Art, Schlüssel und Version, nie der Text. Die Einträge gehören zum Konto, reisen mit der Sicherung und werden mit dem Konto gelöscht. Was eine Lehrkraft hier ablegt, liest jede KI, die sie verbindet; das Fenster und die Hilfe bitten, keine Daten über Schüler:innen abzulegen.
+
+Vorlage für die Datenschutzerklärung:
+
+> **Mein Wissen.** Lehrkräfte können auf dieser Instanz Hausregeln, Wissen zu Seitenarten und Vorlagen für ihre Seiten ablegen. Diese Einträge speichern wir auf unserem Server zusammen mit dem Konto, mit Versionen und der Angabe, wer sie geschrieben hat. Verbindet eine Lehrkraft selbst einen KI-Assistenten mit ihrem Konto, liest dieser die Einträge und kann neue vorschlagen; dabei gehen die Einträge an den Anbieter dieses Assistenten. Welcher Anbieter das ist, entscheidet die Lehrkraft. Rechtsgrundlage ist Art. 6 Abs. 1 lit. e DSGVO in Verbindung mit dem Schulrecht des Landes. Die Lehrkraft kann Mein Wissen im Profil abschalten, die Einträge herunterladen und löschen; mit dem Konto werden sie gelöscht. Daten über Schüler:innen gehören nicht in Mein Wissen.
+
 ### Gruppen
 
 Sind [Gruppen](gruppen.md) eingeschaltet, speichert die App zu jedem Konto, zu jeder Einladung und zu jedem neuen Eintrag im Audit-Log die Gruppe. Admins sehen nur die Konten und Einträge ihrer Gruppe; Lehrkräfte sehen im Postkorb nur Namen aus ihrer Gruppe. Superadmins sehen weiterhin alles.
@@ -184,7 +192,7 @@ Sicherungen enthalten personenbezogene Daten und brauchen denselben Schutz wie d
 | Mailserver bzw. Mailanbieter | E-Mail-Adressen der Empfänger:innen und der Inhalt der Mails (Einladung, Reset, Erinnerungen, Wartung) | sobald der Mailversand eingerichtet ist; bei einem externen Anbieter ist ein Vertrag zur Auftragsverarbeitung nötig |
 | IServ der Schule | Anmeldung der Lehrkraft | nur wenn die Anmeldung über IServ eingeschaltet ist |
 | GitHub | Abruf von Dateien aus dem Repository der Lehrkraft | nur wenn eine Lehrkraft die GitHub-Anbindung nutzt |
-| Anbieter eines KI-Assistenten | Inhalte der eigenen Seiten der Lehrkraft; mit „Skills und Aufräum-Werkzeuge“ auch Titel, Ordner und Größe aller ihrer Seiten | nur wenn „MCP-Endpunkt für KI-Assistenten erlauben“ an ist und die Lehrkraft selbst einen Assistenten verbindet |
+| Anbieter eines KI-Assistenten | Inhalte der eigenen Seiten der Lehrkraft; mit „Skills und Aufräum-Werkzeuge“ auch Titel, Ordner und Größe aller ihrer Seiten; mit „Mein Wissen“ auch ihre Hausregeln, Themen und Vorlagen | nur wenn „MCP-Endpunkt für KI-Assistenten erlauben“ an ist und die Lehrkraft selbst einen Assistenten verbindet |
 | Empfänger des Feedbacks (die eingetragene Adresse) | Text, Screenshots, Sprachnachricht, Name, E-Mail-Adresse, Gruppe, Seite, Version und Browser der Lehrkraft | nur wenn der Feedback-Knopf eingeschaltet ist und eine Lehrkraft selbst Feedback schickt; der Entwickler wertet es mit Hilfe eines KI-Dienstes aus |
 | Partner-App | Status der Zuordnung und Grenzen für Uploads; keine Namen, Inhalte oder Daten von Schüler:innen | nur wenn Partner-Apps erlaubt sind und die Zuordnung bestätigt ist |
 | Anbieter, die eine hochgeladene Seite einbindet (Schriften, Videos, Skripte) | IP-Adresse des Geräts, das die Seite öffnet | abhängig von der Seite; der Datenschutz-Check weist die Lehrkraft nach dem Upload darauf hin |

@@ -173,6 +173,16 @@
             <i class="bi bi-bookmarks"></i> Linksammlung
           </button>
           {% endif %}
+          {% if templates_area %}
+          {# Vorlagen aus Mein Wissen (ADR 0015): eigener Bereich, nie in Ordnern. #}
+          <button type="button"
+                  class="list-group-item list-group-item-action"
+                  data-hs="templates-entry" data-tour="knowledge"
+                  :class="(area === 'templates' && !showTrash) ? 'active' : ''"
+                  @click="setArea('templates'); closeSidebar()">
+            <i class="bi bi-file-earmark-richtext"></i> Vorlagen
+          </button>
+          {% endif %}
           <button type="button"
                   class="list-group-item list-group-item-action d-flex align-items-center"
                   :class="showTrash ? 'active' : ''"
@@ -764,6 +774,7 @@
                       <li><hr class="dropdown-divider"></li>
                       {% if show("ui.export_import") %}<li><button class="dropdown-item" @click="downloadPackage({ pages: [p] })" data-hs="menu-export"><i class="bi bi-box-arrow-down"></i> Exportieren</button></li>{% endif %}
                       <li x-show="transfersEnabled"><button class="dropdown-item" @click="openSend({ pages: [p] })"><i class="bi bi-send"></i> An Kolleg:in senden …</button></li>
+                      {% if templates_area %}<li x-show="tpCanCopy(p)"><button class="dropdown-item" @click="tpOpenAs(p)" data-hs="menu-as-template"><i class="bi bi-file-earmark-richtext"></i> Als Vorlage verwenden …</button></li>{% endif %}
                       <li x-show="p.relink_pending > 0"><button class="dropdown-item" @click="openRelink({ page: p })"><i class="bi bi-link"></i> Links reparieren (<span x-text="p.relink_pending"></span>) …</button></li>
                       <li><hr class="dropdown-divider"></li>
                       <li><button class="dropdown-item text-danger" @click="deletePage(p)"><i class="bi bi-trash"></i> In Papierkorb</button></li>
@@ -842,6 +853,7 @@
       </div>
       </div>{# /Bereich Seiten #}
       {% if show("ui.links") %}{% include "_links_area.html" %}{% endif %}
+      {% if templates_area %}{% include "_templates_area.html" %}{% endif %}
     </section>
   </div>
 
@@ -2046,6 +2058,7 @@
   </div>
 
   {% if show("ui.links") %}{% include "_links_modals.html" %}{% endif %}
+  {% if templates_area %}{% include "_templates_modal.html" %}{% endif %}
 </main>
 
 <script>
@@ -2071,10 +2084,12 @@
   window.SHOW_PREVIEWS = {{ show_previews | tojson }};
   window.PREVIEWS_ENABLED = {{ previews_enabled | tojson }};
   window.TOUR = {{ tour_config | tojson }};
+  window.TEMPLATES_AREA = {{ (templates_area or false) | tojson }};
 </script>
 <script src="/static/js/tile-motion.js"></script>
 <script src="/static/js/links.js"></script>
 <script src="/static/js/video_jobs.js"></script>
+<script src="/static/js/templates_area.js"></script>
 <script src="/static/js/dashboard.js"></script>
 {# Rundgang: driver.js (Vendor, scripts/fetch-vendor.sh) + Wrapper #}
 <script src="/static/vendor/driver/driver.js.iife.js"></script>

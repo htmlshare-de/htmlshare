@@ -1,9 +1,23 @@
 ---
 titel: Neuigkeiten
-stand: 2026-12-20
+stand: 2026-12-21
 ---
 
 Hier steht, was sich in der Hilfe und in der App geändert hat. Das Neueste steht oben.
+
+## 21. Dezember 2026
+
+### Lehrkräfte
+
+- **Mein Wissen.** Unter deinem Namen oben → **Mein Wissen** legst du Hausregeln, Wissen zu Seitenarten wie Quiz oder Vokabelabfrage und Vorlagen ab. Jede KI, die du verbindest, liest dort nach und baut deine Seiten so, wie du sie haben willst. Das Wissen bleibt bei dir auf HTMLShare, nicht beim Anbieter der KI ([Mein Wissen](lehrkraefte/mein-wissen.md)).
+- **Vorlagen.** An jeder HTML-Seite machst du mit ⋮ → **Als Vorlage verwenden …** eine Kopie zur Vorlage. Deine Vorlagen stehen im Dashboard links unter **Vorlagen**. Sie haben keine Freigabe; die Seite selbst bleibt, wie sie ist.
+- **Vorschläge bestätigen.** Hausregeln, die eine KI schreibt, und Texte mit Adressen oder Skripten gelten erst, wenn du sie unter **Vorschläge** übernimmst.
+- **KI-Prompt mit deinem Wissen.** Unter **Hilfe → KI-Prompt** kreuzt du **Mein Wissen einbeziehen** an. Neues Wissen aus dem Chat übernimmst du mit **Wissensblock einfügen**.
+- **Neu verbinden.** Hast du einen KI-Assistenten schon früher verbunden, verbinde ihn einmal neu, damit er Mein Wissen lesen darf ([KI](lehrkraefte/ki.md)).
+
+### Administration
+
+- **Neuer Schalter „Mein Wissen erlauben“** unter Admin → **Einstellungen**, Reiter **Funktionen** (nur Superadmin), Vorgabe aus, je Gruppe ein- und ausschaltbar. Dazu Grenzen für Einträge je Konto und Größe je Text. Ergänzt vor dem Einschalten die Datenschutzerklärung; eine Vorlage steht unter [Datenschutz](admin/datenschutz.md) ([Konfiguration](admin/konfiguration.md)).
 
 ## 20. Dezember 2026
 

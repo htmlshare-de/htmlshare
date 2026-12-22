@@ -55,6 +55,7 @@ class ImportSummary(BaseModel):
     # Nur intern (nicht in der Antwort): angelegte Seiten, Herkunft übernommen.
     _created_page_ids: List[int] = PrivateAttr(default_factory=list)
     _origin_recorded: bool = PrivateAttr(default=False)
+    _templates_created: int = PrivateAttr(default=0)
 
 
 class RelinkRequest(BaseModel):

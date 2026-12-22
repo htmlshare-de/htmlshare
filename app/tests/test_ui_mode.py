@@ -122,6 +122,8 @@ def test_ui_catalog_is_consistent():
         "ui.mcp",
         # YouTube-Videos teilen (Migration 0057 ergänzt gespeicherte Listen).
         "ui.youtube",
+        # Mein Wissen (Migration 0058 ergänzt gespeicherte Listen).
+        "ui.knowledge",
     }
 
 
@@ -498,7 +500,7 @@ def test_tour_texts_follow_mode():
     assert "Tags" not in standard["bulk"].text and "Tags" in expert["bulk"].text
     assert "Tags" not in standard["sidebar"].text
     assert "importierst" not in standard["upload-menu"].text
-    assert tour.TOUR_VERSION == 9
+    assert tour.TOUR_VERSION == 10
     assert {s.id for s in tour.STEPS if s.since == 6} == {"ui-mode"}
 
 

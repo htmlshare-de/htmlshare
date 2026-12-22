@@ -3,7 +3,7 @@ titel: Konfiguration
 rolle: admin
 routen: ["/admin/settings", "/admin/system"]
 nur_superadmin: false
-stand: 2026-12-20
+stand: 2026-12-22
 ---
 
 Alle Einstellungen der Instanz stehen auf einer Seite: Admin → **Einstellungen**. Die Seite hat sieben Reiter: **Allgemein**, **Anmeldung und Konten**, **Funktionen**, **Speicher und Grenzen**, **Mail**, **Sicherung und Fristen** sowie **API und KI**. Jede Karte hat ihren eigenen Knopf zum Speichern. Nach dem Speichern erscheint oben kurz „Gespeichert.“
@@ -291,6 +291,22 @@ Gut zu wissen:
 - Vor jedem Auftrag bestätigt die Lehrkraft, dass sie das Video so nutzen darf (eigenes Video, Erlaubnis, freie Lizenz). Das steht im [Audit-Protokoll](audit-log.md) als `youtube.offline_confirmed`.
 - **Rechtlich verantwortlich ist, wer den Schalter einschaltet.** Die Nutzungsbedingungen von YouTube verbieten das Herunterladen ohne Erlaubnis der Rechteinhaber. Ergänzt die Datenschutzerklärung (Vorlage unter [Datenschutz](datenschutz.md)).
 - YouTube verlangt von Servern in Rechenzentren öfter eine Bestätigung. HTMLShare umgeht das nicht; der Auftrag scheitert dann, und die Seite bleibt verlinkt.
+
+### Mein Wissen (Wissensspeicher)
+
+Lehrkräfte legen Hausregeln, Wissen zu Seitenarten und Vorlagen ab, die jede KI liest, die sie mit ihrem Konto verbinden (siehe [Mein Wissen](../lehrkraefte/mein-wissen.md)). Das Wissen bleibt auf eurer Instanz, nicht beim Anbieter der KI.
+
+Die Karte **Mein Wissen (Wissensspeicher)** steht im Reiter **Funktionen**. Ändern kann sie nur ein Superadmin.
+
+- **Mein Wissen erlauben**: Vorgabe aus. Je Gruppe lässt es sich ein- oder ausschalten; eine Gruppe kann es auch einschalten, wenn die Instanz aus ist. Jede Lehrkraft kann es im Profil für sich abschalten. Das Recht **Mein Wissen** lässt sich unter Admin → **Berechtigungen** je Rolle und je Konto entziehen.
+- **Einträge je Konto (höchstens)** (Vorgabe 500) und **Größe eines Textes (KB)** (Vorgabe 32) begrenzen, was ein Konto ablegt. Vorlagen sind Seiten und zählen zum Speicher-Kontingent.
+- **Versionen je Eintrag** (Vorgabe 20) begrenzt die Geschichte; ältere Versionen fallen weg, die gültige und ein offener Vorschlag nie.
+- Hausregeln, die eine KI schreibt, und Texte mit Adressen oder Skripten werden ein **Vorschlag**, den die Lehrkraft bestätigt. Bis dahin liest ihn keine KI.
+- Admins sehen das Wissen anderer Konten nicht. Im [Audit-Protokoll](audit-log.md) stehen Bestätigen, Verwerfen, Zurückholen, Löschen, Einfügen und der Schalter am Konto, immer ohne Text.
+- **Bereits verbundene KI-Assistenten** bekommen die neuen Rechte `knowledge:read` und `knowledge:write` erst, wenn die Lehrkraft sie neu verbindet. Sagt das euren Lehrkräften beim Einschalten.
+- Ergänze vor dem Einschalten die Datenschutzerklärung; eine Vorlage steht unter [Datenschutz](datenschutz.md).
+
+![Karte „Mein Wissen (Wissensspeicher)“ im Reiter „Funktionen“, rot umrahmt, mit dem Schalter „Mein Wissen erlauben“, den Feldern für Einträge je Konto, Größe eines Textes und Versionen je Eintrag und dem Knopf „Speichern“](../bilder/admin/konfiguration-12.png)
 
 ### Datenschutz-Check
 

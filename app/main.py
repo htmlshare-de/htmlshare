@@ -82,6 +82,7 @@ from .routers import (
     feedback as feedback_router,
     folder_shares as folder_shares_router,
     folders as folders_router,
+    knowledge as knowledge_router,
     links as links_router,
     github as github_router,
     help as help_router,
@@ -437,6 +438,10 @@ app.include_router(pages_router.router)
 app.include_router(folders_router.router)
 app.include_router(links_router.folder_router)
 app.include_router(links_router.router)
+# Export vor dem Haupt-Router: sonst fängt GET /{entry_id} die Adresse /export.
+app.include_router(knowledge_router.export_router)
+app.include_router(knowledge_router.router)
+app.include_router(knowledge_router.pages_router)
 app.include_router(imports_router.router)
 app.include_router(exports_router.router)
 app.include_router(transfers_router.router)

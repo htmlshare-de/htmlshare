@@ -186,3 +186,56 @@ def test_page_hint_only_when_mcp_effective(client, db, completed_setup):
     _set(db, "api_tokens_enabled", True)
     _set(db, "mcp_enabled", False)
     assert 'data-hs="ki-prompt-mcp"' not in client.get("/hilfe/ki-prompt").text
+
+
+# --- Mein Wissen (ADR 0015, W6) ------------------------------------------------------
+
+def _knowledge(client, db):
+    from app.services import permissions as perms
+
+    _set(db, "knowledge_enabled", True)
+    perms.invalidate_cache()
+    client.post("/api/v1/knowledge", json={"kind": "rule", "key": "du", "title": "Duzen",
+                                           "body": "Sprich die Klasse mit du an."})
+    client.post("/api/v1/knowledge", json={"kind": "topic", "key": "quiz", "title": "Quiz",
+                                           "use_when": "Abfragen", "body": "Immer 10 Fragen."})
+    client.post("/api/v1/knowledge", json={"kind": "template", "key": "quiz",
+                                           "title": "Quiz-Vorlage",
+                                           "html": "<!doctype html><p>GEHEIM-HTML</p>"})
+
+
+def test_without_knowledge_option_text_is_unchanged(client, completed_setup, db):
+    from app.models import User
+    from sqlalchemy import select
+
+    before = ki_prompt.render(db)
+    _knowledge(client, db)
+    user = db.execute(select(User).where(User.email == completed_setup["email"])).scalar_one()
+    assert ki_prompt.render(db) == before
+    assert ki_prompt.render(db, user, None) == before
+    assert ki_prompt.render(db, user, ki_prompt.KnowledgeOptions(include=False)) == before
+    r = client.get("/hilfe/ki-prompt.txt")
+    assert r.text == before
+
+
+def test_knowledge_option_adds_rules_and_topics(client, completed_setup, db):
+    _knowledge(client, db)
+    text = client.get("/hilfe/ki-prompt.txt", params={"wissen": "1"}).text
+    assert "Sprich die Klasse mit du an." in text and "Immer 10 Fragen." not in text
+    assert "```htmlshare-wissen" in text and "GEHEIM-HTML" not in text
+    assert text.rstrip().endswith("Mein Wunsch für die Seite:")
+    nums = _headings(text)
+    assert nums == list(range(1, len(nums) + 1))
+
+    text = client.get("/hilfe/ki-prompt.txt", params={"wissen": "1", "themen": "quiz,Unsinn!"}).text
+    assert "Immer 10 Fragen." in text and "Mein Wissen zu: Quiz" in text
+
+    page = client.get("/hilfe/ki-prompt").text
+    assert 'data-hs="ki-prompt-knowledge"' in page and 'id="ki-prompt-wissen"' in page
+    assert "Sprich die Klasse mit du an." in page  # vorgewählt
+
+    # Konto schaltet ab: kein Kästchen, kein Wissen im Text.
+    client.post("/api/v1/me/notifications", data={"knowledge_enabled": "false"})
+    page = client.get("/hilfe/ki-prompt").text
+    assert 'data-hs="ki-prompt-knowledge"' not in page
+    assert "Sprich die Klasse" not in client.get("/hilfe/ki-prompt.txt", params={"wissen": "1"}).text

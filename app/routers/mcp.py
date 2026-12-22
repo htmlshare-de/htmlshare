@@ -56,6 +56,7 @@ from ..deps import CurrentUser, _from_bearer
 from ..services import audit
 from ..services import permissions as permissions_service
 from ..services import group_settings
+from ..services import ki_prompt
 from ..services import mcp_skills
 from ..services import mcp_tools
 from ..services import oauth as oauth_service
@@ -104,6 +105,12 @@ INSTRUCTIONS_SKILLS = (
     "Anleitungen (Skills) dieses Servers. Lädt dein Client sie nicht selbst, "
     "rufe vor der Arbeit get_regeln auf. Sortieren und Aufräumen immer erst "
     "vorschlagen und nur nach ausdrücklicher Zustimmung der Lehrkraft ausführen."
+)
+
+INSTRUCTIONS_KNOWLEDGE = (
+    " Hat die Lehrkraft „Mein Wissen“ eingeschaltet, zeigt list_knowledge ihre "
+    "Hausregeln, Themen und Vorlagen: vor dem Bauen lesen. Schreiben mit "
+    "save_knowledge nur nach Rückfrage, nie Daten über Schüler:innen."
 )
 
 # Header-Name → Body-Feld für ``Mcp-Name`` (Streamable HTTP, „Request Metadata“).
@@ -166,6 +173,8 @@ def _capabilities(db: Session, *, modern: bool = False) -> dict:
 
 def _instructions(db: Session, request: Request | None = None) -> str:
     text = INSTRUCTIONS + (INSTRUCTIONS_SKILLS if mcp_tools.skills_on(db) else "")
+    if ki_prompt.knowledge_any(db):
+        text += INSTRUCTIONS_KNOWLEDGE
     if request is not None and _alias_of(request):
         # Verbunden über eine Ersatzadresse (ADR 0012): richtige Adresse nennen.
         text += f" Die richtige Adresse ist {oauth_service.resource_url(db)}."
@@ -443,7 +452,7 @@ def _dispatch_modern(
     if method == "ping":
         return done({})
     if method == "tools/list":
-        return done({"tools": mcp_tools.tool_definitions(db)}, cached=True)
+        return done({"tools": mcp_tools.tool_definitions(db, user)}, cached=True)
     if method == "tools/call":
         outcome = _call_tool(request, db, user, msg_id, params)
         return outcome if isinstance(outcome, Response) else done(outcome)
@@ -527,7 +536,7 @@ def _dispatch_legacy(
     if method == "ping":
         return _rpc_result(msg_id, {})
     if method == "tools/list":
-        return _rpc_result(msg_id, {"tools": mcp_tools.tool_definitions(db)})
+        return _rpc_result(msg_id, {"tools": mcp_tools.tool_definitions(db, user)})
     if method == "tools/call":
         outcome = _call_tool(request, db, user, msg_id, params)
         return outcome if isinstance(outcome, Response) else _rpc_result(msg_id, outcome)
@@ -540,7 +549,7 @@ def _call_tool(
     """``tools/call``: unbekanntes Tool und kaputte Parameter sind Protokollfehler,
     alles Fachliche ist ein Tool-Ergebnis mit ``isError``."""
     name = params.get("name")
-    spec = mcp_tools.find_tool(db, name)
+    spec = mcp_tools.find_tool(db, name, user)
     if spec is None:
         return _rpc_error(INVALID_PARAMS, f"Unknown tool: {name}", msg_id=msg_id)
     args = params.get("arguments", {})

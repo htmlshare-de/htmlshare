@@ -166,6 +166,8 @@ def _origin_pages(db: Session, user_id: int) -> list[Page]:
                 Page.user_id == user_id,
                 Page.deleted_at.is_(None),
                 Page.origin_slugs.is_not(None),
+                # Vorlagen ändern nur über „Mein Wissen“ (ADR 0015).
+                Page.is_template.is_(False),
             ).order_by(Page.id)
         ).scalars().all()
     )
@@ -427,7 +429,7 @@ def resolve_selection(
     ).scalars().all()
     if len(pages) != len(ids):
         raise NotFound("page", "Mindestens eine Seite wurde nicht gefunden.")
-    return list(pages)
+    return [p for p in pages if not p.is_template]
 
 
 @dataclass

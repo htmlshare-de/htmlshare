@@ -64,6 +64,7 @@ from ..exceptions import AppError, Conflict, NotFound
 from ..models import Folder, FolderShare, Page, PageShare, PageTag, Tag, User, UserBackup
 from ..schemas.package import META_DIR, PACKAGE_SUFFIX
 from ..version import APP_VERSION, alembic_revision, git_commit
+from . import knowledge as knowledge_service
 from . import links as links_service
 from . import localtime
 from . import audit, group_lock, group_settings, mail, packages, settings as settings_repo, storage
@@ -143,6 +144,7 @@ PROFILE_FIELDS = (
     "sidebar_collapsed",
     "notify_transfers",
     "notify_expiry",
+    "knowledge_enabled",
     "backup_interval",
     "backup_mode",
 )
@@ -708,6 +710,8 @@ def _account_data(db: Session, user: User, state) -> dict:
         # Linksammlung. Ältere Versionen
         # überlesen den Abschnitt (``AccountData``: unbekannte Felder egal).
         "links": links_service.export_data(db, user.id),
+        # Mein Wissen (ADR 0015): Hausregeln und Themen, gültig und Vorschlag.
+        "knowledge": knowledge_service.export_data(db, user.id),
     }
 
 

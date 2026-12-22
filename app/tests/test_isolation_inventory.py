@@ -73,6 +73,10 @@ ROUTES: dict[str, str] = {
     "GET /freigaben": OWN,
     "GET /profil": OWN,
     "GET /postkorb": OWN,                    # prüfen: Empfängerliste kommt aus /api/v1/users/directory
+    "GET /wissen": OWN,                      # Mein Wissen (ADR 0015), nur eigene Einträge
+    "GET /wissen/vorschlaege": OWN,
+    "GET /wissen/einfuegen": OWN,
+    "GET /wissen/{entry_id}": OWN,
     "GET /ergebnisse/{share_id}": OWN,       # nur die Besitzerin, auch Admins nicht (ADR 0005)
     "GET /admin/bestaetigen": OWN,           # Bestätigung des eigenen zweiten Faktors
 
@@ -96,8 +100,9 @@ ROUTES: dict[str, str] = {
 
     # Hilfe: für alle Gruppen gleich (routers/web.py, routers/help.py)
     "GET /hilfe": GLOBAL,
-    "GET /hilfe/ki-prompt": GLOBAL,
-    "GET /hilfe/ki-prompt.txt": GLOBAL,
+    # Mit „Mein Wissen einbeziehen“ stehen die eigenen Hausregeln darin (ADR 0015).
+    "GET /hilfe/ki-prompt": OWN,
+    "GET /hilfe/ki-prompt.txt": OWN,
     "GET /hilfe/neu": GLOBAL,
     "GET /hilfe/zu": GLOBAL,
     "GET /hilfe/themen": GLOBAL,
@@ -281,6 +286,21 @@ ROUTES: dict[str, str] = {
     "GET /api/v1/links/{lid}/image": OWN,
     "POST /api/v1/links/{lid}/image": OWN,
     "DELETE /api/v1/links/{lid}/image": OWN,
+    # Mein Wissen (routers/knowledge.py, ADR 0015)
+    "GET /api/v1/knowledge": OWN,
+    "POST /api/v1/knowledge": OWN,
+    "GET /api/v1/knowledge/{entry_id}": OWN,
+    "PUT /api/v1/knowledge/{entry_id}": OWN,
+    "DELETE /api/v1/knowledge/{entry_id}": OWN,
+    "GET /api/v1/knowledge/{entry_id}/versions": OWN,
+    "GET /api/v1/knowledge/{entry_id}/versions/{version}": OWN,
+    "POST /api/v1/knowledge/{entry_id}/rollback": OWN,
+    "POST /api/v1/knowledge/import-block": OWN,
+    "GET /api/v1/knowledge/export": OWN,
+    # Kopie einer eigenen Seite als Vorlage; fremde Seiten → 404.
+    "POST /api/v1/pages/{page_id}/as-template": OWN,
+    "POST /api/v1/knowledge/{entry_id}/accept": OWN,
+    "POST /api/v1/knowledge/{entry_id}/reject": OWN,
 
     # Export/Import, Rückmeldung (routers/exports.py, imports.py, feedback.py)
     "POST /api/v1/exports": OWN,
@@ -401,6 +421,9 @@ MODELS: dict[str, tuple[str, str | None, str | None]] = {
     "tags": (OWNER, "user_id", "users"),
     "links": (OWNER, "user_id", "users"),
     "link_folders": (OWNER, "user_id", "users"),
+    # Wissensspeicher (ADR 0015): je Konto, Fassungen hängen am Eintrag.
+    "knowledge_entries": (OWNER, "user_id", "users"),
+    "knowledge_versions": (VIA, "entry_id", "knowledge_entries"),
     "api_tokens": (OWNER, "user_id", "users"),
     "oauth_authorization_codes": (OWNER, "user_id", "users"),
     "partner_links": (OWNER, "user_id", "users"),

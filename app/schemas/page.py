@@ -38,6 +38,8 @@ class PageOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     tags: list[TagOut] = Field(default_factory=list)
+    # Vorlage aus „Mein Wissen“ (ADR 0015): ohne Freigabe, Änderungen nur dort.
+    is_template: bool = False
     # Art der Seite; bei 'scorm' Zahl der Lerneinheiten der aktiven Version.
     kind: Literal["html", "scorm", "video", "youtube"] = "html"
     sco_count: int | None = None

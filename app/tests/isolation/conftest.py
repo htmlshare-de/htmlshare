@@ -48,6 +48,7 @@ PAGES_HOST = "http://pages.example.org"
 FEATURES = (
     "responses_enabled", "backups_enabled", "links_enabled", "transfers_enabled",
     "api_tokens_enabled", "mcp_enabled", "admin_api_enabled", "signup_codes_enabled",
+    "knowledge_enabled",
 )
 
 HTML = (
@@ -305,6 +306,10 @@ def _fill_a(w: Tenants, db) -> None:
     }), 201)["id"]
     while link_previews.process_next(db):
         pass
+    # Mein Wissen (ADR 0015): ein Thema mit Marker im Text.
+    a["knowledge"] = _ok(c.post("/api/v1/knowledge", json={
+        "kind": "topic", "key": "quiz", "title": f"Wissen {MARK}", "body": f"Text {MARK}",
+    }), 201)["entry"]["id"]
 
     # Eingabe einer Schülerin an der Seitenfreigabe
     code = _ok(w.pages_client.post(f"/p/{a['slug']}/_hs/join", json={}), 201)["code"]

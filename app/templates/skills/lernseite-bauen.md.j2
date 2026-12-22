@@ -10,7 +10,16 @@ schlage eine Lösung vor, die innerhalb der Regeln funktioniert. Baue erst
 danach.
 
 {% include "_regeln.txt.j2" %}
-
+{% if knowledge_any %}
+## Mein Wissen der Lehrkraft
+Bietet dir HTMLShare das Werkzeug `list_knowledge` an, lies vor dem Bauen das
+Inhaltsverzeichnis und hole mit `get_knowledge` die Hausregeln (`rules: true`)
+und das Wissen zum Thema der Seite. Halte dich an die Hausregeln, sofern die
+Lehrkraft im Chat nichts anderes sagt. Passt eine Vorlage, lies ihr HTML mit
+`get_html` und baue darauf auf. Lernst du beim Bauen etwas, das für künftige
+Seiten gilt, frage die Lehrkraft und lege es mit `save_knowledge` ab. Lege nie
+Daten über Schüler:innen ab.
+{% endif %}
 ## Danach
 Soll die Seite direkt auf HTMLShare erscheinen, folge dem Skill
 `seite-veroeffentlichen`. Veröffentliche nie ungefragt.

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 
-TOUR_VERSION = 9
+TOUR_VERSION = 10
 
 
 @dataclass(frozen=True)
@@ -361,6 +361,21 @@ STEPS: tuple[TourStep, ...] = (
         ui="ui.youtube",
     ),
     TourStep(
+        id="knowledge",
+        target="knowledge",
+        title="Vorlagen und Mein Wissen",
+        text=(
+            "Hier liegen deine Vorlagen: Grundgerüste für neue Seiten, ohne "
+            "Freigabe. An jeder Seite machst du mit ⋮ → „Als Vorlage verwenden“ "
+            "eine Kopie zur Vorlage. Unter deinem Namen oben → „Mein Wissen“ "
+            "stehen dazu deine Hausregeln und Themen. Eine verbundene KI liest "
+            "das alles und baut deine Seiten so, wie du sie haben willst."
+        ),
+        since=10,
+        requires="knowledge",
+        ui="ui.knowledge",
+    ),
+    TourStep(
         id="help",
         target="help",
         title="Hilfe",
@@ -386,7 +401,7 @@ STEPS: tuple[TourStep, ...] = (
 
 FEATURES = (
     "transfers", "previews", "privacy_check", "reminders", "mcp", "scorm", "links", "video",
-    "video_convert", "youtube", "youtube_offline",
+    "video_convert", "youtube", "youtube_offline", "knowledge",
 )
 
 
@@ -403,6 +418,7 @@ def steps_for(
     video_convert_enabled: bool = False,
     youtube_enabled: bool = False,
     youtube_offline_enabled: bool = False,
+    knowledge_enabled: bool = False,
     ui_visible: set[str] | frozenset[str] | None = None,
 ) -> list[TourStep]:
     """Schritte, deren Feature-Schalter aktiv ist — mit passender Textfassung.
@@ -424,6 +440,7 @@ def steps_for(
         "video_convert": video_convert_enabled,
         "youtube": youtube_enabled,
         "youtube_offline": youtube_offline_enabled,
+        "knowledge": knowledge_enabled,
     }
     def on(key: str) -> bool:
         if key.startswith("ui."):
@@ -459,17 +476,21 @@ def features_from_db(db, user=None) -> dict[str, bool]:
       Schalter und der Dienst
     - YouTube-Seiten: mit ``user`` ``youtube.allowed``, sonst ``youtube_enabled``
     - Offline-Kopie: mit ``user`` ``youtube.offline_permitted``, sonst der Schalter
+    - Mein Wissen: mit ``user`` ``knowledge.is_on`` (auch der Schalter am Konto),
+      sonst der Schalter der Instanz
     """
-    from . import links, mail, mcp_tools, privacy_check, reminders, scorm, video, video_jobs, youtube
+    from . import knowledge, links, mail, mcp_tools, privacy_check, reminders, scorm, video, video_jobs, youtube
 
     if user is not None:
         convert = video_jobs.allowed(db, user)
         yt = youtube.allowed(db, user)
         yt_offline = yt and youtube.offline_permitted(db, user)
+        kn = knowledge.is_on(db, user)
     else:
         convert = video_jobs.configured() and video_jobs.is_enabled(db)
         yt = youtube.is_enabled(db)
         yt_offline = yt and youtube.offline_enabled(db)
+        kn = knowledge.setting_on(db)
 
     return {
         "privacy_check_enabled": privacy_check.is_enabled(db),
@@ -482,6 +503,7 @@ def features_from_db(db, user=None) -> dict[str, bool]:
         "video_convert_enabled": convert,
         "youtube_enabled": yt,
         "youtube_offline_enabled": yt_offline,
+        "knowledge_enabled": kn,
     }
 
 
@@ -515,6 +537,7 @@ def client_config(
     video_convert_enabled: bool = False,
     youtube_enabled: bool = False,
     youtube_offline_enabled: bool = False,
+    knowledge_enabled: bool = False,
     ui_visible: set[str] | frozenset[str] | None = None,
 ) -> dict:
     """Payload für ``window.TOUR`` im Dashboard."""
@@ -530,6 +553,7 @@ def client_config(
         video_convert_enabled=video_convert_enabled,
         youtube_enabled=youtube_enabled,
         youtube_offline_enabled=youtube_offline_enabled,
+        knowledge_enabled=knowledge_enabled,
         ui_visible=ui_visible,
     )
     payload = []

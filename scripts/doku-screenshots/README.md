@@ -76,6 +76,14 @@ cp -r out/bilder/. docs/hilfe/bilder/
   erfundenen Video `demo-video.mp4` und der Seite „Der Wasserkreislauf“ an. Das
   Video ist eine mit ffmpeg erzeugte Texttafel, als **VP9 im MP4-Behälter**:
   Das Chromium des Aufnahme-Containers spielt kein H.264 ab.
+- Die Bilder zu Mein Wissen (`mein-wissen-1` bis `-6`, `konfiguration-12`)
+  legen die Hausregeln und Themen von Lena Berger bei jedem Lauf frisch an und
+  einmal die Vorlage `quiz`. Den offenen Vorschlag schreibt ein kurzlebiges
+  API-Token „KI-Assistent (Beispiel)“, das gleich danach widerrufen wird. Der
+  Dialog „Als Vorlage verwenden“ und die Vorschau der Wissensblöcke werden
+  nicht gespeichert. `update-info-wissen` legt das Bild der Update-Info unter
+  `out/update/0.45.0-mein-wissen/wissen.jpg` ab; es gehört nach
+  `app/templates/mail/updates/0.45.0-mein-wissen/`.
 - Belegt eine andere Sitzung den Demo-Stack, einen zweiten daneben stellen:
   eigener Ordner, eigenes `COMPOSE_PROJECT_NAME`, eigener `APP_PORT`, und beim
   Aufnehmen `-e DOKU_PORT=<port>` sowie das Renderer-Image des zweiten Stacks.

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Mein Wissen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container-fluid py-3" style="max-width: 1100px;" data-hs="knowledge-page"
+      x-data="wissen()" x-init="init()">
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+    <h1 class="h3 mb-0 me-auto"><i class="bi bi-journal-bookmark"></i> Mein Wissen</h1>
+    {% if knowledge_account_on %}
+    <a href="/wissen/einfuegen" class="btn btn-outline-primary btn-sm" data-hs="knowledge-import-link">
+      <i class="bi bi-box-arrow-in-down"></i> Wissensblock einfügen
+    </a>
+    {% endif %}
+    <a href="/api/v1/knowledge/export" class="btn btn-outline-secondary btn-sm" data-hs="knowledge-export">
+      <i class="bi bi-file-earmark-zip"></i> Als Markdown herunterladen
+    </a>
+    <a href="/dashboard" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Zurück zum Dashboard
+    </a>
+  </div>
+  <p class="text-muted small">
+    Hausregeln gelten für jede Seite, Themen nur für eine Seitenart wie Quiz oder Vokabelabfrage.
+    Jede KI, die du mit deinem Konto verbindest, liest hier nach, wie du deine Seiten haben willst,
+    und kann Ergänzungen vorschlagen. Hausregeln einer KI gelten erst, wenn du sie bestätigst.
+  </p>
+  <div class="alert alert-warning small py-2" data-hs="knowledge-no-students">
+    <i class="bi bi-shield-exclamation"></i>
+    Keine Daten über Schüler:innen ablegen: keine Namen, keine Noten, keine Klassen mit Personenbezug.
+  </div>
+
+  {% if not knowledge_account_on %}
+  <div class="alert alert-secondary" data-hs="knowledge-account-off">
+    <i class="bi bi-slash-circle"></i>
+    Du hast Mein Wissen ausgeschaltet. Im <a href="/profil#mein-wissen">Profil</a> lässt es sich wieder
+    einschalten; deine Einträge sind noch da.
+  </div>
+  {% else %}
+
+  <div class="alert alert-warning d-flex align-items-center gap-2" x-show="pendingCount > 0" x-cloak
+       data-hs="knowledge-pending-bar">
+    <i class="bi bi-hourglass-split"></i>
+    <span class="me-auto" x-text="pendingCount === 1 ? '1 Vorschlag wartet auf dich.' : pendingCount + ' Vorschläge warten auf dich.'"></span>
+    <a href="/wissen/vorschlaege" class="btn btn-sm btn-warning">Ansehen</a>
+  </div>
+
+  <div class="alert alert-danger" x-show="error" x-cloak x-text="error"></div>
+
+  <ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+      <button class="nav-link" :class="tab === 'rule' ? 'active' : ''" @click="setTab('rule')">
+        <i class="bi bi-list-check"></i> Hausregeln
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" :class="tab === 'topic' ? 'active' : ''" @click="setTab('topic')">
+        <i class="bi bi-bookmarks"></i> Themen
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" :class="tab === 'template' ? 'active' : ''" @click="setTab('template')"
+              data-hs="knowledge-tab-templates">
+        <i class="bi bi-file-earmark-richtext"></i> Vorlagen
+      </button>
+    </li>
+  </ul>
+
+  <p class="small text-muted" x-show="tab === 'template'" x-cloak data-hs="knowledge-templates-hint">
+    Vorlagen sind Grundgerüste für neue Seiten, ohne Freigabe. Neue Vorlagen entstehen im Dashboard über
+    „Als Vorlage verwenden“ an einer Seite oder durch eine verbundene KI.
+    <a href="/dashboard?bereich=vorlagen">Zu den Vorlagen im Dashboard</a>
+  </p>
+
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <span class="small text-muted">
+      {{ knowledge_count }} von höchstens {{ knowledge_limits.entries }} Einträgen,
+      je Text bis {{ knowledge_limits.kb }} KB
+    </span>
+    <button class="btn btn-primary btn-sm" @click="openNew()" data-hs="knowledge-new" x-show="tab !== 'template'">
+      <i class="bi bi-plus-lg"></i> <span x-text="tab === 'rule' ? 'Neue Hausregel' : 'Neues Thema'"></span>
+    </button>
+  </div>
+
+  <div class="card mb-3" x-show="form.open" x-cloak data-hs="knowledge-form">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small" for="kn-key">Schlüssel</label>
+          <input class="form-control" id="kn-key" x-model="form.key" maxlength="60"
+                 placeholder="z. B. quiz oder vokabel-abfrage">
+          <div class="form-text">Kleinbuchstaben, Ziffern, Bindestriche. Gleicher Schlüssel bündelt Thema und Vorlage.</div>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small" for="kn-title">Titel</label>
+          <input class="form-control" id="kn-title" x-model="form.title" maxlength="120">
+        </div>
+        <div class="col-12">
+          <label class="form-label small" for="kn-when">Wann passt es?</label>
+          <input class="form-control" id="kn-when" x-model="form.use_when" maxlength="300"
+                 placeholder="z. B. bei Wissensabfragen mit Auswahlantworten">
+        </div>
+        <div class="col-12">
+          <label class="form-label small" for="kn-body">Text (Markdown)</label>
+          <textarea class="form-control font-monospace" id="kn-body" rows="10" x-model="form.body"></textarea>
+        </div>
+      </div>
+      <div class="alert alert-danger small mt-2 mb-0" x-show="form.error" x-text="form.error"></div>
+      <div class="mt-3 d-flex gap-2">
+        <button class="btn btn-primary" @click="save()" :disabled="busy">Speichern</button>
+        <button class="btn btn-outline-secondary" @click="form.open = false">Abbrechen</button>
+      </div>
+    </div>
+  </div>
+
+  <div x-show="loading" class="text-muted small">Lade …</div>
+  <div x-show="!loading && items.length === 0" x-cloak class="text-muted" data-hs="knowledge-empty">
+    <span x-text="{ rule: 'Noch keine Hausregeln.', topic: 'Noch keine Themen.', template: 'Noch keine Vorlagen.' }[tab]"></span>
+  </div>
+  <div class="list-group" x-show="items.length > 0" x-cloak>
+    <template x-for="it in items" :key="it.id">
+      <a class="list-group-item list-group-item-action" :href="'/wissen/' + it.id" data-hs="knowledge-item">
+        <div class="d-flex align-items-center gap-2">
+          <strong x-text="(it.active || it.pending || {}).title"></strong>
+          <code class="small" x-text="it.key"></code>
+          <span class="badge text-bg-warning" x-show="it.pending_version" title="Offener Vorschlag">Vorschlag offen</span>
+          <span class="ms-auto small text-muted" x-show="it.active"
+                x-text="'Version ' + it.active_version + ' · ' + (it.active || {}).origin_label"></span>
+        </div>
+        <div class="small text-muted" x-text="(it.active || it.pending || {}).use_when"></div>
+      </a>
+    </template>
+  </div>
+  <nav class="mt-2" x-show="total > items.length" x-cloak>
+    <button class="btn btn-outline-secondary btn-sm" @click="more()">Weitere laden</button>
+  </nav>
+  {% endif %}
+</main>
+
+<script src="/static/js/wissen.js"></script>
+{% endblock %}

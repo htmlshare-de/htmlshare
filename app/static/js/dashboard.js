@@ -28,6 +28,8 @@ function dashboard() {
     ...hsLinks(),
     // Video-Umwandlung (static/js/video_jobs.js): Upload, Dialog, Streifen `vj…`.
     ...hsVideoJobs(),
+    // Vorlagen aus Mein Wissen (static/js/templates_area.js): Bereich und Dialog `tp…`.
+    ...hsTemplates(),
     // --- Listen-State ---
     loading: true,
     uploading: false,
@@ -402,6 +404,8 @@ function dashboard() {
         label = 'Papierkorb';
       } else if (this.area === 'links') {
         return this.lkFolderId === null ? 'Linksammlung' : this.lkFolderName(this.lkFolderId);
+      } else if (this.area === 'templates') {
+        return 'Vorlagen';
       } else if (this.filter.folder_id !== null) {
         const f = this.folders.find(x => x.id === this.filter.folder_id);
         if (f) label = f.name;

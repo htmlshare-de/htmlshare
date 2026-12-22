@@ -68,13 +68,21 @@ REVOKE_PATH = "/oauth/revoke"
 MCP_SCOPES: tuple[str, ...] = ("pages:read", "pages:write", "pages:upload")
 # Für die Werkzeuge zum Sortieren (ADR 0011) — nur mit ``mcp_skills_enabled``.
 MCP_FOLDER_SCOPES: tuple[str, ...] = ("folders:read", "folders:write")
+# Mein Wissen (ADR 0015) — wenn der Schalter auf der Instanz oder in
+# irgendeiner Gruppe an ist; ob er für das Konto gilt, prüfen die Werkzeuge.
+MCP_KNOWLEDGE_SCOPES: tuple[str, ...] = ("knowledge:read", "knowledge:write")
 
 
 def mcp_scopes(db: Session) -> tuple[str, ...]:
     """Scopes, die OAuth anbietet. Admin-Scopes sind nie dabei."""
+    from . import knowledge as knowledge_service
+
+    scopes = MCP_SCOPES
     if mcp_tools.skills_on(db):
-        return MCP_SCOPES + MCP_FOLDER_SCOPES
-    return MCP_SCOPES
+        scopes += MCP_FOLDER_SCOPES
+    if group_settings.scoped_or_any(db, knowledge_service.setting_on):
+        scopes += MCP_KNOWLEDGE_SCOPES
+    return scopes
 
 ACCESS_TOKEN_TTL = timedelta(hours=1)
 REFRESH_TOKEN_TTL = timedelta(days=30)

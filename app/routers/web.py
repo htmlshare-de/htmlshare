@@ -24,7 +24,7 @@ from ..deps import (
     require_admin_role,
     require_permission,
 )
-from ..exceptions import NotFound
+from ..exceptions import AppError, NotFound
 from ..models import Group, User
 from .. import doctor as doctor_svc
 from ..services import admin_nav as admin_nav_svc
@@ -39,6 +39,7 @@ from ..services import help as help_svc
 from ..services import iserv as iserv_svc
 from ..services import landing as landing_svc
 from ..services import ki_prompt as ki_prompt_svc
+from ..services import knowledge as knowledge_svc
 from .. import version as version_info
 from ..services import localtime
 from ..services import user_purge as user_purge_svc
@@ -246,6 +247,15 @@ def _ui_flags(db: Session, user: User, ctx: dict, visible: set[str]) -> dict:
         # YouTube-Seiten (services/youtube.py): Knopf „YouTube“ und Dialog.
         "youtube_create": "ui.youtube" in visible and youtube_svc.allowed(db, user),
     }
+    # Mein Wissen (ADR 0015): Eintrag im Menü des Kontos, Zähler bei Vorschlägen.
+    flags["nav_knowledge"] = "ui.knowledge" in visible
+    flags["knowledge_pending"] = (
+        knowledge_svc.pending_count(db, user.id)
+        if flags["nav_knowledge"] and user.knowledge_enabled else 0
+    )
+    # Bereich „Vorlagen“ im Dashboard und „Als Vorlage verwenden“: nur, wenn
+    # Mein Wissen für dieses Konto an ist (sonst lehnt die API ab).
+    flags["templates_area"] = bool(flags["nav_knowledge"] and user.knowledge_enabled)
     # Offline-Kopie (ADR 0014): Menüpunkte an YouTube-Kacheln und im Dialog.
     flags["youtube_offline"] = flags["youtube_create"] and youtube_svc.offline_permitted(db, user)
     if ctx["transfers_enabled"] and not flags["transfers_send"]:
@@ -280,6 +290,7 @@ _UI_HINT_NAMES = (
     ("ui.ki_prompt", "KI-Prompt"),
     ("ui.previews", "Vorschaubilder"),
     ("ui.links", "Linksammlung"),
+    ("ui.knowledge", "Mein Wissen"),
 )
 
 
@@ -627,23 +638,54 @@ def hilfe(
     )
 
 
+def _prompt_options(
+    db: Session, user: User, wissen: str | None, themen: str | None, *, default: bool
+) -> ki_prompt_svc.KnowledgeOptions | None:
+    """``?wissen=1&themen=quiz,vokabeln`` → Optionen; nur wenn Mein Wissen gilt."""
+    if not knowledge_svc.is_on(db, user):
+        return None
+    include = default if wissen is None else wissen in ("1", "true", "ja")
+    keys: list[str] = []
+    for raw in (themen or "").split(",")[:20]:
+        try:
+            keys.append(knowledge_svc.clean_key(raw.strip()))
+        except AppError:
+            continue
+    return ki_prompt_svc.KnowledgeOptions(include=include, topics=keys)
+
+
 @router.get("/hilfe/ki-prompt", response_class=HTMLResponse)
 def hilfe_ki_prompt(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+    wissen: str | None = None,
+    themen: str | None = None,
 ):
-    """Kontextprompt zum Kopieren — Seiten von einer KI bauen lassen."""
+    """Kontextprompt zum Kopieren — Seiten von einer KI bauen lassen.
+
+    Gilt Mein Wissen für das Konto, ist „Mein Wissen einbeziehen“ vorgewählt
+    (Hausregeln); Themen wählt die Lehrkraft dazu (ADR 0015, W6).
+    """
     if user is None:
         return RedirectResponse(url="/", status_code=303)
     if not permissions_svc.has(db, user.user, "feature.ki_prompt"):
         return RedirectResponse(url="/hilfe", status_code=303)
+    options = _prompt_options(db, user.user, wissen, themen, default=True)
+    topics = []
+    if options is not None:
+        items, _ = knowledge_svc.list_items(db, user.id, kind="topic", limit=knowledge_svc.MAX_LIST)
+        topics = [{"key": it.entry.key, "title": it.active.title} for it in items]
     return templates.TemplateResponse(
         "hilfe_ki_prompt.html",
         {
             **_ctx(request, db, user.user),
             "user": user.user,
-            "prompt_text": ki_prompt_svc.render(db),
+            "prompt_text": ki_prompt_svc.render(db, user.user, options),
+            "knowledge_on": options is not None,
+            "knowledge_include": bool(options and options.include),
+            "knowledge_topics": topics,
+            "knowledge_chosen": list(options.topics) if options else [],
             "prompt_version": ki_prompt_svc.PROMPT_VERSION,
             "responses_enabled": responses_svc.is_enabled(db),
             "mcp_enabled": mcp_svc.is_enabled(db),
@@ -655,13 +697,17 @@ def hilfe_ki_prompt(
 def hilfe_ki_prompt_txt(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+    wissen: str | None = None,
+    themen: str | None = None,
 ):
+    """Derselbe Text als Datei. Ohne ``wissen=1`` der allgemeine Text."""
     if user is None:
         return RedirectResponse(url="/", status_code=303)
     if not permissions_svc.has(db, user.user, "feature.ki_prompt"):
         return RedirectResponse(url="/hilfe", status_code=303)
+    options = _prompt_options(db, user.user, wissen, themen, default=False)
     return PlainTextResponse(
-        ki_prompt_svc.render(db),
+        ki_prompt_svc.render(db, user.user, options),
         headers={
             "Content-Disposition": f'attachment; filename="{ki_prompt_svc.FILENAME}"'
         },
@@ -680,6 +726,173 @@ def postkorb(
     return templates.TemplateResponse(
         "postkorb.html", {**_ctx(request, db, user.user), "user": user.user}
     )
+
+
+# --- Mein Wissen (ADR 0015) ---------------------------------------------------
+#
+# Die Seiten lesen und schreiben über ``/api/v1/knowledge``; hier entsteht nur,
+# was serverseitig besser geht: Markdown ohne rohes HTML und der Textvergleich
+# der Vorschläge.
+
+def _knowledge_md():
+    from markdown_it import MarkdownIt
+
+    return MarkdownIt("commonmark", {"html": False}).enable("table")
+
+
+def _knowledge_ctx(request: Request, db: Session, user: User) -> dict | None:
+    """``None``: Menüpunkt nicht sichtbar (Instanz, Gruppe, Recht oder Modus)."""
+    ctx = _ctx(request, db, user)
+    if not ctx.get("nav_knowledge"):
+        return None
+    ctx["user"] = user
+    ctx["knowledge_account_on"] = bool(user.knowledge_enabled)
+    ctx["knowledge_limits"] = {
+        "entries": knowledge_svc.max_entries(db),
+        "kb": knowledge_svc.max_body_bytes(db) // 1024,
+    }
+    # Zeitpunkte stehen in UTC in der Datenbank; angezeigt wird Ortszeit.
+    ctx["local_dt"] = localtime.to_local
+    return ctx
+
+
+@router.get("/wissen", response_class=HTMLResponse)
+def wissen(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+):
+    """„Mein Wissen“: Hausregeln, Themen (und ab Etappe 2 Vorlagen)."""
+    if user is None:
+        return RedirectResponse(url="/", status_code=303)
+    ctx = _knowledge_ctx(request, db, user.user)
+    if ctx is None:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    ctx["knowledge_count"] = knowledge_svc.count_entries(db, user.id)
+    return templates.TemplateResponse("wissen/index.html", ctx)
+
+
+def _diff_lines(old: str, new: str) -> list[tuple[str, str]]:
+    """Zeilenvergleich als ``(art, zeile)`` mit art ``same``/``add``/``del``."""
+    import difflib
+
+    out: list[tuple[str, str]] = []
+    for line in difflib.ndiff(old.splitlines(), new.splitlines()):
+        tag, text = line[:2], line[2:]
+        if tag == "  ":
+            out.append(("same", text))
+        elif tag == "+ ":
+            out.append(("add", text))
+        elif tag == "- ":
+            out.append(("del", text))
+    return out
+
+
+@router.get("/wissen/einfuegen", response_class=HTMLResponse)
+def wissen_einfuegen(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+):
+    """Wissensblöcke aus einem KI-Chat einfügen: Vorschau, dann Speichern."""
+    if user is None:
+        return RedirectResponse(url="/", status_code=303)
+    ctx = _knowledge_ctx(request, db, user.user)
+    if ctx is None:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    if not user.user.knowledge_enabled:
+        return RedirectResponse(url="/wissen", status_code=303)
+    ctx["block_max"] = knowledge_svc.BLOCK_MAX
+    return templates.TemplateResponse("wissen/einfuegen.html", ctx)
+
+
+@router.get("/wissen/vorschlaege", response_class=HTMLResponse)
+def wissen_vorschlaege(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+):
+    """Offene Vorschläge: gültige und neue Fassung im Vergleich, Grund in Klartext."""
+    if user is None:
+        return RedirectResponse(url="/", status_code=303)
+    ctx = _knowledge_ctx(request, db, user.user)
+    if ctx is None:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    proposals = []
+    if user.user.knowledge_enabled:
+        items, _ = knowledge_svc.list_items(
+            db, user.id, only_active=False, limit=knowledge_svc.MAX_LIST
+        )
+        for it in items:
+            if it.pending is None:
+                continue
+            old = it.active
+            old_text, new_text = (old.body or "") if old else "", it.pending.body or ""
+            if it.entry.kind == "template":
+                # Bei Vorlagen zählt das HTML: Dort stehen Adressen und Netzaufrufe.
+                page = knowledge_svc.template_page(db, it.entry)
+                old_text = knowledge_svc.page_version_html(page, old.page_version) if old else ""
+                new_text = knowledge_svc.page_version_html(page, it.pending.page_version)
+            proposals.append({
+                "entry": it.entry,
+                "active": old,
+                "pending": it.pending,
+                "reason": knowledge_svc.FLAG_TEXT.get(it.pending.flag or "", ""),
+                "diff": _diff_lines(
+                    f"{old.title}\n{old.use_when}\n\n{old_text}" if old else "",
+                    f"{it.pending.title}\n{it.pending.use_when}\n\n{new_text}",
+                ),
+            })
+    ctx["proposals"] = proposals
+    return templates.TemplateResponse("wissen/vorschlaege.html", ctx)
+
+
+@router.get("/wissen/{entry_id}", response_class=HTMLResponse)
+def wissen_eintrag(
+    entry_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+):
+    """Ein Eintrag: gültige Fassung gerendert, Bearbeiten, Versionen.
+
+    Erst der Eintrag, dann der Kontext: Eine fremde ID endet mit 404, bevor
+    ``_ctx`` irgendetwas anlegt.
+    """
+    if user is None:
+        return RedirectResponse(url="/", status_code=303)
+    entry = knowledge_svc.get_entry(db, user.id, entry_id)
+    ctx = _knowledge_ctx(request, db, user.user)
+    if ctx is None:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    if not user.user.knowledge_enabled:
+        return RedirectResponse(url="/wissen", status_code=303)
+    item = knowledge_svc.item(db, entry)
+    shown = item.active or item.pending
+    md = _knowledge_md()
+    template_html = None
+    if entry.kind == "template":
+        page = knowledge_svc.template_page(db, entry)
+        template_html = {
+            "page_id": page.id,
+            "pending": (
+                knowledge_svc.page_version_html(page, item.pending.page_version)
+                if item.pending else None
+            ),
+        }
+    ctx.update({
+        "entry": entry,
+        "active": item.active,
+        "pending": item.pending,
+        "latest_version": knowledge_svc.latest_version(db, entry),
+        "shown": shown,
+        "body_html": md.render(shown.body or "") if shown and entry.kind != "template" else "",
+        "template_html": template_html,
+        "versions": knowledge_svc.versions(db, entry),
+        "was_valid": knowledge_svc.was_valid,
+        "flag_text": knowledge_svc.FLAG_TEXT,
+    })
+    return templates.TemplateResponse("wissen/eintrag.html", ctx)
 
 
 @router.get("/freigaben", response_class=HTMLResponse)

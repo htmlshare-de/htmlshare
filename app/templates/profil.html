@@ -429,6 +429,27 @@
   </div>
   {% endif %}
 
+  {% if nav_knowledge %}
+  <!-- Mein Wissen (ADR 0015): Schalter des Kontos -->
+  <div class="card mb-3" id="mein-wissen" data-hs="knowledge-card">
+    <div class="card-body">
+      <h2 class="h5">Mein Wissen für KI-Assistenten</h2>
+      <p class="small text-muted">
+        In <a href="/wissen">Mein Wissen</a> legst du Hausregeln, Wissen zu Seitenarten und Vorlagen ab.
+        Jede KI, die du mit deinem Konto verbindest, kann es lesen und Vorschläge machen. Ausgeschaltet
+        liest und schreibt keine KI darin; deine Einträge bleiben gespeichert.
+      </p>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="knowledge-enabled"
+               {% if user.knowledge_enabled %}checked{% endif %}
+               @change="setNotify('knowledge_enabled', $event.target.checked)">
+        <label class="form-check-label" for="knowledge-enabled">Mein Wissen verwenden</label>
+      </div>
+      <div class="small text-success mt-1" x-show="notifySaved" x-cloak>Gespeichert.</div>
+    </div>
+  </div>
+  {% endif %}
+
   {% if backups_enabled %}
   <!-- Sicherung je Konto (Etappe 2: Export) -->
   <div class="card mb-3" id="sicherung" data-hs="backup-card"
@@ -665,6 +686,10 @@
                 <span x-text="preview.bookmark_count"></span>&nbsp;Link<span x-show="preview.bookmark_count !== 1">s</span>
                 für die Linksammlung (Vorschaubilder entstehen neu)
               </li>
+              <li x-show="preview.knowledge_count" data-hs="backup-import-knowledge">
+                <span x-text="preview.knowledge_count"></span>&nbsp;Eintr<span x-text="preview.knowledge_count === 1 ? 'ag' : 'äge'"></span>
+                für Mein Wissen (vorhandene Schlüssel bleiben, wie sie sind)
+              </li>
               <li x-show="preview.versions" data-hs="backup-import-versions">
                 Ältere Versionen: <span x-text="preview.versions && preview.versions.count"></span>
                 in <span x-text="preview.versions && preview.versions.pages"></span>&nbsp;Seite(n)
@@ -772,6 +797,8 @@
                 <span x-text="result.slug_changes"></span> Freigabe(n) haben eine neue Adresse.</span>
               <span x-show="result.bookmarks_created" data-hs="backup-import-result-bookmarks">
                 Linksammlung: <span x-text="result.bookmarks_created"></span>&nbsp;Link(s).</span>
+              <span x-show="result.knowledge_created" data-hs="backup-import-result-knowledge">
+                Mein Wissen: <span x-text="result.knowledge_created"></span>&nbsp;Eintrag/Einträge.</span>
             </div>
             <!-- Links reparieren nach dem Einspielen: nur per Knopf -->
             <div class="alert alert-warning small py-2" data-hs="backup-import-relink"

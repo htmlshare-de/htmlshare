@@ -46,6 +46,7 @@ from ..schemas.tag import PageTagsIn, TagOut
 from ..services import audit, previews, privacy_check, relink, shares as shares_service, storage, usage
 from ..services import permissions as permissions_service
 from ..services import packages as packages_service
+from ..services import knowledge as knowledge_service
 from ..services import pages as pages_service
 from ..services import scorm as scorm_service
 from ..services import video as video_service
@@ -227,6 +228,9 @@ def list_pages(
         None, description="Nur Seiten dieser Art"
     ),
     deleted: bool = Query(False, description="True = Papierkorb-Ansicht"),
+    templates: Literal["exclude", "include", "only"] = Query(
+        "exclude", description="Vorlagen aus Mein Wissen: ausblenden (Vorgabe), mitzeigen, nur sie"
+    ),
     order_by: Optional[SortKey] = Query(None),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
@@ -236,6 +240,11 @@ def list_pages(
         clauses = [Page.user_id == user.id, Page.deleted_at.is_not(None)]
     else:
         clauses = [Page.user_id == user.id, Page.deleted_at.is_(None)]
+    # Im Papierkorb erscheinen Vorlagen mit, damit sie sich zurückholen lassen.
+    if templates == "exclude" and not deleted:
+        clauses.append(Page.is_template.is_(False))
+    elif templates == "only":
+        clauses.append(Page.is_template.is_(True))
     if folder_id is not None:
         clauses.append(Page.folder_id == folder_id)
     if kind is not None:
@@ -503,6 +512,7 @@ def update_page(
     ``PUT /api/v1/page-shares/{share_id}``.
     """
     page = _load_page(db, user, page_id)
+    knowledge_service.ensure_not_template(page)
     changes: dict = {}
     fields = payload.model_fields_set
 
@@ -545,7 +555,10 @@ def delete_page(
     db: Annotated[Session, Depends(get_db)],
     purge: bool = Query(False, description="True = sofort endgültig statt Soft-Delete"),
 ):
-    """Soft-Delete (Default) oder Purge (`?purge=true`)."""
+    """Soft-Delete (Default) oder Purge (`?purge=true`). Eine Vorlage aus Mein
+    Wissen löscht nur die Lehrkraft im Browser (W3)."""
+    if user.auth_method != "session":
+        knowledge_service.ensure_not_template(_load_page_any_state(db, user, page_id))
     if purge:
         page = _load_page_any_state(db, user, page_id)
         storage.delete_page_files(page)
@@ -619,6 +632,7 @@ async def upload_version(
     note: Optional[str] = Form(None, max_length=200),
 ):
     page = _load_page(db, user, page_id)
+    knowledge_service.ensure_not_template(page)
     video_jobs_service.refuse_direct_upload(db, user.user, file.filename)
     content = await storage.read_upload(file, storage.upload_limit_bytes(db))
     usage.add("bytes_in", len(content), user_id=user.id)
@@ -736,6 +750,7 @@ def rollback(
     db: Annotated[Session, Depends(get_db)],
 ):
     page = _load_page(db, user, page_id)
+    knowledge_service.ensure_not_template(page)
     written = storage.rollback_to_version(db, page, payload.version)
     audit.write(
         db,

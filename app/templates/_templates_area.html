@@ -1,0 +1,63 @@
+{# Vorlagen aus „Mein Wissen“ im Hauptbereich des Dashboards (ADR 0015, W4).
+   Zustand und Aktionen: static/js/templates_area.js. #}
+<div x-show="area === 'templates' && !showTrash" x-cloak style="display:none;" data-hs="templates-area">
+  <div class="card mb-3">
+    <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+      <button type="button" class="btn btn-outline-secondary hl-sidebar-expand flex-shrink-0"
+              @click="toggleSidebar()" title="Menü ausklappen" aria-label="Menü ausklappen">
+        <i class="bi bi-layout-sidebar"></i>
+      </button>
+      <div class="me-auto">
+        <h2 class="h5 mb-1"><i class="bi bi-file-earmark-richtext"></i> Vorlagen</h2>
+        <p class="small text-body-secondary mb-0">
+          Grundgerüste für neue Seiten. Sie haben keine Freigabe; eine verbundene KI liest sie aus
+          <a href="/wissen?art=vorlage">Mein Wissen</a>. Neue Vorlagen entstehen über
+          „Als Vorlage verwenden“ an einer Seite oder durch die KI.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" accept=".html,.htm,text/html" class="d-none" x-ref="tpFile" @change="tpUpload($event)">
+
+  <div class="alert alert-danger" x-show="tpError" x-text="tpError"></div>
+  <div class="text-center my-5" x-show="tpLoading"><span class="spinner-border"></span></div>
+
+  <div class="text-body-secondary text-center my-5" x-show="!tpLoading && !tpError && tpItems.length === 0"
+       data-hs="templates-empty">
+    Noch keine Vorlagen. Öffne an einer Seite das Menü <i class="bi bi-three-dots-vertical"></i> und wähle
+    „Als Vorlage verwenden“.
+  </div>
+
+  <div class="row g-3" x-show="!tpLoading && tpItems.length > 0">
+    <template x-for="it in tpItems" :key="it.id">
+      <div class="col-12 col-md-6 col-xl-4">
+        <div class="card h-100" data-hs="template-tile">
+          <template x-if="tpPreviewUrl(it)">
+            <img :src="tpPreviewUrl(it)" class="card-img-top" alt="" loading="lazy"
+                 style="aspect-ratio: 16/10; object-fit: cover; object-position: top;">
+          </template>
+          <div class="card-body">
+            <div class="d-flex align-items-start gap-2 mb-1">
+              <h3 class="h6 mb-0 me-auto text-break" x-text="tpTitle(it)"></h3>
+              <span class="badge text-bg-warning" x-show="it.pending" data-hs="template-pending">Vorschlag offen</span>
+            </div>
+            <p class="small mb-1"><code x-text="it.key"></code></p>
+            <p class="small text-body-secondary mb-0" x-show="tpWhen(it)" x-text="tpWhen(it)"></p>
+          </div>
+          <div class="card-footer bg-transparent d-flex flex-wrap gap-1">
+            <a class="btn btn-sm btn-outline-primary" :href="`/preview/p/${it.page_id}`" target="_blank" rel="noopener"
+               x-show="it.active"><i class="bi bi-eye"></i> Ansehen</a>
+            <a class="btn btn-sm btn-outline-secondary" :href="`/wissen/${it.id}`">
+              <i class="bi bi-clock-history"></i> <span x-text="it.pending ? 'Vorschlag prüfen' : 'Versionen'"></span>
+            </a>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="tpPickFile(it)"
+                    data-hs="template-upload"><i class="bi bi-cloud-upload"></i> Neue Version</button>
+            <button type="button" class="btn btn-sm btn-outline-danger ms-auto" @click="tpTrash(it)"
+                    title="In den Papierkorb" aria-label="In den Papierkorb"><i class="bi bi-trash"></i></button>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+</div>

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Vorschläge — Mein Wissen — {{ app_name }}{% endblock %}
+{% block body %}
+{% include "_nav.html" %}
+
+<main class="container-fluid py-3" style="max-width: 1100px;" data-hs="knowledge-proposals"
+      x-data="wissenVorschlaege()">
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+    <h1 class="h3 mb-0 me-auto"><i class="bi bi-hourglass-split"></i> Vorschläge</h1>
+    <a href="/wissen" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Zurück zu Mein Wissen
+    </a>
+  </div>
+  <p class="text-muted small">
+    Eine KI hat Hausregeln oder Texte mit Adressen oder Skripten vorgeschlagen. Sie gelten erst,
+    wenn du sie übernimmst. Prüfe vor allem Adressen: Steht dort etwas, das du nicht kennst, verwirf den Vorschlag.
+  </p>
+  <div class="alert alert-danger" x-show="error" x-cloak x-text="error"></div>
+
+  {% if not knowledge_account_on %}
+  <div class="alert alert-secondary">
+    Du hast Mein Wissen ausgeschaltet. Im <a href="/profil#mein-wissen">Profil</a> lässt es sich wieder einschalten.
+  </div>
+  {% elif not proposals %}
+  <p class="text-muted" data-hs="knowledge-proposals-empty">Keine offenen Vorschläge.</p>
+  {% endif %}
+
+  {% set kind_label = {"rule": "Hausregel", "topic": "Thema", "template": "Vorlage"} %}
+  {% for p in proposals %}
+  <div class="card mb-3" data-hs="knowledge-proposal">
+    <div class="card-body">
+      <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+        <h2 class="h6 mb-0 me-auto">
+          <a href="/wissen/{{ p.entry.id }}">{{ p.pending.title }}</a>
+          <span class="text-muted small">· {{ kind_label[p.entry.kind] }} <code>{{ p.entry.key }}</code></span>
+        </h2>
+        <span class="badge text-bg-warning">{{ p.reason }}</span>
+      </div>
+      <p class="small text-muted mb-2">
+        Von {{ p.pending.origin_label }}, {{ local_dt(p.pending.created_at).strftime("%d.%m.%Y %H:%M") }}.
+        {% if p.active %}Vergleich mit der gültigen Version {{ p.active.version }}.{% else %}Neuer Eintrag.{% endif %}
+      </p>
+      <pre class="hs-knowledge-diff border rounded p-2 small mb-2" style="white-space: pre-wrap; max-height: 28rem; overflow: auto;">
+{%- for kind, line in p.diff -%}
+<span class="{% if kind == 'add' %}text-success bg-success-subtle{% elif kind == 'del' %}text-danger bg-danger-subtle text-decoration-line-through{% endif %}">{% if kind == 'add' %}+ {% elif kind == 'del' %}- {% else %}  {% endif %}{{ line }}</span>
+{% endfor -%}
+</pre>
+      <div class="d-flex gap-2" x-show="!done[{{ p.entry.id }}]">
+        <button class="btn btn-success btn-sm" @click="decide({{ p.entry.id }}, 'accept')"
+                :disabled="busy !== null" data-hs="knowledge-accept">
+          <i class="bi bi-check-lg"></i> Übernehmen
+        </button>
+        <button class="btn btn-outline-danger btn-sm" @click="decide({{ p.entry.id }}, 'reject')"
+                :disabled="busy !== null" data-hs="knowledge-reject">
+          <i class="bi bi-x-lg"></i> Verwerfen
+        </button>
+      </div>
+      <div class="small text-success" x-show="done[{{ p.entry.id }}]" x-cloak x-text="done[{{ p.entry.id }}]"></div>
+    </div>
+  </div>
+  {% endfor %}
+</main>
+
+<script src="/static/js/wissen.js"></script>
+{% endblock %}

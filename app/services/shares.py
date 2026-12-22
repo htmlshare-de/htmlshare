@@ -292,6 +292,10 @@ def create_default_page_share(
     (``visibility.default_expiry()``). Kein Custom-Slug, kein Limit-Check
     (es ist die erste Share).
     """
+    from . import knowledge
+
+    # Vorlagen aus „Mein Wissen“ (ADR 0015) bekommen nie eine Freigabe.
+    knowledge.ensure_shareable(page)
     share = PageShare(
         page_id=page.id,
         user_id=page.user_id,

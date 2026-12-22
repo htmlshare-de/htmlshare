@@ -542,8 +542,14 @@ def write_new_version(
     kind: str = "html",
     source_path: Path | None = None,
     limit_bytes: int | None = None,
+    activate: bool = True,
 ) -> WrittenVersion:
     """Schreibt eine neue Version, aktualisiert Page-Felder, prunt alte Versionen.
+
+    ``activate=False`` (nur HTML, Vorschlag für eine Vorlage aus „Mein
+    Wissen“, ADR 0015): Verzeichnis und Zeile entstehen, die Seite bleibt
+    unverändert (aktive Version, Startdatei, Größe, Vorschaubild), nichts wird
+    gekürzt. ``activate_version`` stellt später um, ``drop_version`` verwirft.
 
     ``content`` ist entweder eine einzelne Datei oder ein ZIP-Buffer.
     ``kind="scorm"``: ZIP mit ``imsmanifest.xml``; eigene Größengrenze,
@@ -565,6 +571,8 @@ def write_new_version(
     """
     if source_path is not None and kind not in ("video", "youtube"):
         raise ValueError("source_path gibt es nur für Videos und YouTube-Offline-Kopien.")
+    if not activate and (kind != "html" or (page.kind or "html") != "html"):
+        raise ValueError("Eine Version ohne Umstellen gibt es nur für HTML-Seiten.")
     from . import scorm  # spät: scorm → settings, keine Zyklen beim Import
     from . import video
     from . import youtube
@@ -715,6 +723,16 @@ def write_new_version(
     )
     db.add(pv)
 
+    if not activate:
+        db.flush()
+        return WrittenVersion(
+            version=next_version,
+            entry_file=entry,
+            size_bytes=size,
+            relative_dir=f"v{next_version}",
+            privacy_report=None,
+        )
+
     page.active_version = next_version
     page.entry_file = entry
     page.kind = new_kind
@@ -736,6 +754,55 @@ def write_new_version(
         relative_dir=f"v{next_version}",
         privacy_report=pv.privacy_report,
     )
+
+
+def activate_version(db: Session, page: Page, version: int) -> PageVersion:
+    """Eine vorhandene, nicht aktive HTML-Version aktiv schalten (Vorschlag
+    einer Vorlage bestätigt): Seite, Datenschutz-Prüfung, Vorschaubild, Kürzen.
+    """
+    pv = db.execute(
+        select(PageVersion).where(PageVersion.page_id == page.id, PageVersion.version == version)
+    ).scalar_one()
+    page.active_version = pv.version
+    page.entry_file = pv.entry_file
+    page.storage_bytes = int(pv.size_bytes or 0)
+    mark_preview_pending(page)
+    _attach_privacy_report(db, page, pv, _version_dir(page.uuid, pv.version))
+    db.flush()
+    _prune_versions(db, page)
+    _refresh_relink(db, page)
+    return pv
+
+
+def drop_version(db: Session, page: Page, version: int) -> None:
+    """Eine nicht aktive Version samt Dateien löschen (Vorschlag verworfen)."""
+    if version == page.active_version:
+        raise ValueError("Die aktive Version wird nicht gelöscht.")
+    pv = db.execute(
+        select(PageVersion).where(PageVersion.page_id == page.id, PageVersion.version == version)
+    ).scalar_one_or_none()
+    if pv is None:
+        return
+    vdir = _version_dir(page.uuid, version)
+    if vdir.exists():
+        shutil.rmtree(vdir, ignore_errors=True)
+    db.delete(pv)
+
+
+def _pending_template_versions(db: Session, page_id: int) -> set[int]:
+    """Versionen, die ein offener Vorschlag in „Mein Wissen“ belegt."""
+    from ..models import KnowledgeEntry, KnowledgeVersion
+
+    rows = db.execute(
+        select(KnowledgeVersion.page_version)
+        .join(KnowledgeEntry, KnowledgeEntry.id == KnowledgeVersion.entry_id)
+        .where(
+            KnowledgeEntry.page_id == page_id,
+            KnowledgeVersion.version == KnowledgeEntry.pending_version,
+            KnowledgeVersion.page_version.is_not(None),
+        )
+    ).scalars().all()
+    return {int(v) for v in rows}
 
 
 def active_version_dir(page: Page) -> Path:
@@ -836,11 +903,15 @@ def _prune_versions(db: Session, page: Page) -> None:
     excess = len(rows) - max_keep
     if excess <= 0:
         return
+    # Nie die aktive und nie eine Version, die ein offener Vorschlag belegt.
+    protected = {page.active_version}
+    if page.is_template:
+        protected |= _pending_template_versions(db, page.id)
 
     for row in rows:
         if excess <= 0:
             break
-        if row.version == page.active_version:
+        if row.version in protected:
             continue
         vdir = _version_dir(page.uuid, row.version)
         if vdir.exists():
@@ -890,8 +961,10 @@ def old_versions(
     ``exclude_page_ids`` nimmt ganze Seiten aus. Die behaltene Vorversion
     wird vorher bestimmt, unabhängig vom Datum.
     """
+    # Vorlagen aus „Mein Wissen“ (ADR 0015) nicht: Ihre Versionen sind
+    # Fassungen eines Eintrags, ein offener Vorschlag liegt oberhalb der aktiven.
     pages_q = select(Page.id, Page.active_version).where(
-        Page.user_id == user_id, Page.deleted_at.is_(None)
+        Page.user_id == user_id, Page.deleted_at.is_(None), Page.is_template.is_(False)
     )
     if lock:
         pages_q = pages_q.order_by(Page.id).with_for_update()

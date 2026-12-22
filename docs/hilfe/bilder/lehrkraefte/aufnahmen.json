@@ -310,5 +310,53 @@
     "schritte": ["Als Lehrkraft das Dashboard öffnen", "Ordner „Videos“ wählen", "⋮-Menü der Seite „Der Wasserkreislauf“ → „An Kolleg:in senden …“", "Eine Empfängerin wählen", "Seite aufnehmen"],
     "selektoren": ["[data-hs=\"send-videos\"]", "#send-with-videos"],
     "hervorheben": "[data-hs=\"send-videos\"]"
+  },
+  {
+    "datei": "mein-wissen-1.png",
+    "route": "/wissen",
+    "beschreibung": "Mein Wissen von Lena Berger, Reiter „Hausregeln“ mit drei Hausregeln (Ansprache und Ton, Schrift und Farben, Bilder und Grafiken), oben der gelbe Hinweis „1 Vorschlag wartet auf dich.“ und die Knöpfe „Wissensblock einfügen“ und „Als Markdown herunterladen“.",
+    "schritte": ["Hausregeln und Themen frisch anlegen, Vorlage „quiz“ einmal", "Über ein kurzlebiges API-Token „KI-Assistent (Beispiel)“ die Hausregel „ansprache“ ändern (wird Vorschlag), Token widerrufen", "/wissen öffnen"],
+    "selektoren": ["[data-hs=knowledge-item]", "[data-hs=knowledge-pending-bar]", "[data-hs=knowledge-new]"],
+    "hervorheben": "[data-hs=knowledge-new]"
+  },
+  {
+    "datei": "mein-wissen-2.png",
+    "route": "/dashboard",
+    "beschreibung": "Dialog „Als Vorlage verwenden“ für die Seite „Hauptstädte Europas“ mit Schlüssel „abfrage-hauptstaedte“, Titel „Abfrage mit Karte“ und „Wann passt diese Vorlage?“ ausgefüllt. Nicht gespeichert.",
+    "schritte": ["Dashboard im Standardmodus, Ordner „Erdkunde 7b“", "⋮-Menü der Seite „Hauptstädte Europas“ → „Als Vorlage verwenden …“", "Felder ausfüllen", "Dialog aufnehmen und schließen"],
+    "selektoren": ["[data-hs=menu-as-template]", "#tp-as-key", "#tp-as-title", "#tp-as-when"],
+    "hervorheben": "[data-hs=as-template-modal] .modal-content"
+  },
+  {
+    "datei": "mein-wissen-3.png",
+    "route": "/dashboard",
+    "beschreibung": "Dashboard, Bereich „Vorlagen“ (Eintrag in der linken Leiste hervorgehoben) mit der Kachel „Quiz-Grundgerüst“, Schlüssel „quiz“, Vorschaubild und den Knöpfen Ansehen, Versionen, Neue Version.",
+    "schritte": ["Dashboard im Standardmodus", "Links auf „Vorlagen“ klicken", "Warten, bis das Vorschaubild da ist"],
+    "selektoren": ["[data-hs=templates-entry]", "[data-hs=template-tile]"],
+    "hervorheben": "[data-hs=templates-entry]"
+  },
+  {
+    "datei": "mein-wissen-4.png",
+    "route": "/wissen/vorschlaege",
+    "beschreibung": "Vorschläge: Hausregel „Ansprache und Ton“ von „KI-Assistent (Beispiel)“, Grund „Hausregel einer KI“, Vergleich mit der gültigen Version (neue Zeile grün), Knöpfe „Übernehmen“ (hervorgehoben) und „Verwerfen“.",
+    "schritte": ["Wie mein-wissen-1 vorbereiten", "/wissen/vorschlaege öffnen"],
+    "selektoren": ["[data-hs=knowledge-proposal]", "[data-hs=knowledge-accept]", "[data-hs=knowledge-reject]"],
+    "hervorheben": "[data-hs=knowledge-accept]"
+  },
+  {
+    "datei": "mein-wissen-5.png",
+    "route": "/wissen/einfuegen",
+    "beschreibung": "Wissensblöcke einfügen: eingefügte KI-Antwort mit drei Blöcken, darunter nach „Vorschau“ die Tabelle mit „ändert“ (quiz), „neu“ (gruppenpuzzle) und einem Fehler (zeitstrahl ohne Trennlinie). Nicht gespeichert.",
+    "schritte": ["/wissen/einfuegen öffnen", "Text mit drei Wissensblöcken einfügen", "„Vorschau“ klicken"],
+    "selektoren": ["[data-hs=knowledge-import-text]", "[data-hs=knowledge-import-preview]", "[data-hs=knowledge-import-rows]"],
+    "hervorheben": "[data-hs=knowledge-import-rows]"
+  },
+  {
+    "datei": "mein-wissen-6.png",
+    "route": "/hilfe/ki-prompt",
+    "beschreibung": "KI-Prompt mit der Karte „Mein Wissen einbeziehen“ (eingeschaltet), darunter die Themen Quiz, Vokabelabfrage und Lückentext, „Quiz“ angekreuzt.",
+    "schritte": ["Standardmodus", "/hilfe/ki-prompt öffnen", "„Mein Wissen einbeziehen“ einschalten, Thema „Quiz“ ankreuzen"],
+    "selektoren": ["[data-hs=ki-prompt-knowledge]", "#ki-prompt-wissen", "#ki-prompt-themen"],
+    "hervorheben": "[data-hs=ki-prompt-knowledge]"
   }
 ]

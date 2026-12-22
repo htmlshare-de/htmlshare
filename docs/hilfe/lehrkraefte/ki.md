@@ -102,6 +102,8 @@ Ein Token brauchst du dafür nicht. ChatGPT und andere Assistenten verbindest du
 
 Die beiden Rechte für Ordner (`folders:read`, `folders:write`) stehen nur in der Liste, wenn eure Administration „Skills und Aufräum-Werkzeuge“ eingeschaltet hat. Ohne sie kann der Assistent Seiten bauen und ändern, aber nicht sortieren. Du kannst einzelne Häkchen wegnehmen, bevor du auf **Erlauben** klickst.
 
+Ist [Mein Wissen](mein-wissen.md) an, stehen dazu `knowledge:read` und `knowledge:write` in der Liste. Damit liest der Assistent deine Hausregeln, Themen und Vorlagen und schlägt Neues vor. **Hast du deinen Assistenten schon früher verbunden, verbinde ihn einmal neu**: Trenn ihn unter **Verbundene Apps** und verbinde ihn wie oben. Erst dann bekommt er die neuen Rechte.
+
 ![Seite „KI & Verbindungen“ mit der Karte „Mit KI-Assistenten verbinden“ (drei Schritte mit Adresse und Knopf „Kopieren“) und darunter der Karte „Verbundene Apps“](../bilder/lehrkraefte/ki-2.png)
 
 Für Claude Code steht im Expertenmodus in derselben Karte unter **Für Fortgeschrittene** ein fertiger Befehl. Dafür legst du vorher einen Token an – siehe [API-Tokens](api-tokens.md).

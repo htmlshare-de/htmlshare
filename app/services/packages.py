@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, BinaryIO, Iterable
 
 from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from ..config import get_settings
 from ..exceptions import AppError, NotFound
@@ -187,7 +187,7 @@ def _export_page(state: _ExportState, page: Page, path: str) -> dict:
             cover = f"{META_DIR}/covers/p{state.covers}{ext}"
             state.zf.write(cover_path, cover)
 
-    return {
+    out = {
         "type": "page",
         "title": page.title,
         "path": path,
@@ -197,6 +197,13 @@ def _export_page(state: _ExportState, page: Page, path: str) -> dict:
         "kind": page.kind or "html",
         "pdf": bool(page.pdf_enabled),
     }
+    if page.is_template:
+        from . import knowledge as knowledge_service
+
+        template = knowledge_service.template_manifest(object_session(page), page)
+        if template is not None:
+            out["template"] = template
+    return out
 
 
 def _youtube_from_dir(vdir: Path, title: str, *, keep_offline: bool = False) -> dict:
@@ -688,6 +695,7 @@ def write_plan(
     folder_paths: dict[str, Folder] | None = None,
     created_uuids: list | None = None,
     record_origin: bool = False,
+    templates: bool = False,
 ) -> ImportSummary:
     """Legt Ordner und Seiten eines geprüften Plans an. Caller commitet.
 
@@ -701,7 +709,11 @@ def write_plan(
     wenn der Aufrufer danach scheitert). ``record_origin`` übernimmt die
     Herkunft (alte Slugs, Quell-Hosts) an die neuen Seiten — nur beim
     Paket-Import und Postkorb, nicht beim Einspielen einer Sicherung.
+    ``templates``: Vermerk „Vorlage“ übernehmen (nur Sicherung, ADR 0015);
+    sonst wird daraus eine normale Seite.
     """
+    from . import knowledge as knowledge_service
+
     origin_hosts = relink.clean_hosts(plan.manifest.source) if record_origin else []
     summary = ImportSummary(mode="package", target_folder_id=target_folder_id)
     if created_uuids is None:
@@ -723,7 +735,14 @@ def write_plan(
             _create_page(node, parent_id, top)
 
     def _create_page(node: PackagePage, folder_id: int | None, top: bool) -> None:
-        page = Page(user_id=user.id, folder_id=folder_id, title=node.title.strip()[:200] or "Seite")
+        as_template = bool(
+            templates and node.template is not None and (node.kind or "html") == "html"
+            and knowledge_service.template_key_free(db, user.id, node.template.key)
+        )
+        page = Page(
+            user_id=user.id, folder_id=None if as_template else folder_id,
+            title=node.title.strip()[:200] or "Seite", is_template=as_template,
+        )
         if record_origin:
             slugs = relink.clean_slugs(node.origin)
             if slugs is not None:
@@ -779,7 +798,10 @@ def write_plan(
             )
         if node.pdf:
             page.pdf_enabled = True
-        if default_share:
+        if as_template:
+            knowledge_service.register_template(db, user.user, page, node.template.model_dump())
+            summary._templates_created += 1
+        elif default_share:
             shares_service.create_default_page_share(db, page, is_public=True)
         if page_paths is not None:
             page_paths[node.path] = page

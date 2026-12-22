@@ -84,6 +84,7 @@ def _params(path: str, w) -> dict:
         "subpath:path": "index.html", "transfer_id": a["transfer"], "backup_uuid": a["backup"],
         "uid": uid, "invite_id": a["invite"], "code_id": a["code"], "report_id": a["report"],
         "group_id": w.groups["a"], "kind": "page", "job_uuid": a["video_job"],
+        "entry_id": a["knowledge"],
     }
 
 
@@ -120,6 +121,7 @@ BODIES = {
     "POST /api/v1/pages/{page_id}/upload": lambda w: {"files": html_file("Gekapert")},
     "POST /api/v1/pages/{page_id}/cover": lambda w: {"files": png_file()},
     "POST /api/v1/pages/{page_id}/rollback": lambda w: {"json": {"version": 1}},
+    "POST /api/v1/pages/{page_id}/as-template": lambda w: {"json": {"key": "gekapert"}},
     "PUT /api/v1/pages/{page_id}/tags": lambda w: {"json": {"tag_ids": [w.a["tag"]]}},
     "POST /api/v1/pages/{page_id}/github": lambda w: {"json": {"repo": "x/y"}},
     "POST /api/v1/pages/{page_id}/shares": lambda w: {"json": {"name": "Gekapert"}},
@@ -130,6 +132,9 @@ BODIES = {
     "PUT /api/v1/link-folders/{fid}": lambda w: {"json": {"name": "Gekapert"}},
     "PUT /api/v1/links/{lid}": lambda w: {"json": {"title": "Gekapert"}},
     "POST /api/v1/links/{lid}/image": lambda w: {"files": png_file()},
+    "PUT /api/v1/knowledge/{entry_id}": lambda w: {"json": {"expected_version": 1, "body": "Gekapert"}},
+    # Kontrolle endet mit 409 (Version 1 ist schon gültig), also am Objekt.
+    "POST /api/v1/knowledge/{entry_id}/rollback": lambda w: {"json": {"version": 1}},
     "POST /api/v1/transfers/{transfer_id}/accept": lambda w: {"json": {}},
     "POST /api/v1/admin/reports/{report_id}/block": lambda w: {"json": {"reason": "other"}},
     "POST /api/v1/admin/reports/{report_id}/dismiss": lambda w: {"json": {}},
