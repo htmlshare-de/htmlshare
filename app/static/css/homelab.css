@@ -113,23 +113,9 @@ html, body {
     min-width: 22px;
     min-height: 22px;
   }
-  /* Schalter: nur die Höhe anzuheben verzerrt sie und schiebt sie über die
-   * Beschriftung — Breite, Abstand und Einzug wachsen mit. */
-  .form-switch {
-    padding-left: 3.4em;
-    min-height: 26px;
-  }
-  .form-switch .form-check-input {
-    width: 2.6em;
-    min-width: 2.6em;
-    height: 1.45em;
-    min-height: 1.45em;
-    margin-left: -3.4em;
-    margin-top: 0;
-  }
-  .form-switch .form-check-label {
-    padding-top: .1em;
-  }
+  /* Schalter: Größe, Einzug und Abstand stehen für alle Geräte zusammen in
+   * homelab-ios.css. Nur die Höhe anzuheben verzerrt sie und schiebt sie
+   * über die Beschriftung — deshalb hier keine eigenen Maße mehr. */
 }
 
 /* iPad-Landscape (1024 px) und groesser: 3 Spalten fuer Page-Karten, etwas

@@ -6,6 +6,10 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+### Fixed
+
+- **Schalter berühren ihre Beschriftung nicht mehr:** Der iOS-Schalter ist 3.25em × 2em groß, Bootstrap ließ ihm aber nur 2.5em Einzug und 1.5em Höhe. Auf dem Desktop stieß die Beschriftung deshalb an den Schalter, saß zu hoch, und untereinander stehende Schalter rutschten treppenartig nach rechts. Einzug (4em, 0.75em Luft), Höhe und Ausrichtung stehen jetzt für Desktop und Touch zusammen in `homelab-ios.css`; die erste Zeile der Beschriftung liegt mittig zum Schalter. Der eigene Touch-Block in `homelab.css` entfällt.
+
 ## [0.44.2] — 2026-12-20
 
 ### Added
