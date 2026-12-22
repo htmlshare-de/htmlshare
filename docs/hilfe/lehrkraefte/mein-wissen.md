@@ -2,7 +2,7 @@
 titel: Mein Wissen
 rolle: lehrkraefte
 routen: ["/wissen", "/wissen/einfuegen", "/wissen/vorschlaege", "/wissen/{entry_id}"]
-stand: 2026-12-21
+stand: 2026-12-22
 oeffentlich: true
 braucht: knowledge_enabled
 ---
@@ -28,6 +28,8 @@ Jeder Eintrag hat einen **Schlüssel**, einen Kurznamen wie `quiz` oder `vokabel
 3. Füll Schlüssel, Titel, „Wann passt es?“ und den Text aus. Der Text darf Markdown enthalten, etwa Listen mit `-`.
 4. Klick auf **Speichern**. Was du selbst schreibst, gilt sofort.
 
+![Mein Wissen mit dem Reiter „Hausregeln“: drei Hausregeln, eine davon mit dem Kennzeichen „Vorschlag offen“, darüber der Hinweis „1 Vorschlag wartet auf dich.“ und rot umrahmt der Knopf „Neue Hausregel“](../bilder/lehrkraefte/mein-wissen-1.png)
+
 Jede Änderung wird eine neue Version. Unter **Versionen** holst du eine frühere Fassung mit **Zurückholen** zurück.
 
 ## Wie mache ich eine Seite zur Vorlage?
@@ -36,7 +38,11 @@ Jede Änderung wird eine neue Version. Unter **Versionen** holst du eine früher
 2. Wähl **Als Vorlage verwenden …**.
 3. Gib einen Schlüssel, einen Titel und „Wann passt diese Vorlage?“ an und klick auf **Als Vorlage speichern**.
 
+![Dialog „Als Vorlage verwenden“ für die Seite „Hauptstädte Europas“ mit den Feldern Schlüssel, Titel und „Wann passt diese Vorlage?“ und dem Knopf „Als Vorlage speichern“](../bilder/lehrkraefte/mein-wissen-2.png)
+
 HTMLShare legt dabei eine **Kopie** an. Die Seite selbst, ihre Freigaben und ihr Link bleiben, wie sie sind. Deine Vorlagen findest du im Dashboard links in der Seitenleiste unter **Vorlagen**. Dort lädst du mit **Neue Version** eine geänderte HTML-Datei hoch oder legst eine Vorlage in den Papierkorb. Aus dem Papierkorb holst du sie wie eine Seite zurück.
+
+![Dashboard mit dem Bereich „Vorlagen“: links rot umrahmt der Eintrag „Vorlagen“, rechts die Kachel „Quiz-Grundgerüst“ mit Vorschaubild und den Knöpfen Ansehen, Versionen und Neue Version](../bilder/lehrkraefte/mein-wissen-3.png)
 
 ## Was macht die KI damit?
 
@@ -45,6 +51,8 @@ Ist deine KI mit HTMLShare verbunden (siehe [KI](ki.md)), liest sie vor dem Baue
 Hast du die KI schon vor dieser Funktion verbunden, **verbinde sie einmal neu**. Erst dann bekommt sie die Rechte `knowledge:read` und `knowledge:write`.
 
 Ohne Verbindung geht es auch: Unter **Hilfe → KI-Prompt** kreuzt du **Mein Wissen einbeziehen** an und wählst die passenden Themen. Der kopierte Prompt enthält dann deine Hausregeln und die Themen. Vorlagen stehen nie im Prompt.
+
+![KI-Prompt mit der rot umrahmten Karte „Mein Wissen einbeziehen“: Schalter an, darunter die Themen Lückentext, Quiz und Vokabelabfrage, „Quiz“ angekreuzt](../bilder/lehrkraefte/mein-wissen-6.png)
 
 ## Was ist ein Vorschlag?
 
@@ -56,6 +64,8 @@ Manches, was eine KI schreibt, gilt erst, wenn du es bestätigst:
 
 Solange ein Vorschlag offen ist, liest ihn keine KI, auch nicht die, die ihn geschrieben hat. Oben in Mein Wissen steht dann **N Vorschläge warten auf dich**, und im Menü zeigt eine Zahl an, wie viele es sind. Unter **Vorschläge** siehst du die alte und die neue Fassung im Vergleich und den Grund. Klick auf **Übernehmen** oder **Verwerfen**. Steht eine Adresse darin, die du nicht kennst, verwirf den Vorschlag.
 
+![Seite „Vorschläge“: Die Hausregel „Ansprache und Ton“ von „KI-Assistent (Beispiel)“ mit dem Grund „Neue oder geänderte Hausregel einer KI“, im Vergleich grün die neue Zeile, darunter rot umrahmt „Übernehmen“ und daneben „Verwerfen“](../bilder/lehrkraefte/mein-wissen-4.png)
+
 ## Wie übernehme ich Wissen aus einem Chat ohne Verbindung?
 
 Hast du den Prompt mit **Mein Wissen einbeziehen** kopiert, gibt die KI neues Wissen am Ende als **Wissensblock** aus. Er beginnt mit ```` ```htmlshare-wissen ````.
@@ -64,6 +74,8 @@ Hast du den Prompt mit **Mein Wissen einbeziehen** kopiert, gibt die KI neues Wi
 2. Klick in Mein Wissen auf **Wissensblock einfügen** und füg den Text ein.
 3. Klick auf **Vorschau**. Je Block steht da „neu“, „ändert“ oder ein Fehler.
 4. Klick auf **Speichern**.
+
+![Seite „Wissensblöcke einfügen“ mit der eingefügten Antwort einer KI und darunter, rot umrahmt, die Vorschau: Thema „quiz“ ändert, Thema „gruppenpuzzle“ neu, der dritte Block mit dem Fehler „Die Trennlinie --- zwischen Kopf und Text fehlt.“](../bilder/lehrkraefte/mein-wissen-5.png)
 
 Gibt es den Schlüssel schon, entsteht eine neue Version. Auch hier gilt: Texte mit Adressen oder Skripten werden ein Vorschlag.
 

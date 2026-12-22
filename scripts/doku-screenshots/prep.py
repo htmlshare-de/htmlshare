@@ -94,6 +94,8 @@ SWITCHES = {
     "admin_contact_name": "Ada Albrecht",
     # Seit 0.38 aus; die Bilder zeigen die Linksammlung.
     "links_enabled": True,
+    # Seit 0.45 aus; die Bilder zeigen Mein Wissen.
+    "knowledge_enabled": True,
     # Seit Migration 0052 ohne Vorgabe; im Bild steht eine erfundene Adresse.
     "feedback_recipient": "feedback@demo.example.org",
     "account_expiry_note": "Fragen zu deinem Konto? Wende dich an Ada Albrecht (Administration).",

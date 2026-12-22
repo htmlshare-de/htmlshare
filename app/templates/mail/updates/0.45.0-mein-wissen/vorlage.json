@@ -3,5 +3,5 @@
   "betreff": "Neu in {app_name}: Mein Wissen – deine KI kennt deine Vorgaben",
   "ab_version": "0.45.0",
   "braucht": ["knowledge"],
-  "bilder": {}
+  "bilder": {"wissen": "wissen.jpg"}
 }

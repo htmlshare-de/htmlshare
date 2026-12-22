@@ -270,5 +270,13 @@
     "schritte": ["Öffentliche Hilfe einschalten, Videos aus, Kontaktadresse kontakt@demo.example.org eintragen", "Ohne Anmeldung /info/hilfe öffnen", "Seite aufnehmen", "Einstellungen wieder zurückstellen"],
     "selektoren": ["[data-hs=hilfe-oeffentlich-kopf]", "[data-hs=hilfe-oeffentlich-hinweis]", "[data-hs=hilfe-oeffentlich-liste]"],
     "hervorheben": "[data-hs=hilfe-oeffentlich-hinweis]"
+  },
+  {
+    "datei": "konfiguration-12.png",
+    "route": "/admin/settings",
+    "beschreibung": "Karte „Mein Wissen (Wissensspeicher)“ im Reiter „Funktionen“ mit Kennzeichen „nur Superadmin“, Schalter „Mein Wissen erlauben“ (an), Feldern „Einträge je Konto (höchstens)“, „Größe eines Textes (KB)“, „Versionen je Eintrag“ und „Speichern“.",
+    "schritte": ["Als Superadmin anmelden", "/admin/settings, Reiter „Funktionen“", "Zur Karte scrollen"],
+    "selektoren": ["[data-hs=knowledge-settings]", "#knowledgeOn"],
+    "hervorheben": "[data-hs=knowledge-settings]"
   }
 ]

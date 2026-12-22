@@ -17,7 +17,7 @@ Hier steht, was sich in der Hilfe und in der App geändert hat. Das Neueste steh
 
 ### Administration
 
-- **Neuer Schalter „Mein Wissen einschalten“** unter Admin → **Einstellungen**, Reiter **Funktionen**, Vorgabe aus, je Gruppe ein- und ausschaltbar. Dazu Grenzen für Einträge je Konto und Größe je Text. Ergänzt vor dem Einschalten die Datenschutzerklärung; eine Vorlage steht unter [Datenschutz](admin/datenschutz.md) ([Konfiguration](admin/konfiguration.md)).
+- **Neuer Schalter „Mein Wissen erlauben“** unter Admin → **Einstellungen**, Reiter **Funktionen** (nur Superadmin), Vorgabe aus, je Gruppe ein- und ausschaltbar. Dazu Grenzen für Einträge je Konto und Größe je Text. Ergänzt vor dem Einschalten die Datenschutzerklärung; eine Vorlage steht unter [Datenschutz](admin/datenschutz.md) ([Konfiguration](admin/konfiguration.md)).
 
 ## 20. Dezember 2026
 

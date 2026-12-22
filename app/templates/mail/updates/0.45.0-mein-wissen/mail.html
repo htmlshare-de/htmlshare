@@ -1,6 +1,6 @@
 {#- Update-Info zu 0.45.0: Mein Wissen (ADR 0015) mit Hausregeln, Themen und
-    Vorlagen. Ohne Bild; ein Bild aus dem Demo-Stack kann nachkommen.
-    Inhalt noch nicht freigegeben. -#}
+    Vorlagen. Bild aus dem Demo-Stack (scripts/doku-screenshots, Aufnahme
+    „update-info-wissen“). Inhalt noch nicht freigegeben. -#}
 {% extends "mail/updates/_rahmen.html" %}
 
 {% macro grund(icon, titel, text) -%}
@@ -23,6 +23,7 @@
 {% block lead %}Halte in {{ app_name }} fest, wie deine Seiten aussehen sollen: Hausregeln, Wissen zu Seitenarten wie Quiz oder Vokabelabfrage und Vorlagen. Jede KI, die du verbindest, liest dort nach. Das Wissen bleibt bei dir, nicht beim Anbieter der KI.{% endblock %}
 
 {% block inhalt %}
+<tr><td style="padding:22px 28px 0;"><img src="{{ bild('wissen') }}" width="544" alt="Mein Wissen mit dem Reiter „Hausregeln“: drei Hausregeln wie „Ansprache und Ton“ und „Schrift und Farben“, darüber der Hinweis „1 Vorschlag wartet auf dich.“" style="display:block;width:100%;height:auto;border:1px solid #dde3ea;border-radius:10px;"></td></tr>
 <tr><td style="padding:20px 28px 4px;{{ F }}font-size:18px;font-weight:700;color:#222;">Was du ablegen kannst</td></tr>
 <tr><td style="padding:0 28px 4px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">
 {{ grund("📏", "Hausregeln", "gelten für jede Seite, etwa „Sprich die Klasse mit du an“ oder „Schrift mindestens 18 Pixel“.") }}
