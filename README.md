@@ -95,6 +95,13 @@ machen. Jede Instanz verlinkt dafür unter `/ueber` und in den Fußzeilen den
 Quellcode. Die Adresse einer veränderten Fassung stellt man im Admin-Bereich
 unter **Einstellungen**, Karte „Quellcode“ ein.
 
+**Eigene Instanz, Fork, kommerzielles Hosting:** Eine Instanz für die eigene
+Schule ist willkommen. Auch ein kommerzielles Angebot ist nach der Lizenz
+möglich, wenn der Quellcode offen bleibt und der Urheberhinweis aus
+[NOTICE](NOTICE) stehen bleibt. Der Name „HTMLShare“ und das Logo gehören dazu
+nicht: Ein Angebot trägt einen eigenen Namen, ein kommerzieller Gebrauch des
+Namens braucht eine Absprache (siehe [TRADEMARK.md](TRADEMARK.md)).
+
 Mitgelieferte Bibliotheken und ihre Lizenzen:
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Zum Namen „HTMLShare“:
 [TRADEMARK.md](TRADEMARK.md).

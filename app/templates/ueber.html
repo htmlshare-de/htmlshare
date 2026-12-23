@@ -21,6 +21,14 @@
     {% else %}{{ source_url }}{% endif %}
   </p>
 
+  {# Urheberhinweis nach AGPL §7(b), siehe NOTICE: fest, nicht abschaltbar, nur Text.
+     Veränderte Fassungen müssen ihn beibehalten. #}
+  <p class="border-start border-3 ps-3 my-4" data-hs="ueber-urheber">
+    Basiert auf HTMLShare, © Marc Hötten-Löns,
+    <a href="{{ original_url }}" target="_blank" rel="noopener">{{ original_url|replace("https://", "") }}</a>,
+    AGPL-3.0-or-later.
+  </p>
+
   <h2 class="h5 mt-4">Lizenz</h2>
   <p>HTMLShare steht unter der
      <a href="{{ original_url }}/blob/main/LICENSE" target="_blank" rel="noopener">GNU Affero General Public License, Version 3 oder später</a>.

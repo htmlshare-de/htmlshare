@@ -22,11 +22,27 @@ Schüler:innen wissen, woran sie sind, gelten für sie diese Regeln.
 
 - Ein **Fork**, der eigenständig weiterentwickelt und verbreitet wird, trägt
   einen **eigenen Namen**, der sich deutlich von „HTMLShare“ unterscheidet, und
-  ein eigenes Logo. Er darf schreiben, dass er von HTMLShare abstammt.
+  ein eigenes Logo. Er darf schreiben, dass er von HTMLShare abstammt. Den
+  Urheberhinweis aus [NOTICE](NOTICE) behält er bei.
+- Ein **kommerzielles Angebot** (Hosting, Support oder ein Produkt gegen
+  Bezahlung) unter dem Namen „HTMLShare“ oder mit dem Logo braucht eine
+  **schriftliche Erlaubnis**. Das gilt auch für eine Domain, einen Produktnamen
+  oder ein Konto in sozialen Medien, die den Namen enthalten.
 - Einen Dienst für andere unter dem Namen „HTMLShare“ anbieten, so dass er wie
   ein Angebot des Projekts wirkt.
-- Name oder Logo in einem eigenen Produktnamen, einer Domain oder einem Konto
-  in sozialen Medien verwenden.
+
+## Was auch bei einem kommerziellen Angebot gilt
+
+Die Lizenz (AGPL-3.0-or-later) erlaubt, den Code gegen Bezahlung zu betreiben.
+Das Projekt verbietet es nicht. Dann gilt:
+
+- Der Quellcode der laufenden Fassung ist für die Nutzer:innen zugänglich
+  (AGPL §13). Auf der Seite „Über HTMLShare“ steht die Adresse.
+- Der Urheberhinweis aus [NOTICE](NOTICE) bleibt stehen, und eine veränderte
+  Fassung ist als solche erkennbar.
+- Der Dienst trägt einen **eigenen Namen** und stellt sich als Angebot eines
+  Dritten dar, nicht des Projekts. „Läuft mit HTMLShare“ oder „beruht auf
+  HTMLShare“ als sachliche Aussage ist erlaubt (siehe oben).
 
 Frag in solchen Fällen über ein Issue nach. Meist ist eine Lösung schnell
 gefunden.
