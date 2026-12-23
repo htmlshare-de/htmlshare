@@ -162,3 +162,20 @@ def test_link_in_public_help_footer(client, completed_setup, db):
 def test_healthz_unchanged(client):
     body = client.get("/healthz").json()
     assert "source" not in body and "source_url" not in body
+
+
+def test_attribution_notice_is_fixed(client, completed_setup, db):
+    """Urheberhinweis (NOTICE, AGPL §7(b)): nur Text, immer da, auch mit eigener Adresse."""
+    with _anon() as anon:
+        html = anon.get("/ueber").text
+        assert 'data-hs="ueber-urheber"' in html
+        assert "Basiert auf HTMLShare, © Marc Hötten-Löns" in html
+        assert "AGPL-3.0-or-later" in html
+    settings_repo.set_value(db, "source_url", "https://git.example.org/schule/htmlshare")
+    settings_repo.set_value(db, "app_name", "Lernseiten Musterschule")
+    db.commit()
+    with _anon() as anon:
+        html = anon.get("/ueber").text
+        assert 'data-hs="ueber-urheber"' in html
+        assert "github.com/htmlshare-de/htmlshare" in html
+        assert "<img" not in html.split('data-hs="ueber-urheber"')[1].split("</p>")[0]

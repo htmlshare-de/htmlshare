@@ -1,0 +1,38 @@
+HTMLShare
+Copyright (C) 2025-2026 Marc Hötten-Löns
+Projekt: https://github.com/htmlshare-de/htmlshare
+
+Lizenz: GNU Affero General Public License, Version 3 oder später
+(AGPL-3.0-or-later), siehe LICENSE.
+
+Zusatzbedingungen nach AGPL-3.0 §7
+----------------------------------
+
+Diese Bedingungen gelten zusätzlich zur Lizenz. Sie betreffen nur Hinweise,
+nicht den Namen und nicht das Logo (zum Namen siehe TRADEMARK.md).
+
+(b) Veränderte Fassungen müssen den Urheberhinweis beibehalten, der auf der
+    Seite „Über HTMLShare“ (/ueber) steht und in app/templates/ueber.html
+    gepflegt wird:
+
+        Basiert auf HTMLShare, © Marc Hötten-Löns,
+        github.com/htmlshare-de/htmlshare, AGPL-3.0-or-later.
+
+    Dazu gehören die Copyright-Zeilen im Quelltext und diese Datei. Weitere
+    eigene Hinweise darfst du daneben setzen.
+
+(c) Veränderte Fassungen müssen als solche kenntlich sein. Auf der Seite
+    „Über HTMLShare“ nennt eine Instanz mit eigener Quellcode-Adresse neben
+    dieser auch das Originalprojekt (Einstellung „Quellcode“, bleibt
+    sichtbar).
+
+Nicht verlangt wird ein Logo oder die Verwendung des Namens „HTMLShare“ als
+Produktname. Eine Fassung darf anders heißen (siehe TRADEMARK.md).
+
+Wird eine dieser Bedingungen als weitere Einschränkung nach AGPL §10
+angesehen, darf sie nach §7 entfernt werden. Die übrigen Rechte bleiben.
+
+Bibliotheken von Dritten behalten ihre eigenen Lizenzen:
+THIRD_PARTY_LICENSES.md.
+
+Hinweis: Dies ist keine Rechtsberatung.
