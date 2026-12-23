@@ -15,6 +15,13 @@ Instanz für eine Schule oder einen Schulverbund.
 > Instanz betreibt, ist für sie verantwortlich: für Updates, Sicherungen und
 > den Datenschutz (siehe [`06-datenschutz-hinweise.md`](06-datenschutz-hinweise.md)).
 
+> Der Code steht unter der AGPL-3.0-or-later: Du darfst ihn für die eigene
+> Schule betreiben und ändern. Bietest du ihn anderen im Netz an, auch gegen
+> Bezahlung, bleibt der Quellcode für deine Nutzer:innen zugänglich, und der
+> Urheberhinweis aus [`NOTICE`](../../NOTICE) steht auf der Seite „Über HTMLShare“.
+> Ein Dienst trägt einen eigenen Namen, nicht „HTMLShare“
+> (siehe [`TRADEMARK.md`](../../TRADEMARK.md)).
+
 ## Aufbau in zehn Zeilen
 
 1. `app`: die Anwendung (FastAPI). Sie liefert die Oberfläche, die API und die
