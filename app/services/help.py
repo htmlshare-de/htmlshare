@@ -279,7 +279,7 @@ def _resolve_public(target: str, reachable: frozenset[str]) -> str | None:
     Webseite. Alles andere (App-Adressen, Neuigkeiten, Admin-Bereich, nicht
     öffentliche oder ausgeschaltete Seiten) wird zu Text.
     """
-    if re.match(r"^(https?://|mailto:|#)", target):
+    if re.match(r"^(https?://|mailto:|#)", target) or target == "/ueber":
         return target
     if target.startswith("/"):
         return None

@@ -66,10 +66,10 @@ Bleiben die Felder leer, steht dort „die Administration dieser Instanz“ bzw.
 
 ### Quellcode (nur Superadmin)
 
-HTMLShare steht unter der GNU AGPL. Wer eine veränderte Fassung als Webdienst betreibt, muss den Nutzer:innen den Quellcode anbieten. Dafür steht im Hilfe-Menü und im Fuß der öffentlichen Hilfe der Link „Quellcode (AGPL)“.
+HTMLShare steht unter der GNU AGPL. Wer eine veränderte Fassung als Webdienst betreibt, muss den Nutzer:innen den Quellcode anbieten. Dafür gibt es die Seite **Über HTMLShare** (`/ueber`, im Hilfe-Menü und ohne Anmeldung erreichbar). Den Hinweis „Open Source“ mit Link auf den Quellcode zeigen außerdem die Startseite, die Anmeldeseite, Impressum, Datenschutz und die öffentliche Hilfe. Er lässt sich nicht abschalten.
 
-- **Adresse des Quellcodes**: Hast du den Code verändert, trag hier die Adresse deines Quellcodes ein. Nur Adressen mit `https://` sind möglich.
-- Ein leeres Feld blendet den Link aus.
+- **Adresse des Quellcodes**: Hast du den Code verändert, trag hier die Adresse deines Quellcodes ein. Nur Adressen mit `https://` sind möglich. Das Originalprojekt bleibt dann zusätzlich verlinkt.
+- Ein leeres Feld zeigt auf das Originalprojekt.
 
 Klicke auf **Speichern**.
 

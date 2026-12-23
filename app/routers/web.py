@@ -66,6 +66,7 @@ from ..services import signup as signup_svc
 from ..services import tour as tour_svc
 from ..services import updates as updates_svc
 from ..services import transfers as transfers_svc, visibility
+from ..version import APP_VERSION
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory="app/templates")
@@ -114,8 +115,8 @@ def _ctx(
         # Impressum/Datenschutz (ADR 0006): Links nur bei gefülltem Text.
         "has_imprint": bool(landing_svc.legal_text(db, "imprint_text")),
         "has_privacy": bool(landing_svc.legal_text(db, "privacy_text")),
-        # Hilfe-Menü: „Quellcode (AGPL)“ (AGPL §13), leer = kein Eintrag.
-        "source_url": settings_repo.source_url(db),
+        # Fußzeilen, Impressum und /ueber: Quellcode (AGPL §13).
+        **settings_repo.source_context(db),
     }
 
     # Wartungs-Banner: nur einblenden, wenn Text gesetzt und `start <= now <= end`.
@@ -386,7 +387,14 @@ def _legal_page(request: Request, db: Session, key: str, title: str):
     if not text:
         return HTMLResponse("Nicht gefunden.", status_code=404)
     return templates.TemplateResponse(
-        "legal_page.html", {**_ctx(request, db), "legal_title": title, "legal_text": text}
+        "legal_page.html",
+        {
+            **_ctx(request, db),
+            "legal_title": title,
+            "legal_text": text,
+            # Im Impressum zusätzlich der Satz zu Open Source mit Link.
+            "show_source_note": key == "imprint_text",
+        },
     )
 
 
@@ -398,6 +406,26 @@ def impressum(request: Request, db: Annotated[Session, Depends(get_db)]):
 @router.get("/datenschutz", response_class=HTMLResponse)
 def datenschutz(request: Request, db: Annotated[Session, Depends(get_db)]):
     return _legal_page(request, db, "privacy_text", "Datenschutz")
+
+
+@router.get("/ueber", response_class=HTMLResponse)
+def ueber(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[CurrentUser | None, Depends(get_optional_user)] = None,
+):
+    """„Über HTMLShare“: Open Source, Lizenz und Quellcode, ohne Anmeldung.
+
+    Die Version sehen nur Angemeldete.
+    """
+    return templates.TemplateResponse(
+        "ueber.html",
+        {
+            **_ctx(request, db),
+            "original_url": settings_repo.ORIGINAL_SOURCE_URL,
+            "app_version": APP_VERSION if user is not None else None,
+        },
+    )
 
 
 @router.get("/g/{slug}", include_in_schema=False)

@@ -55,6 +55,7 @@ ROUTES: dict[str, str] = {
     "GET /g/{slug}": PUBLIC,                 # Einstieg einer Gruppe
     "GET /impressum": PUBLIC,
     "GET /datenschutz": PUBLIC,
+    "GET /ueber": PUBLIC,                    # Open Source, Quellcode; Version nur angemeldet
     "GET /setup": PUBLIC,
     "GET /manifest.webmanifest": PUBLIC,
     "GET /branding/{filename}": PUBLIC,

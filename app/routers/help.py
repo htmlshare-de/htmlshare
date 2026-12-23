@@ -232,7 +232,7 @@ def _public_ctx(request: Request, db: Session, public: help_svc.PublicHelp) -> d
         "signup_enabled": signup_svc.enabled(db),
         "contact_name": str(settings_repo.get_scalar(db, "admin_contact_name", "") or "").strip(),
         "contact_email": str(settings_repo.get_scalar(db, "admin_contact_email", "") or "").strip(),
-        "source_url": settings_repo.source_url(db),
+        **settings_repo.source_context(db),
         "public": public,
     }
 

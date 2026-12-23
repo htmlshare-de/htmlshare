@@ -23,6 +23,11 @@ SENSITIVE_KEYS = {"mail_password", "iserv_client_secret"}
 GROUP_INFO_KEY = "hs_group_settings"
 _MISSING = object()
 
+# Das Originalprojekt. Der Verweis darauf ist auf jeder Instanz sichtbar und
+# lässt sich über keine Einstellung abschalten.
+ORIGINAL_SOURCE_URL = "https://github.com/htmlshare-de/htmlshare"
+
+
 # Pflicht-Defaults — werden vom Setup-Wizard überschrieben. Die Hosts sind
 # bewusst leer: dieselbe Codebasis läuft auf mehreren Instanzen
 # auf eigenen Domains, keine darf die Adresse einer anderen erben.
@@ -141,10 +146,11 @@ DEFAULTS: dict[str, Any] = {
     # bestehende Instanzen behalten die alte Vorgabe, Migration 0052).
     "feedback_enabled": False,
     "feedback_recipient": "",
-    # Link „Quellcode (AGPL)“ im Hilfe-Menü und im Fuß der öffentlichen Hilfe
+    # Adresse des Quellcodes auf der Seite /ueber und in den Fußzeilen
     # (AGPL §13). Wer eine veränderte Fassung betreibt, trägt hier die
-    # Adresse seines Quellcodes ein. Leer blendet den Link aus.
-    "source_url": "https://github.com/htmlshare-de/htmlshare",
+    # Adresse seines Quellcodes ein; das Originalprojekt bleibt daneben
+    # verlinkt. Leer = Originalprojekt.
+    "source_url": ORIGINAL_SOURCE_URL,
     "privacy_check_extra_hosts": "",
     # Linksammlung (services/links.py). Aus, bis ein Admin sie einschaltet: Für
     # Vorschaubilder ruft der Renderer fremde Seiten ab. Bestehende Instanzen
@@ -380,11 +386,33 @@ def normalize_source_url(value: Any) -> str:
 
 
 def source_url(db: Session) -> str:
-    """Adresse für den Link „Quellcode (AGPL)“; leer, wenn ausgeblendet."""
+    """Adresse des Quellcodes dieser Instanz, nie leer.
+
+    Ohne eigene (gültige) Adresse ist es das Originalprojekt.
+    """
     try:
-        return normalize_source_url(get_scalar(db, "source_url", DEFAULTS["source_url"]))
+        own = normalize_source_url(get_scalar(db, "source_url", DEFAULTS["source_url"]))
     except ValueError:
-        return ""
+        own = ""
+    return own or ORIGINAL_SOURCE_URL
+
+
+def source_context(db: Session) -> dict[str, str | None]:
+    """Template-Variablen für ``/ueber`` und die Fußzeilen.
+
+    ``source_original`` ist nur gesetzt, wenn die Instanz eine eigene Adresse
+    nennt; dann steht das Originalprojekt zusätzlich daneben.
+    """
+    url = source_url(db)
+
+    def key(address: str) -> str:
+        return address.lower().rstrip("/").removesuffix(".git")
+
+    modified = key(url) != key(ORIGINAL_SOURCE_URL)
+    return {
+        "source_url": url,
+        "source_original": ORIGINAL_SOURCE_URL if modified else None,
+    }
 
 
 def is_setup_complete(db: Session) -> bool:

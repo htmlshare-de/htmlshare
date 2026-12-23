@@ -91,8 +91,9 @@ Maintainers. Dort gibt es kein Hosting für andere Schulen.
 HTMLShare steht unter der **GNU Affero General Public License, Version 3 oder
 später** (AGPL-3.0-or-later), siehe [LICENSE](LICENSE). Wer eine veränderte
 Fassung im Netz anbietet, muss den Nutzer:innen ihren Quellcode zugänglich
-machen. Den Link dafür stellt man im Admin-Bereich unter **System**, Karte
-„Quellcode“ ein.
+machen. Jede Instanz verlinkt dafür unter `/ueber` und in den Fußzeilen den
+Quellcode. Die Adresse einer veränderten Fassung stellt man im Admin-Bereich
+unter **Einstellungen**, Karte „Quellcode“ ein.
 
 Mitgelieferte Bibliotheken und ihre Lizenzen:
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Zum Namen „HTMLShare“:

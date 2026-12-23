@@ -158,6 +158,12 @@ Nur, solange noch keine Stände gespeichert sind. Siehe [Eingaben speichern](ein
 
 Nein. Es gibt keine Namen, und wer einen Code kennt, sieht den Stand. Für verbindliche Abgaben ist das Aufgabenmodul eurer Schulplattform der richtige Ort.
 
+## Über HTMLShare
+
+### Ist HTMLShare Open Source? Wo finde ich den Code?
+
+Ja. HTMLShare ist Open-Source-Software unter der Lizenz AGPL-3.0. Den Quellcode des Projekts findest du auf GitHub: <https://github.com/htmlshare-de/htmlshare>. Lizenz und den Code dieser Instanz nennt die Seite [Über HTMLShare](/ueber), die du auch im Menü **Hilfe** findest.
+
 ## Konto
 
 ### Ich habe mein Passwort vergessen.

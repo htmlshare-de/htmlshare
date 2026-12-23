@@ -6,9 +6,20 @@
   <h1 class="h3 mb-3">{{ legal_title }}</h1>
   {# Klartext mit Absätzen; kein HTML — der Text kommt aus den Einstellungen. #}
   <div class="legal-text" style="white-space: pre-wrap;">{{ legal_text }}</div>
+  {% if show_source_note %}
+  <p class="mt-4 mb-0" data-hs="impressum-open-source">
+    Diese Plattform läuft mit HTMLShare, einer Open-Source-Software (AGPL-3.0).
+    Quellcode: <a class="text-break" href="{{ source_url }}" target="_blank" rel="noopener">{{ source_url }}</a>
+    {% if source_original %}<br>Originalprojekt:
+    <a class="text-break" href="{{ source_original }}" target="_blank" rel="noopener">{{ source_original }}</a>{% endif %}
+  </p>
+  {% endif %}
   <p class="small text-muted mt-4 mb-0">
     Du hältst eine hier veröffentlichte Seite für bedenklich?
     <a href="/melden" data-hs="report-link">Seite melden</a>
   </p>
+  {% if not show_source_note %}
+  <p class="small text-muted mt-3 mb-0">{% include "_quellcode_fuss.html" %}</p>
+  {% endif %}
 </main>
 {% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Über HTMLShare — {{ app_name }}{% endblock %}
+{% block body %}
+<main class="flex-grow-1 container py-4" style="max-width: 760px;" data-hs="ueber">
+  <p><a href="/" class="small"><i class="bi bi-arrow-left"></i> {{ app_name }}</a></p>
+  <h1 class="h3 mb-3">Über HTMLShare</h1>
+  <p><strong>HTMLShare ist Open-Source-Software.</strong> Jede und jeder darf den
+     Quellcode ansehen, nutzen, ändern und auf einem eigenen Server betreiben.</p>
+  {% if app_name != "HTMLShare" %}<p>„{{ app_name }}“ läuft mit HTMLShare.</p>{% endif %}
+
+  <p class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="{{ source_url }}" target="_blank" rel="noopener" data-hs="ueber-quellcode">
+      <i class="bi bi-code-slash"></i> Quellcode ansehen</a>
+    {% if source_original %}
+    <a class="btn btn-outline-secondary" href="{{ source_original }}" target="_blank" rel="noopener" data-hs="ueber-original">
+      <i class="bi bi-box-arrow-up-right"></i> Originalprojekt</a>
+    {% endif %}
+  </p>
+  <p class="small text-break text-muted">
+    {% if source_original %}Quellcode dieser Instanz: {{ source_url }}<br>Originalprojekt: {{ source_original }}
+    {% else %}{{ source_url }}{% endif %}
+  </p>
+
+  <h2 class="h5 mt-4">Lizenz</h2>
+  <p>HTMLShare steht unter der
+     <a href="{{ original_url }}/blob/main/LICENSE" target="_blank" rel="noopener">GNU Affero General Public License, Version 3 oder später</a>.
+     Wer eine veränderte Fassung im Netz anbietet, muss den Nutzer:innen auch deren Quellcode zugänglich machen.</p>
+  <ul>
+    <li><a href="{{ original_url }}/blob/main/THIRD_PARTY_LICENSES.md" target="_blank" rel="noopener">Verwendete Bibliotheken und ihre Lizenzen</a></li>
+    <li><a href="{{ original_url }}/issues" target="_blank" rel="noopener">Fehler melden oder Idee vorschlagen</a> (auf GitHub)</li>
+  </ul>
+  {% if app_version %}<p class="small text-muted mb-0" data-hs="ueber-version">Version {{ app_version }}</p>{% endif %}
+</main>
+{% endblock %}

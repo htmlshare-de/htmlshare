@@ -64,8 +64,8 @@
       <ul class="navbar-nav">
         {# Hilfe-Menü, vier Einträge: Hilfe zu dieser Seite, alle Hilfethemen, Rundgang,
            Was ist neu? (Seite „Neuigkeiten“; dort auch der Rundgang zu Neuem).
-           Darunter je nach Instanz KI-Einträge, Impressum, Datenschutz und der
-           Link auf den Quellcode (AGPL §13, Einstellung source_url).
+           Darunter je nach Instanz KI-Einträge, Impressum, Datenschutz und immer
+           „Über HTMLShare“ mit dem Link auf den Quellcode (AGPL §13).
            „Neuigkeiten“ und „Anleitung als Text“ stehen in den Hilfethemen.
            Auf dem Dashboard fängt tour.js „Rundgang starten“ ab und startet ohne Reload. #}
         {% set tour_uptodate = user.tour_seen_version is not none and user.tour_seen_version >= (tour_version or 1) %}
@@ -87,10 +87,10 @@
             {% if show("ui.ki_prompt") or nav_mcp or has_imprint or has_privacy %}<li><hr class="dropdown-divider"></li>{% endif %}
             {% if show("ui.ki_prompt") %}<li><a class="dropdown-item" href="/hilfe/ki-prompt"><i class="bi bi-robot"></i> KI-Prompt für neue Seiten</a></li>{% endif %}
             {% if nav_mcp %}<li><a class="dropdown-item" href="/einstellungen#ki-assistenten" data-hs="nav-hilfe-mcp"><i class="bi bi-plug"></i> KI-Assistent verbinden</a></li>{% endif %}
-            {% if has_imprint or has_privacy or source_url %}<li><hr class="dropdown-divider"></li>{% endif %}
+            <li><hr class="dropdown-divider"></li>
             {% if has_imprint %}<li><a class="dropdown-item" href="/impressum"><i class="bi bi-info-circle"></i> Impressum</a></li>{% endif %}
             {% if has_privacy %}<li><a class="dropdown-item" href="/datenschutz"><i class="bi bi-shield-lock"></i> Datenschutz</a></li>{% endif %}
-            {% if source_url %}<li><a class="dropdown-item" href="{{ source_url }}" target="_blank" rel="noopener" data-hs="nav-quellcode"><i class="bi bi-code-slash"></i> Quellcode (AGPL)</a></li>{% endif %}
+            <li><a class="dropdown-item" href="/ueber" data-hs="nav-ueber"><i class="bi bi-code-slash"></i> Über HTMLShare (Open Source)</a></li>
           </ul>
         </li>
         {% if show("ui.feedback") %}
