@@ -17,7 +17,7 @@ from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-DEV_VERSION = "0.44.3-dev"
+DEV_VERSION = "0.45.1-dev"
 
 
 def _app_version() -> str:

@@ -1,0 +1,17 @@
+{#- Update-Info zu 0.45.0: Seite „Über HTMLShare“ und Hinweis „Open Source“ auf
+    allen Instanzen.
+    Bild: Hilfe-Menü einer Demo-Instanz. -#}
+{% extends "mail/updates/_rahmen.html" %}
+
+{% block titel %}HTMLShare ist Open Source{% endblock %}
+{% block lead %}{{ app_name }} läuft mit HTMLShare, und dessen Quellcode ist für alle offen. Wo du ihn findest, steht jetzt direkt in der App.{% endblock %}
+
+{% block inhalt %}
+<tr><td align="center" style="padding:22px 28px 0;"><img src="{{ bild('menue') }}" width="310" alt="Das Hilfe-Menü mit dem neuen Eintrag „Über HTMLShare (Open Source)“ ganz unten." style="display:block;width:100%;max-width:310px;height:auto;border:1px solid #dde3ea;border-radius:10px;"></td></tr>
+
+<tr><td style="padding:18px 28px 0;{{ F }}font-size:14px;line-height:1.5;color:#444;">Öffne das <b>Fragezeichen</b> oben rechts und wähle <b>Über HTMLShare (Open Source)</b>. Dort stehen der Link zum Quellcode und die Lizenz. Auch die häufigen Fragen in der Hilfe beantworten das.</td></tr>
+
+<tr><td align="center" style="padding:22px 28px 26px;">
+  <a href="{{ url('/ueber') }}" data-hs="update-cta" style="display:inline-block;background:#0d6efd;color:#fff;text-decoration:none;{{ F }}font-size:16px;font-weight:700;padding:13px 26px;border-radius:8px;">Über HTMLShare →</a>
+</td></tr>
+{% endblock %}

@@ -1,8 +1,8 @@
-"""Link „Quellcode (AGPL)“ (AGPL §13, Einstellung ``source_url``).
+"""Open-Source-Hinweis und Quellcode (AGPL §13, Einstellung ``source_url``).
 
-Vorgabe aus dem Code, Änderung nur durch Superadmins, nur ``https://``,
-leer blendet den Link aus. Der Link steht im Hilfe-Menü und im Fuß der
-öffentlichen Hilfe; ``/healthz`` bleibt unverändert.
+Vorgabe aus dem Code, Änderung nur durch Superadmins, nur ``https://``. Der
+Verweis lässt sich nicht ausblenden: ``/ueber``, Fußzeilen, Impressum und
+Hilfe-Menü zeigen ihn immer. ``/healthz`` bleibt unverändert.
 """
 from __future__ import annotations
 
@@ -30,16 +30,59 @@ def test_default_and_owner():
     assert "source_url" not in group_settings.SPECS
 
 
-def test_link_in_help_menu_by_default(client, completed_setup, make_teacher):
+def _anon():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    return TestClient(app, base_url="http://share.example.org")
+
+
+def test_link_in_help_menu(client, completed_setup, make_teacher):
     teacher, _ = make_teacher()
     for c in (client, teacher):
         html = _menu(c)
-        assert 'data-hs="nav-quellcode"' in html
-        assert f'href="{DEFAULT}"' in html
-        assert "Quellcode (AGPL)" in html
+        assert 'data-hs="nav-ueber"' in html
+        assert "Über HTMLShare (Open Source)" in html
 
 
-def test_superadmin_changes_and_clears(client, completed_setup, db):
+def test_about_page_without_login(client, completed_setup):
+    with _anon() as anon:
+        r = anon.get("/ueber")
+        assert r.status_code == 200
+        assert "Open-Source-Software" in r.text
+        assert f'href="{DEFAULT}"' in r.text
+        assert 'data-hs="ueber-original"' not in r.text
+        assert 'data-hs="ueber-version"' not in r.text
+    assert 'data-hs="ueber-version"' in client.get("/ueber").text
+
+
+def test_footer_on_login_privacy_and_landing_note_in_imprint(client, completed_setup, db):
+    settings_repo.set_value(db, "imprint_text", "Impressum der Instanz.")
+    settings_repo.set_value(db, "privacy_text", "Datenschutz der Instanz.")
+    db.commit()
+    with _anon() as anon:
+        for path in ("/anmelden", "/datenschutz"):
+            html = anon.get(path).text
+            assert 'data-hs="fuss-quellcode"' in html, path
+            assert f'href="{DEFAULT}"' in html, path
+        html = anon.get("/impressum").text
+        assert 'data-hs="impressum-open-source"' in html
+        assert f">{DEFAULT}</a>" in html
+        assert 'data-hs="impressum-open-source"' not in anon.get("/datenschutz").text
+
+
+def test_footer_on_landing_page(client, completed_setup, db, monkeypatch):
+    from app.services import landing
+
+    monkeypatch.setattr(landing, "landing_url", lambda db: "https://pages.example.org/p/info")
+    with _anon() as anon:
+        html = anon.get("/").text
+        assert "landing-frame" in html
+        assert 'data-hs="fuss-quellcode"' in html
+
+
+def test_superadmin_changes_address_original_stays(client, completed_setup, db):
     data = client.get(_SETTINGS).json()["data"]
     assert data["source_url"] == DEFAULT
     assert "source_url" in data["editable"]
@@ -50,13 +93,31 @@ def test_superadmin_changes_and_clears(client, completed_setup, db):
     assert r.status_code == 204, r.text
     db.expire_all()
     assert settings_repo.get_scalar(db, "source_url") == own
-    assert f'href="{own}"' in _menu(client)
+    with _anon() as anon:
+        for path in ("/ueber", "/anmelden"):
+            html = anon.get(path).text
+            assert f'href="{own}"' in html, path
+            assert f'href="{DEFAULT}"' in html, path
 
-    r = client.put(_SETTINGS, json={"source_url": ""})
-    assert r.status_code == 204, r.text
-    db.expire_all()
-    assert settings_repo.source_url(db) == ""
-    assert 'data-hs="nav-quellcode"' not in _menu(client)
+
+@pytest.mark.parametrize("stored", ["", "javascript:alert(1)"])
+def test_cannot_be_hidden(client, completed_setup, db, stored):
+    """Leer oder Unsinn in der Datenbank: Es bleibt das Originalprojekt."""
+    settings_repo.set_value(db, "source_url", stored)
+    db.commit()
+    assert settings_repo.source_url(db) == DEFAULT
+    with _anon() as anon:
+        for path in ("/ueber", "/anmelden"):
+            html = anon.get(path).text
+            assert f'href="{DEFAULT}"' in html, path
+            assert "javascript:alert(1)" not in html, path
+
+
+@pytest.mark.parametrize("same", [DEFAULT + "/", DEFAULT + ".git", DEFAULT.upper().replace("HTTPS", "https")])
+def test_same_repository_is_not_listed_twice(db, same):
+    settings_repo.set_value(db, "source_url", same)
+    db.commit()
+    assert settings_repo.source_context(db)["source_original"] is None
 
 
 @pytest.mark.parametrize("bad", [
@@ -74,16 +135,6 @@ def test_only_https_addresses(client, completed_setup, db, bad):
     assert settings_repo.source_url(db) == DEFAULT
 
 
-def test_invalid_stored_value_hides_link(client, completed_setup, db):
-    """Ein von Hand in die Datenbank geschriebener Unsinn wird nie zum Link."""
-    settings_repo.set_value(db, "source_url", "javascript:alert(1)")
-    db.commit()
-    assert settings_repo.source_url(db) == ""
-    html = _menu(client)
-    assert 'data-hs="nav-quellcode"' not in html
-    assert "javascript:alert(1)" not in html
-
-
 def test_admin_without_superadmin_gets_403(client, completed_setup, db, login):
     _account(db, "a@example.com", "admin")
     admin = login("a@example.com")
@@ -95,23 +146,17 @@ def test_admin_without_superadmin_gets_403(client, completed_setup, db, login):
     assert r.status_code == 403 and r.json()["error"]["field"] == "source_url"
     db.expire_all()
     assert settings_repo.source_url(db) == DEFAULT
-    # Den Link sieht auch der Admin.
-    assert f'href="{DEFAULT}"' in _menu(admin)
 
 
 def test_link_in_public_help_footer(client, completed_setup, db):
-    from fastapi.testclient import TestClient
-
-    from app.main import app
-
     _public_on(db)
-    with TestClient(app, base_url="http://share.example.org") as anon:
+    with _anon() as anon:
         html = anon.get("/info/hilfe").text
-        assert 'data-hs="hilfe-quellcode"' in html
+        assert 'data-hs="fuss-quellcode"' in html
         assert f'href="{DEFAULT}"' in html
-        settings_repo.set_value(db, "source_url", "")
-        db.commit()
-        assert 'data-hs="hilfe-quellcode"' not in anon.get("/info/hilfe").text
+        faq = anon.get("/info/hilfe/haeufige-fragen").text
+        assert 'href="/ueber"' in faq
+        assert f'href="{DEFAULT}"' in faq
 
 
 def test_healthz_unchanged(client):

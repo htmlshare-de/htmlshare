@@ -459,7 +459,7 @@ _PUBLIC_PAGES = {
 _NOT_PUBLIC: set[str] = {"pdf-speichern"}
 _PUBLIC_LINK = re.compile(
     r"^(/info/hilfe(/[a-z0-9-]+)?(#.*)?|/info/hilfe/bilder/[a-z0-9.-]+|/info/video/.+"
-    r"|/anmelden|/impressum|/datenschutz|#.*|https?://.+|mailto:.+)$"
+    r"|/anmelden|/impressum|/datenschutz|/ueber|#.*|https?://.+|mailto:.+)$"
 )
 
 

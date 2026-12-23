@@ -5,6 +5,16 @@ stand: 2026-12-20
 
 Hier steht, was sich in der Hilfe und in der App geändert hat. Das Neueste steht oben.
 
+## 23. Dezember 2026
+
+### Lehrkräfte
+
+- **Über HTMLShare.** HTMLShare ist Open Source. Im Menü **Hilfe** führt **Über HTMLShare (Open Source)** zum Quellcode und zur Lizenz; auch die [häufigen Fragen](lehrkraefte/haeufige-fragen.md) beantworten das.
+
+### Administration
+
+- **Hinweis auf Open Source an mehr Stellen.** Startseite, Anmeldeseite, Impressum, Datenschutz und öffentliche Hilfe verlinken den Quellcode. Ausblenden lässt er sich nicht mehr; betreibst du eine veränderte Fassung, trag ihre Adresse in der Karte **Quellcode** ein ([Konfiguration](admin/konfiguration.md)).
+
 ## 20. Dezember 2026
 
 ### Lehrkräfte

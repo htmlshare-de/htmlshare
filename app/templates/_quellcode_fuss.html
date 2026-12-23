@@ -1,0 +1,7 @@
+{# Hinweis auf Open Source in den Fußzeilen. Braucht source_url und
+   source_original aus settings.source_context(). Immer sichtbar. #}
+<a class="link-secondary" href="/ueber" data-hs="fuss-ueber">Open Source</a> ·
+<a class="link-secondary" href="{{ source_url }}" target="_blank" rel="noopener" data-hs="fuss-quellcode">Quellcode</a>
+{%- if source_original %} ·
+<a class="link-secondary" href="{{ source_original }}" target="_blank" rel="noopener" data-hs="fuss-original">Originalprojekt</a>
+{%- endif %}

@@ -111,6 +111,9 @@ Ja. Unter Admin → Einstellungen → „Registrierung & Startseite“ schaltest
 
 ## Betrieb
 
+**Ist HTMLShare Open Source? Wo finde ich den Code?**
+Ja, unter der Lizenz AGPL-3.0. Das Originalprojekt liegt auf GitHub: <https://github.com/htmlshare-de/htmlshare>. Die Seite [Über HTMLShare](/ueber) zeigt Lizenz und Code dieser Instanz. Betreibst du eine veränderte Fassung, trag ihre Adresse unter Admin → Einstellungen in der Karte **Quellcode** ein (siehe [Konfiguration](konfiguration.md)).
+
 **Wie sehe ich, welche Version läuft?**
 Oben auf der Seite Admin → **Updates und Wartung** stehen Version, Commit und Datenbank-Revision (nur Superadmin). Die Version steht außerdem auf der Admin-Übersicht in der Kachel **Instanz**.
 

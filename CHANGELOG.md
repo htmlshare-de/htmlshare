@@ -6,6 +6,20 @@ Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Ver
 
 ## [Unreleased]
 
+## [0.45.0] — 2026-12-23
+
+### Added
+
+- **Update-Info „HTMLShare ist Open Source“** (Vorlage `0.45.0-open-source`).
+- **Seite „Über HTMLShare“** (`/ueber`, ohne Anmeldung): HTMLShare ist Open Source, Link auf den Quellcode, Lizenz, verwendete Bibliotheken; die Version sehen nur Angemeldete.
+- **Hinweis „Open Source · Quellcode“** auf Startseite, Anmeldeseite, Datenschutz und in der öffentlichen Hilfe, im Impressum als Satz mit ausgeschriebener Adresse.
+- **Häufige Fragen** (Lehrkräfte und Admins): „Ist HTMLShare Open Source? Wo finde ich den Code?“
+
+### Changed
+
+- **Hilfe-Menü:** „Quellcode (AGPL)“ heißt jetzt **Über HTMLShare (Open Source)** und führt auf `/ueber`.
+- **Einstellung „Quellcode“:** Der Verweis lässt sich nicht mehr ausblenden. Ein leeres Feld zeigt auf das Originalprojekt; bei einer eigenen Adresse steht das Originalprojekt zusätzlich daneben.
+
 ## [0.44.2] — 2026-12-20
 
 ### Added
